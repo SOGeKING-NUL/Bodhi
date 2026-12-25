@@ -1,0 +1,16 @@
+/* Styles that belong to one component of the pack and are not in ../theme.css. Loaded once, from index.ts. */
+.t-cabin {
+  /* ---------- the speak key on a touch screen: it says what to do, so the line beside it is only for screen readers ---------- */
+  .c-key .c-coarse { margin: 0; font: 600 1rem/1 var(--body); letter-spacing: 0; text-transform: none; }
+  .c-holdkey[data-holding] .c-key { font-weight: 700; }
+  @media (pointer: coarse) {
+    .c-holdkey > .c-key { height: 64px; }
+    .c-holdkey > .c-key.c-key .c-coarse { display: inline; }
+    .c-holdkey > .c-key.c-key::before { content: none; }
+    .c-holdkey > .c-holdkey-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
+
+}
+
+/* Holding is the safeguard here, not decoration: without this, reduced motion would fire it on a touch. */
+@media (prefers-reduced-motion: reduce) { .t-cabin .c-hold[data-held]:not([data-fired]) .c-hold-fill { transition-duration: 1.2s !important; } }

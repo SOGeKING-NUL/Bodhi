@@ -1,0 +1,38 @@
+import { Color, ShaderMaterial, UniformsLib, UniformsUtils, Vector2, Vector4, type Texture } from "three";
+import { PAINT } from "../_ui/paint";
+import { FACE_RECT } from "./face";
+import { FRAG, VERT } from "./shader";
+import { ZARI, type Look, type Weave } from "./tones";
+
+/* The two paint jobs. The slots are in the order the meshes were baked with (see `mats` in scripts/people). */
+const slots = (...on: number[]) => new Vector4(...[0, 1, 2, 3].map((i) => (on.includes(i) ? 1 : 0)));
+const WEAVE: Record<Weave, number> = { zari: 0, handloom: 1, check: 2, plain: 3, khadi: 4 };
+
+function clay(paints: string[], uniforms: Record<string, { value: unknown }>) {
+  return new ShaderMaterial({
+    vertexShader: VERT,
+    fragmentShader: FRAG,
+    lights: true,
+    uniforms: {
+      ...UniformsUtils.clone(UniformsLib.lights),
+      uPaint: { value: paints.map((p) => new Color(p)) },
+      uCloth: { value: slots() }, uEdged: { value: slots() }, uSkin: { value: slots() }, uHair: { value: slots() }, uShiny: { value: slots() },
+      uWeave: { value: 3 }, uHands: { value: 0 }, uZari: { value: new Color(ZARI) }, uTrim: { value: new Color(paints[0]) },
+      uFace: { value: null }, uFaceRect: { value: new Vector4(...FACE_RECT) }, uFaceCell: { value: new Vector2(0, 1) }, uFaceOn: { value: 0 },
+      ...uniforms,
+    },
+  });
+}
+
+/** cloth, second cloth, skin, prop. Only a saree is edged (its border is baked into the mesh); a braid on the body is combed like hair. */
+export function bodyMaterial(look: Look) {
+  const saree = look.weave === "zari" || look.weave === "handloom";
+  return clay([look.cloth, look.second, look.skin, look.prop], {
+    uCloth: { value: slots(0) }, uEdged: { value: saree ? slots(0, 1) : slots() }, uSkin: { value: slots(2) }, uHair: { value: look.prop === look.hair ? slots(3) : slots() },
+    uWeave: { value: WEAVE[look.weave] }, uHands: { value: 1 }, uTrim: { value: new Color(look.trim) },
+  });
+}
+
+/** skin, hair, frames; the face is a picture laid over the front of the skin */
+export const headMaterial = (look: Look, face: Texture) =>
+  clay([look.skin, look.hair, PAINT.frames, look.skin], { uSkin: { value: slots(0) }, uHair: { value: slots(1) }, uShiny: { value: slots(2) }, uFace: { value: face }, uFaceOn: { value: 1 } });

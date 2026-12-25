@@ -1,0 +1,56 @@
+/* The end of a session. The frame is the scene of the interview room (session/room.css), so nothing jumps between the two;
+   inside it the camera tips down to the desk, where the evaluation sheet lies. Lengths are in cqw: hundredths of the frame. */
+.t-cabin {
+  .ev-stage { container-type: inline-size; width: min(100%, 1100px, (100dvh - 316px) * 2.115); }
+  .ev-stage .r-scene { width: 100%; view-transition-name: none; }
+  .ev-stage .r-scene .c-scene { border-radius: 0; }
+  .ev-frame { position: relative; aspect-ratio: 1100 / 520; overflow: hidden; border-radius: var(--r-panel); background: var(--b-canvas-2); view-transition-name: cabin-scene; }
+
+  /* The desk goes on towards you, over the front edge that the scene draws. */
+  .ev-wood { position: relative; height: 14cqw; margin-top: -2cqw; background: var(--s-desk); }
+  .ev-frame[data-sheet]:not([data-table]) .ev-camera { translate: 0 -11.4cqw; animation: ev-tip 700ms var(--ease) backwards; }
+
+  /* The round table from above: the camera comes in over it until the moderator and the sheet are all it sees. */
+  .ev-frame[data-table] .c-scene { position: absolute; left: 50%; top: 0; width: 44cqw; translate: -50% 0; overflow: visible; }
+  .ev-frame[data-table][data-sheet] .c-scene { width: 82cqw; animation: ev-lean 700ms var(--ease) backwards; }
+
+  /* The sheet is set as wide as it will be on the page, and then laid down. */
+  .ev-lie { --k: tan(atan2(100cqw, 840px)); position: absolute; z-index: 2; left: 50%; top: 34.4cqw; width: 840px; height: 0; margin-left: -420px; perspective: 1500px; perspective-origin: 50% 0; }
+  .ev-plane { transform-origin: 50% 0; transform: scale(calc(var(--k) * .3)) rotateX(65deg); animation: ev-slide 520ms 300ms var(--ease) backwards; }
+  .ev-lie-flat { top: 25.5cqw; perspective: none; --from-x: -190px; --from-y: -210px; }
+  .ev-lie-flat .ev-plane { transform: scale(calc(var(--k) * .33)) rotate(-2deg); --back: translate(-60px, -110px) scale(calc(var(--k) * .33)) rotate(-9deg); }
+  .ev-plane .ev-cover { view-transition-name: cabin-sheet; }
+
+  /* A phone looks closer in, as in the interview room: the frame is as tall as the scene there, and everything hangs from its height. */
+  @media (max-width: 760px) {
+    .ev-stage { --h: max((100vw - 32px) / 1.342, min((100vw - 32px) * 1.3, 100dvh - 384px)); width: 100%; }
+    .ev-frame { aspect-ratio: auto; height: var(--h); }
+    .ev-wood { height: calc(var(--h) * .3); margin-top: calc(var(--h) * -.05); }
+    .ev-frame[data-sheet]:not([data-table]) .ev-camera { translate: 0 calc(var(--h) * -.13); }
+    .ev-frame[data-table] .c-scene { width: calc(var(--h) * .8); }
+    .ev-frame[data-table][data-sheet] .c-scene { width: calc(var(--h) * .97); }
+    .ev-lie { --k: tan(atan2(var(--h), 460px)); top: calc(var(--h) * .74); width: 100cqw; margin-left: -50cqw; perspective: 2000px; }
+    .ev-plane { transform: scale(calc(var(--k) * .46)) rotateX(66deg); }
+    .ev-lie-flat { top: calc(var(--h) * .3); perspective: none; --from-x: -90px; --from-y: -150px; }
+    .ev-lie-flat .ev-plane { transform: scale(calc(var(--k) * .42)) rotate(-2deg); --back: translate(-40px, -80px) scale(calc(var(--k) * .42)) rotate(-9deg); }
+    @media (max-height: 760px) { .ev-stage { --h: calc((100vw - 32px) / 1.342); } }
+  }
+
+  .ev-room { overflow-x: clip; }
+  .ev-words { text-align: center; }
+  .ev-stage:has(.ev-lie) + .ev-words { padding-top: 76px; }
+  .ev-words .c-lead { max-width: none; margin-top: 8px; font-size: 1.125rem; }
+  .ev-words-go { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 16px; }
+}
+@keyframes ev-tip { from { translate: 0 0; } }
+@keyframes ev-lean { from { width: 44cqw; } }
+@keyframes ev-slide { from { opacity: 0; transform: var(--back, translateY(-40px) scale(calc(var(--k) * .27)) rotateX(70deg)); } }
+
+/* The sheet lifts off the desk and becomes the page, while the room steps back to the side. */
+html:has(.t-cabin)::view-transition-group(cabin-sheet) { z-index: 2; animation-duration: 640ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+html:has(.t-cabin)::view-transition-old(cabin-sheet), html:has(.t-cabin)::view-transition-new(cabin-sheet) { animation-duration: 260ms; }
+html:has(.t-cabin)::view-transition-group(cabin-scene) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .t-cabin :is(.ev-camera, .ev-plane), .t-cabin .ev-frame .c-scene { animation: none !important; }
+}

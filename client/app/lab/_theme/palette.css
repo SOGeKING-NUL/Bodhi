@@ -1,0 +1,55 @@
+/* One palette for the whole product, in two variants. Every direction maps its own names onto these and adds no
+   colour of its own. What each colour is allowed to do is written down in docs/redesign/COLOUR.md.
+   green  the primary: what you press, what is chosen, links, stamps, scores
+   gold   the secondary: "look here", meaning who is speaking or what is live, and highlights
+   red    errors and ending or deleting something; never a mark or a grade */
+html:has([data-lab]) {
+  color-scheme: light;
+  --b-canvas: #ECF6E8; --b-canvas-2: #DAEBD6; --b-sheet: #FBFEFA; --b-control: #E3EFE0;
+  --b-line: #C8DAC5; --b-line-2: #728974;
+  --b-ink: #1A261F; --b-ink-2: #46574C; --b-ink-3: #5E6F63;
+  --b-green: #246540; --b-green-hi: #1A5634; --b-green-deep: #124227; --b-green-soft: #C8EACC; --b-on-green: #FBFEFA;
+  --b-gold: #F6B84D; --b-gold-hi: #FAC463; --b-gold-deep: #CE8C27; --b-gold-mark: #B97A1F; --b-gold-soft: #FDEBC1; --b-gold-ink: #7D4F12; --b-on-gold: #2A2011;
+  --b-red: #A23937; --b-red-soft: #FDE2DF; --b-on-red: #FFFBF8;
+  --b-shade: 26 38 31; /* shadows: rgb(var(--b-shade) / .2) */
+  --b-veil: rgb(26 38 31 / .46);
+  --b-wipe: #246540; --b-on-wipe: #FBFEFA; /* a whole row or panel filled on hover */
+  --b-floor: url(/tex/mosaic-light.svg);
+  --b-pool: 62%; --b-hl: 48%; /* how strong the gold is as light on a surface, and as a highlighter over words */
+}
+
+/* The dark variant, and any part of a light page that has the lights down (a live room in Viva). */
+html:has([data-lab][data-theme="dark"]),
+[data-lab] [data-surface="record"] {
+  color-scheme: dark;
+  --b-canvas: #2C2F2D; --b-canvas-2: #242725; --b-sheet: #363A38; --b-control: #424744;
+  --b-line: #4C514D; --b-line-2: #869189;
+  --b-ink: #E8ECE9; --b-ink-2: #B8C0BA; --b-ink-3: #A1AAA3;
+  --b-green: #8DD0A1; --b-green-hi: #A1DFB3; --b-green-deep: #5E9C73; --b-green-soft: #395442; --b-on-green: #112318;
+  --b-gold: #F1C272; --b-gold-hi: #F5CE87; --b-gold-deep: #C89348; --b-gold-mark: #F1C272; --b-gold-soft: #5C4C31; --b-gold-ink: #F3CD87; --b-on-gold: #2A2011;
+  --b-red: #F3A099; --b-red-soft: #5A3B39; --b-on-red: #2D1716;
+  --b-shade: 10 12 11;
+  --b-veil: rgb(16 18 17 / .62);
+  --b-wipe: #395442; --b-on-wipe: #E8ECE9;
+  --b-floor: url(/tex/mosaic-dark.svg);
+  --b-pool: 24%; --b-hl: 30%;
+}
+
+/* The page is a mosaic floor (scripts/mosaic.py draws it). It scrolls with the page, and panels sit on it as plain surfaces.
+   Not in Viva: there the words lie straight on the page, and chips behind small type make it harder to read. */
+html:has(.lab) body, [data-lab] :is(.t-cabin, .t-admit) { background-image: var(--b-floor); background-size: 720px; }
+@media print { html:has(.lab) body, [data-lab] :is(.t-cabin, .t-admit) { background-image: none; } }
+
+/* Changing variant opens the new one as a circle from the switch that was pressed (useTheme.ts sets the clip-path). */
+html:has([data-lab])::view-transition-old(root),
+html:has([data-lab])::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+/* Paper is always light, whatever is on screen. */
+@media print {
+  html:has([data-lab][data-theme]), [data-lab] [data-surface="record"] {
+    color-scheme: light;
+    --b-canvas: white; --b-canvas-2: #EEF4EC; --b-sheet: white; --b-control: #EEF4EC; --b-line: #C8DAC5; --b-line-2: #728974;
+    --b-ink: #1A261F; --b-ink-2: #46574C; --b-ink-3: #5E6F63; --b-green: #246540; --b-green-soft: #E1F2E3; --b-on-green: white;
+    --b-gold: #F6B84D; --b-gold-soft: #FDEBC1; --b-gold-ink: #7D4F12; --b-gold-mark: #B97A1F; --b-red: #A23937;
+  }
+}

@@ -1,0 +1,1067 @@
+{
+ "meshes": {
+  "priya-head": {
+   "file": "priya-head.bin",
+   "bytes": 129584,
+   "verts": 14950,
+   "quads": 14962,
+   "min": [
+    -0.14591,
+    -0.06485,
+    -0.18979
+   ],
+   "max": [
+    0.1449,
+    0.40514,
+    0.16284
+   ],
+   "step": 0.0001625,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "priya-standing": {
+   "file": "priya-standing.bin",
+   "bytes": 112419,
+   "verts": 13430,
+   "quads": 13436,
+   "min": [
+    -0.30088,
+    -0.00275,
+    -0.22313
+   ],
+   "max": [
+    0.31251,
+    1.26149,
+    0.26989
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "blouse",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "priya-seated": {
+   "file": "priya-seated.bin",
+   "bytes": 103970,
+   "verts": 13287,
+   "quads": 13294,
+   "min": [
+    -0.30943,
+    -0.48068,
+    -0.04455
+   ],
+   "max": [
+    0.31081,
+    0.80989,
+    0.58473
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "blouse",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "priya-head-painted": {
+   "file": "priya-head-painted.bin",
+   "bytes": 129357,
+   "verts": 14938,
+   "quads": 14950,
+   "min": [
+    -0.14591,
+    -0.06485,
+    -0.18979
+   ],
+   "max": [
+    0.1449,
+    0.40514,
+    0.16284
+   ],
+   "step": 0.0001625,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "rajesh-head": {
+   "file": "rajesh-head.bin",
+   "bytes": 52550,
+   "verts": 5512,
+   "quads": 5544,
+   "min": [
+    -0.13986,
+    -0.07465,
+    -0.17377
+   ],
+   "max": [
+    0.13885,
+    0.40705,
+    0.16661
+   ],
+   "step": 0.00026,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "rajesh-standing": {
+   "file": "rajesh-standing.bin",
+   "bytes": 30550,
+   "verts": 3762,
+   "quads": 3719,
+   "min": [
+    -0.34146,
+    0,
+    -0.13912
+   ],
+   "max": [
+    0.33228,
+    1.26745,
+    0.15478
+   ],
+   "step": 0.000725,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "rajesh-seated": {
+   "file": "rajesh-seated.bin",
+   "bytes": 36843,
+   "verts": 4934,
+   "quads": 4891,
+   "min": [
+    -0.31769,
+    -0.48,
+    -0.10388
+   ],
+   "max": [
+    0.32424,
+    0.81422,
+    0.57966
+   ],
+   "step": 0.000725,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "arjun-head": {
+   "file": "arjun-head.bin",
+   "bytes": 123489,
+   "verts": 13699,
+   "quads": 13698,
+   "min": [
+    -0.13904,
+    -0.07494,
+    -0.17176
+   ],
+   "max": [
+    0.13847,
+    0.40801,
+    0.16476
+   ],
+   "step": 0.0001625,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "arjun-standing": {
+   "file": "arjun-standing.bin",
+   "bytes": 73698,
+   "verts": 9724,
+   "quads": 9726,
+   "min": [
+    -0.3528,
+    0,
+    -0.14531
+   ],
+   "max": [
+    0.35064,
+    1.27027,
+    0.17675
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "arjun-seated": {
+   "file": "arjun-seated.bin",
+   "bytes": 103078,
+   "verts": 13749,
+   "quads": 13756,
+   "min": [
+    -0.33276,
+    -0.48,
+    -0.10378
+   ],
+   "max": [
+    0.33394,
+    0.82361,
+    0.58495
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "meenakshi-head": {
+   "file": "meenakshi-head.bin",
+   "bytes": 129176,
+   "verts": 14527,
+   "quads": 14578,
+   "min": [
+    -0.14591,
+    -0.06485,
+    -0.1799
+   ],
+   "max": [
+    0.1449,
+    0.40514,
+    0.16437
+   ],
+   "step": 0.0001625,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "meenakshi-standing": {
+   "file": "meenakshi-standing.bin",
+   "bytes": 112962,
+   "verts": 13421,
+   "quads": 13428,
+   "min": [
+    -0.3142,
+    -0.00275,
+    -0.22313
+   ],
+   "max": [
+    0.31251,
+    1.28848,
+    0.26989
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "blouse",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "meenakshi-seated": {
+   "file": "meenakshi-seated.bin",
+   "bytes": 109586,
+   "verts": 13607,
+   "quads": 13622,
+   "min": [
+    -0.30943,
+    -0.48068,
+    -0.04455
+   ],
+   "max": [
+    0.31081,
+    0.84858,
+    0.58473
+   ],
+   "step": 0.0004531,
+   "mats": [
+    "cloth",
+    "blouse",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "moderator-head": {
+   "file": "moderator-head.bin",
+   "bytes": 88713,
+   "verts": 10075,
+   "quads": 10078,
+   "min": [
+    -0.13887,
+    -0.07492,
+    -0.17277
+   ],
+   "max": [
+    0.13823,
+    0.398,
+    0.16891
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "moderator-standing": {
+   "file": "moderator-standing.bin",
+   "bytes": 63082,
+   "verts": 7659,
+   "quads": 7689,
+   "min": [
+    -0.3363,
+    0,
+    -0.19005
+   ],
+   "max": [
+    0.33414,
+    1.26683,
+    0.20323
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "moderator-seated": {
+   "file": "moderator-seated.bin",
+   "bytes": 81235,
+   "verts": 10101,
+   "quads": 10128,
+   "min": [
+    -0.33712,
+    -0.48,
+    -0.11565
+   ],
+   "max": [
+    0.33541,
+    0.82629,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "aarav-head": {
+   "file": "aarav-head.bin",
+   "bytes": 97907,
+   "verts": 10880,
+   "quads": 10886,
+   "min": [
+    -0.1449,
+    -0.07492,
+    -0.17886
+   ],
+   "max": [
+    0.14394,
+    0.41595,
+    0.16459
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "aarav-standing": {
+   "file": "aarav-standing.bin",
+   "bytes": 63564,
+   "verts": 8144,
+   "quads": 8160,
+   "min": [
+    -0.33981,
+    0,
+    -0.237
+   ],
+   "max": [
+    0.31933,
+    1.26784,
+    0.17862
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "aarav-seated": {
+   "file": "aarav-seated.bin",
+   "bytes": 79736,
+   "verts": 10636,
+   "quads": 10650,
+   "min": [
+    -0.33206,
+    -0.48,
+    -0.10795
+   ],
+   "max": [
+    0.3315,
+    0.81465,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "kabir-head": {
+   "file": "kabir-head.bin",
+   "bytes": 91786,
+   "verts": 10288,
+   "quads": 10292,
+   "min": [
+    -0.13887,
+    -0.07492,
+    -0.17277
+   ],
+   "max": [
+    0.13823,
+    0.398,
+    0.1667
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "kabir-standing": {
+   "file": "kabir-standing.bin",
+   "bytes": 62466,
+   "verts": 7849,
+   "quads": 7855,
+   "min": [
+    -0.33381,
+    0,
+    -0.14615
+   ],
+   "max": [
+    0.34461,
+    1.26731,
+    0.22175
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "kabir-seated": {
+   "file": "kabir-seated.bin",
+   "bytes": 72862,
+   "verts": 9713,
+   "quads": 9724,
+   "min": [
+    -0.33712,
+    -0.48,
+    -0.11565
+   ],
+   "max": [
+    0.33541,
+    0.81562,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "dev-head": {
+   "file": "dev-head.bin",
+   "bytes": 101824,
+   "verts": 12151,
+   "quads": 12192,
+   "min": [
+    -0.16236,
+    -0.07492,
+    -0.19614
+   ],
+   "max": [
+    0.15763,
+    0.41738,
+    0.16562
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "dev-standing": {
+   "file": "dev-standing.bin",
+   "bytes": 55402,
+   "verts": 7190,
+   "quads": 7192,
+   "min": [
+    -0.34342,
+    0,
+    -0.13641
+   ],
+   "max": [
+    0.34271,
+    1.26784,
+    0.1385
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "dev-seated": {
+   "file": "dev-seated.bin",
+   "bytes": 72162,
+   "verts": 9705,
+   "quads": 9718,
+   "min": [
+    -0.33206,
+    -0.48,
+    -0.10359
+   ],
+   "max": [
+    0.3315,
+    0.81465,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "meera-head": {
+   "file": "meera-head.bin",
+   "bytes": 94304,
+   "verts": 10585,
+   "quads": 10592,
+   "min": [
+    -0.14189,
+    -0.06483,
+    -0.17582
+   ],
+   "max": [
+    0.14086,
+    0.45465,
+    0.1626
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "meera-standing": {
+   "file": "meera-standing.bin",
+   "bytes": 59896,
+   "verts": 7509,
+   "quads": 7512,
+   "min": [
+    -0.3128,
+    0,
+    -0.15398
+   ],
+   "max": [
+    0.32379,
+    1.26138,
+    0.21969
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "meera-seated": {
+   "file": "meera-seated.bin",
+   "bytes": 67969,
+   "verts": 9137,
+   "quads": 9142,
+   "min": [
+    -0.31628,
+    -0.48,
+    -0.11464
+   ],
+   "max": [
+    0.31444,
+    0.80879,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "ananya-head": {
+   "file": "ananya-head.bin",
+   "bytes": 99152,
+   "verts": 10902,
+   "quads": 10908,
+   "min": [
+    -0.14389,
+    -0.06483,
+    -0.17785
+   ],
+   "max": [
+    0.15649,
+    0.40299,
+    0.1626
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "ananya-standing": {
+   "file": "ananya-standing.bin",
+   "bytes": 62643,
+   "verts": 7945,
+   "quads": 7948,
+   "min": [
+    -0.30768,
+    0,
+    -0.237
+   ],
+   "max": [
+    0.32379,
+    1.26138,
+    0.17881
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "ananya-seated": {
+   "file": "ananya-seated.bin",
+   "bytes": 75491,
+   "verts": 10111,
+   "quads": 10116,
+   "min": [
+    -0.31628,
+    -0.48,
+    -0.11464
+   ],
+   "max": [
+    0.31444,
+    0.80879,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "sana-head": {
+   "file": "sana-head.bin",
+   "bytes": 124435,
+   "verts": 14023,
+   "quads": 13969,
+   "min": [
+    -0.14691,
+    -0.26084,
+    -0.1809
+   ],
+   "max": [
+    0.1459,
+    0.40615,
+    0.1626
+   ],
+   "step": 0.0001875,
+   "mats": [
+    "skin",
+    "hair",
+    "frames",
+    "none"
+   ],
+   "range": 0.04
+  },
+  "sana-standing": {
+   "file": "sana-standing.bin",
+   "bytes": 59954,
+   "verts": 7509,
+   "quads": 7512,
+   "min": [
+    -0.3128,
+    0,
+    -0.15398
+   ],
+   "max": [
+    0.32379,
+    1.26138,
+    0.21969
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  },
+  "sana-seated": {
+   "file": "sana-seated.bin",
+   "bytes": 68042,
+   "verts": 9137,
+   "quads": 9142,
+   "min": [
+    -0.31628,
+    -0.48,
+    -0.11464
+   ],
+   "max": [
+    0.31444,
+    0.80879,
+    0.55824
+   ],
+   "step": 0.0005156,
+   "mats": [
+    "cloth",
+    "second",
+    "skin",
+    "prop"
+   ],
+   "range": 0.04
+  }
+ },
+ "people": {
+  "priya": {
+   "head": "priya-head",
+   "alt": {
+    "painted": "priya-head-painted"
+   },
+   "poses": {
+    "standing": {
+     "body": "priya-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "priya-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "rajesh": {
+   "head": "rajesh-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "rajesh-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "rajesh-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "arjun": {
+   "head": "arjun-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "arjun-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "arjun-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "meenakshi": {
+   "head": "meenakshi-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "meenakshi-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "meenakshi-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "moderator": {
+   "head": "moderator-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "moderator-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "moderator-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "aarav": {
+   "head": "aarav-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "aarav-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "aarav-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "kabir": {
+   "head": "kabir-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "kabir-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "kabir-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "dev": {
+   "head": "dev-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "dev-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "dev-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "meera": {
+   "head": "meera-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "meera-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "meera-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "ananya": {
+   "head": "ananya-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "ananya-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "ananya-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  },
+  "sana": {
+   "head": "sana-head",
+   "alt": {},
+   "poses": {
+    "standing": {
+     "body": "sana-standing",
+     "neck": [
+      0,
+      1.17,
+      0
+     ]
+    },
+    "seated": {
+     "body": "sana-seated",
+     "neck": [
+      0,
+      0.7167,
+      0.1604
+     ]
+    }
+   }
+  }
+ },
+ "version": 1798209856876
+}

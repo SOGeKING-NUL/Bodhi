@@ -1,0 +1,50 @@
+/* The discussion room, and the row of the check that explains the key. The table is as large as the window allows. */
+.t-cabin {
+  .k-hold { display: grid; gap: 18px; }
+  @media (min-width: 560px) and (pointer: fine) {
+    .k-hold { grid-template-columns: 1fr 200px; align-items: center; gap: 28px; }
+    .k-hold .c-holdkey { display: grid; justify-items: center; gap: 8px; }
+    .k-hold .c-key { width: 200px; }
+    .k-hold .c-holdkey-text { text-align: center; }
+  }
+
+  .c-shell-main:has(> .g-room) { display: flex; padding-bottom: 24px; }
+  .g-where { white-space: nowrap; display: flex; align-items: baseline; gap: 6px; padding-left: 16px; border-left: 1px solid var(--edge); }
+  .g-self { width: 64px; border-radius: var(--r-chip); }
+
+  .g-room { display: flex; flex-direction: column; align-items: center; }
+  .g-topic { max-width: 32ch; padding-top: 8px; text-align: center; }
+  .g-table { width: min(100%, 560px, max(260px, (100dvh - 404px) * .963)); margin-block: 16px 20px; view-transition-name: cabin-scene; }
+  .g-table .c-scene { overflow: visible; border-radius: 0; }
+  /* The lamp pool glides to whoever has the floor, and people settle into their seats. */
+  .g-table .c-scene-spot { transition: cx var(--t-slow) var(--ease), cy var(--t-slow) var(--ease); }
+  .g-table .c-peg-art { transform-box: fill-box; transform-origin: center; animation: cabin-gd-sit 460ms var(--ease-back) backwards; }
+
+  .g-words { display: grid; align-content: start; justify-items: center; width: 100%; min-height: 128px; }
+  .g-words .c-caption { max-width: 62ch; font-size: 1.1875rem; line-height: 1.45; }
+  .g-line { display: grid; justify-items: center; gap: 10px; text-align: center; font: 680 semi-expanded 1.5rem/1.25 var(--display); letter-spacing: -.01em; }
+  .g-under { font: 400 1rem/1.6 var(--body); letter-spacing: 0; color: var(--text-2); }
+  .g-key { margin-top: auto; padding-top: 12px; }
+  .g-end { display: grid; justify-items: center; gap: 12px; text-align: center; }
+  .g-end .c-btn { margin-top: 12px; }
+
+  /* A phone has no space bar to point at. */
+  @media (pointer: coarse) {
+    .k-hold .c-key span, .g-key .c-key span { display: none; }
+    .k-hold .c-key::before, .g-key .c-key::before { content: "Speak"; margin-right: -.22em; }
+    .g-key .c-holdkey, .k-hold .c-holdkey { display: grid; justify-content: stretch; justify-items: center; width: 100%; gap: 8px; }
+    .g-key .c-key { width: min(320px, 100%); height: 64px; }
+  }
+  @media (max-width: 760px) {
+    .c-shell-bar:has(.g-where) { gap: 12px; }
+    .c-shell-main:has(> .g-room) { padding-bottom: 56px; }
+    .g-self { width: 52px; }
+    .g-topic { font-size: 1.25rem; }
+    .g-table { width: min(100%, max(240px, (100dvh - 456px) * .963)); margin-block: 8px 16px; }
+    .g-words { min-height: 148px; }
+    .g-words .c-caption { font-size: 1.0625rem; }
+    .g-key { display: grid; width: 100%; }
+    .g-key .c-key { justify-self: center; }
+  }
+}
+@keyframes cabin-gd-sit { from { opacity: 0; transform: scale(1.25); } }

@@ -1,0 +1,39 @@
+/* Refinements to the pack that belong to its components. Loaded with _ui/index.ts, after theme.css. */
+@layer components {
+  /* chosen is green; marigold is kept for what is live and for words under the highlighter */
+  .t-admit .tabs__hl { inset: 20% 0 16%; background: linear-gradient(var(--pen) 0 0) bottom / 100% 2px no-repeat var(--form-tint); }
+  .t-admit .tab:hover:not([aria-selected="true"], [aria-checked="true"]) { text-decoration: underline; text-decoration-color: var(--form-rule); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .t-admit .squiggle { transition: stroke var(--t) var(--ease); }
+  .t-admit .squiggle[data-live] { stroke: var(--b-gold-mark); }
+  .t-admit [data-on] .squiggle[data-live] { stroke: var(--b-gold-ink); } /* on a highlighted box the thin mark needs more ink */
+
+  /* hover, for the controls that had none */
+  @media (hover: hover) and (pointer: fine) {
+    .t-admit .bubble:hover input:not(:checked, :disabled) ~ .bubble__o .bubble__ring { fill: var(--form-tint); }
+    .t-admit .field__input:hover:not(:focus, :disabled) { box-shadow: 0 .5px 0 var(--form); background-color: color-mix(in srgb, var(--form-tint) 28%, transparent); }
+    .t-admit .comb:hover:not(:focus, :disabled) { background-color: color-mix(in srgb, var(--form-tint) 28%, transparent); }
+    .t-admit .switch:hover:not(:disabled) .switch__track { background: color-mix(in srgb, var(--pen) 12%, transparent); }
+    .t-admit .strike:hover:not(:disabled) .strike__word { color: var(--pen); }
+    .t-admit .starmark:hover .starmark__ghost { stroke: var(--pen); }
+    .t-admit .holdstamp:hover:not(:disabled, [aria-pressed="true"]) .holdstamp__face { box-shadow: 6px 6px 0 var(--form-deep); }
+  }
+
+  /* disabled */
+  .t-admit :is(.field__input, .comb):disabled { opacity: .55; cursor: not-allowed; border-bottom-style: dashed; }
+  .t-admit .bubble:has(input:disabled), .t-admit .bubble input:disabled { cursor: not-allowed; }
+  .t-admit :is(.switch, .strike):disabled { opacity: .55; cursor: not-allowed; }
+
+  /* the ruled lines of a long entry carry the error, as the single line does */
+  .t-admit textarea.field__input[aria-invalid="true"] { --form-rule: color-mix(in srgb, var(--alert) 60%, transparent); }
+
+  /* small stamps stay legible all the way across */
+  .t-admit .stamp--sm { opacity: 1; -webkit-mask-image: linear-gradient(98deg, black 24%, rgb(0 0 0 / .84) 58%, black 86%); mask-image: linear-gradient(98deg, black 24%, rgb(0 0 0 / .84) 58%, black 86%); }
+
+  /* a dialog and a notice slip leave the way they came, a little faster */
+  .t-admit dialog.dlg { opacity: 0; translate: 0 10px; transition: opacity 140ms var(--ease), translate 140ms var(--ease), display 140ms allow-discrete, overlay 140ms allow-discrete; }
+  .t-admit dialog.dlg::backdrop { opacity: 0; transition: opacity 140ms var(--ease), display 140ms allow-discrete, overlay 140ms allow-discrete; }
+  .t-admit dialog.dlg[open] { opacity: 1; translate: none; }
+  .t-admit dialog.dlg[open]::backdrop { opacity: 1; }
+  .t-admit .toast { transition: opacity 180ms var(--ease), translate 240ms var(--ease), display 180ms allow-discrete; }
+  .t-admit .toast[hidden] { display: none; opacity: 0; translate: 0 10px; }
+}

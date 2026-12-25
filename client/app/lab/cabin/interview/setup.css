@@ -1,0 +1,64 @@
+/* The two setup forms, interview and discussion: one centred panel in parts, divided by rules. */
+.t-cabin {
+  .s-panel { margin-top: 32px; }
+  .s-part { display: grid; gap: 24px; padding: 32px 40px; overflow-x: clip; }
+  .s-part + .s-part, .s-end { border-top: 1px solid var(--edge); }
+  .s-part > .c-heading { margin-bottom: -4px; }
+  .s-pair { display: grid; gap: 24px; }
+  @media (min-width: 640px) { .s-pair { grid-template-columns: 1fr 1fr; } }
+  .s-choices { display: flex; flex-wrap: wrap; gap: 24px 40px; }
+  .s-group { display: grid; justify-items: start; gap: 6px; min-width: 0; }
+  .s-label { font-size: .875rem; line-height: 1.45; color: var(--text-2); }
+
+  /* The end of the panel: what you are about to walk into, and the way in. */
+  /* It stays in reach: a form that is already filled in should not have to be scrolled to be sent. */
+  .s-end { position: sticky; z-index: 2; bottom: 0; display: grid; gap: 16px; padding: 16px 40px 2px; background: var(--panel); border-radius: 0 0 calc(var(--r-panel) - 1px) calc(var(--r-panel) - 1px); }
+  .s-go { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 32px; }
+  .s-go > p { flex: 1; min-height: 56px; display: grid; align-content: center; text-wrap: pretty; color: var(--text-2); }
+  .s-go strong { font-weight: 600; color: var(--text); }
+  .s-go .c-btn { min-width: 168px; }
+
+  /* Things that unfold in place. */
+  /* The layout changes once and Glide slides what is below; the edge of this one uncovers it at the same speed. */
+  .s-fold { position: absolute; inset-inline: 0; margin-inline: -4px; padding: 8px 4px 4px; visibility: hidden; clip-path: inset(-4px -4px 100%); transition: clip-path var(--t-slow) var(--ease-glide), visibility 0s var(--t-slow); }
+  .s-fold[data-open] { position: relative; visibility: visible; clip-path: inset(-4px); transition-delay: 0s; }
+  .s-more { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0 -8px -8px; padding: 0 8px; border-radius: var(--r-chip); font-weight: 600; cursor: pointer; transition: color var(--t-fast); }
+  .s-more:hover { color: var(--act); }
+  .s-more svg { width: 18px; height: 18px; color: var(--act); transition: transform var(--t) var(--ease); }
+  .s-more[aria-expanded="true"] svg { transform: rotate(45deg); }
+
+  /* The rounds, in the order they come. The two long ones arrive between the others, which make room (Glide). */
+  .s-rounds { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 2px; }
+  .s-rounds li { transition: opacity var(--t) 80ms, scale var(--t) 80ms var(--ease-back); }
+  .s-rounds li[data-off] { position: absolute; opacity: 0; scale: .9; visibility: hidden; transition: none; }
+
+  /* Discussion: the table and the rules of the table, side by side. */
+  .s-table { grid-template-columns: 200px 1fr; align-items: center; gap: 40px; }
+  .s-table .c-scene { overflow: visible; width: 200px; }
+  .s-table div { display: grid; gap: 12px; }
+  .s-topics-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .s-topics li + li { border-top: 1px solid var(--edge); }
+  .s-topic { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; text-align: left; color: var(--text-2); cursor: pointer; transition: color var(--t-fast); }
+  .s-topic:hover, .s-topic[aria-pressed="true"] { color: var(--text); }
+  .s-topic[aria-pressed="true"] { font-weight: 500; }
+  .s-topic > span { flex: 1; }
+  .s-topic svg { flex: none; width: 18px; height: 18px; color: var(--act); opacity: 0; transform: scale(.7); transition: opacity var(--t-fast), transform var(--t) var(--ease-back); }
+  .s-topic[aria-pressed="true"] svg { opacity: 1; transform: none; }
+  .s-topics .s-topic > span { animation: cabin-topic var(--t-slow) var(--ease) backwards; animation-delay: calc(var(--i) * 30ms); }
+  .s-shuffle svg { transition: rotate var(--t-slow) var(--ease); rotate: calc(var(--turn) * 180deg); }
+
+  @media (max-width: 640px) {
+    .s-panel { margin-top: 24px; }
+    .s-part { padding: 28px 16px; }
+    .s-table { grid-template-columns: 124px 1fr; gap: 16px; }
+    .s-table .c-scene { width: 124px; }
+    .s-end { padding: 10px 16px 0; }
+    .s-next { display: none; }
+    .s-go { flex-direction: column; align-items: stretch; gap: 8px; font-size: .875rem; }
+    /* The lab switcher is scaffolding, but it should not sit on the button. */
+    .c-shell-main:has(.s-end) .c-lab { top: 72px; bottom: auto; }
+    .s-go > p { min-height: 0; }
+    .s-go .c-progbtn, .s-go .c-btn { width: 100%; }
+  }
+}
+@keyframes cabin-topic { from { opacity: 0; transform: translateY(6px); } }

@@ -1,0 +1,354 @@
+import type { PAINT, SetName } from "../_ui/paint";
+
+/* The cabin's measurements, in metres, y up, the desk at the origin. Plain data: the 3D set and the
+   SVG poster are both built from this file, so they stay the same room. Colours are names here: the poster
+   looks them up as CSS variables, the 3D set as the hexes of the variant on screen. */
+
+export type V3 = readonly [number, number, number];
+export type Tone = SetName | keyof typeof PAINT;
+/** What a part is made of. It decides the surface it is given and how far its edges are eased. */
+export type Kind = "paint" | "wood" | "cloth" | "steel" | "floor";
+/** A picture drawn on a part's broad face (textures.ts draws them all on one sheet). */
+export type Art = "plate" | "clock" | "calendar" | "month" | "cert" | "notice" | "table" | "list" | "resume";
+export interface Part {
+  min: V3;
+  max: V3;
+  color: Tone;
+  /** Paint unless said. */
+  kind?: Kind;
+  /** A box unless said. A tube stands on y, a dome sits on its flat side; both fill the box. */
+  shape?: "tube" | "dome";
+  /** A tube's top as a share of its bottom. Over 1, the bottom narrows instead. */
+  taper?: number;
+  /** How far the edges are eased, where the kind's own figure does not suit. */
+  ease?: number;
+  /** Turned about its middle: lean (about x), yaw (about y), roll (about z). Roll first, yaw last. */
+  turn?: V3;
+  /** The picture on its broad face: the + side of its thinnest axis, before it is turned. */
+  art?: Art;
+  /** Too small to be drawn on the poster. */
+  fine?: boolean;
+  /** Walls and the floor only catch shadows. If they cast them too, a seam shows wherever two boxes meet. */
+  cast?: false;
+}
+type More = Omit<Part, "min" | "max" | "color">;
+const box = (min: V3, max: V3, color: Tone, more?: More): Part => ({ min, max, color, ...more });
+/** A part by its middle and its size. */
+const at = ([x, y, z]: V3, [w, h, d]: V3, color: Tone, more?: More) => box([x - w / 2, y - h / 2, z - d / 2], [x + w / 2, y + h / 2, z + d / 2], color, more);
+
+/** A turn as a function of a point: roll, then lean, then yaw. The poster and the 3D set both use it. */
+export function turner([lean, yaw, roll]: V3) {
+  const [cx, sx, cy, sy, cz, sz] = [Math.cos(lean), Math.sin(lean), Math.cos(yaw), Math.sin(yaw), Math.cos(roll), Math.sin(roll)];
+  return ([x, y, z]: V3): V3 => {
+    const [x1, y1] = [x * cz - y * sz, x * sz + y * cz];
+    const [y2, z2] = [y1 * cx - z * sx, y1 * sx + z * cx];
+    return [x1 * cy + z2 * sy, y2, z2 * cy - x1 * sy];
+  };
+}
+/** Parts made about the origin, turned about y and set down somewhere. */
+export function place(parts: Part[], [x, y, z]: V3, yaw = 0): Part[] {
+  const spin = turner([0, yaw, 0]);
+  return parts.map((p) => {
+    const mid: V3 = [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2, (p.min[2] + p.max[2]) / 2], to = spin(mid);
+    const d = [x + to[0] - mid[0], y, z + to[2] - mid[2]];
+    const moved = { ...p, min: [p.min[0] + d[0], p.min[1] + d[1], p.min[2] + d[2]], max: [p.max[0] + d[0], p.max[1] + d[1], p.max[2] + d[2]] } as const;
+    return yaw ? { ...moved, turn: [p.turn?.[0] ?? 0, (p.turn?.[1] ?? 0) + yaw, p.turn?.[2] ?? 0] } : moved;
+  });
+}
+
+const wood: More = { kind: "wood" }, steel: More = { kind: "steel" }, cloth: More = { kind: "cloth" };
+const tiny: More = { fine: true }, flat: More = { ease: 0, fine: true };
+const tube: More = { shape: "tube" }, FACING: V3 = [Math.PI / 2, 0, 0]; // a tube or a disc turned to face the room from the back wall
+
+/* The light. The key stands high at the left front in all three times of day: the side the window and the tube light are on.
+   `key` and `sky` are strengths before and after the desk lamp comes on. By day the lamp adds little; at night it lifts the room.
+   `sun` is the patch of sunlight on the floor, `tube` the tube light on the wall, `glow` how much of the wall it lights. */
+export const KEY_FROM: V3 = [-3.4, 8, 4.8];
+export const LIGHT = {
+  light: { cool: "#FFFAF0", warm: "#FFF7E8", key: [1.7, 2.0], sky: [1.5, 1.7], over: "#F4FAF6", under: "#DDE3D6", pool: 0.5, wedge: 0.5, sun: 0.62, tube: 0, blob: 0.2 },
+  dusk: { cool: "#E9E6F0", warm: "#FFEBCB", key: [1.0, 1.75], sky: [2.0, 2.2], over: "#EFEAF2", under: "#D8D5D2", pool: 0.72, wedge: 0.6, sun: 0, tube: 0, blob: 0.26 },
+  dark: { cool: "#EEF2EE", warm: "#FFE9C6", key: [1.5, 2.2], sky: [1.55, 2.3], over: "#EDEFEC", under: "#CFCCC4", pool: 0.85, wedge: 0.5, sun: 0, tube: 1, blob: 0.3 },
+} as const;
+
+/* The brief asks for an 8 m floor and 4.2 m walls. That much empty floor pushed the figures down to a few pixels
+   in shot A, so the room is 6.6 by 5.6 m and 3.2 m high, cut away closer on the side the words stand on. */
+export const ROOM = 3.3; // to the left, right and back walls
+export const FRONT = 2.3; // to the edge on your side
+export const WALL_H = 3.2;
+const T = 0.25; // wall and floor thickness, seen where the model is cut away
+const DADO = 0.9;
+const L = -ROOM, B = -ROOM; // the faces of the left and the back wall
+export const DOOR = { x0: 1.2, x1: 2.4, h: 2.3, z: -ROOM - 0.06, thick: 0.06 };
+export const WINDOW = { z0: -2.3, z1: 0.1, y0: 1.2, y1: 2.65 };
+/** How far the cane blind is let down over the window. */
+export const BLIND = 0.5;
+/** The way the sun comes in at the window: across the room and towards you. */
+export const SUN: V3 = [0.62, -0.6, 0.5];
+export const TUBE = { y: 2.95, z0: -1.75, z1: -0.45 };
+/** Over the door, where you see it from your seat, and low enough to stay clear of the page's header there. */
+export const CLOCK_AT: V3 = [(DOOR.x0 + DOOR.x1) / 2, 2.56, B];
+
+export const DESK_Y = 0.95;
+export const SEAT_Y = 0.48;
+export const HER_CHAIR_Z = -1.0;
+export const YOUR_CHAIR_Z = 1.25;
+
+const shell: More = { cast: false, ease: 0 };
+/** A wall as three stacked boxes: dado, rail, upper wall. The rail stands a little proud on the room's side. */
+const wall = (min: V3, max: V3, [px, pz]: [number, number]): Part[] => [
+  box(min, [max[0], Math.min(DADO, max[1]), max[2]], "wallLow", shell),
+  box([min[0], DADO, min[2]], [max[0] + px, DADO + 0.05, max[2] + pz], "rail", shell),
+  box([min[0], DADO + 0.05, min[2]], max, "wall", shell),
+];
+
+/** The shell: floor, walls, skirting. Never moves, never casts a shadow. */
+export const ROOM_PARTS: Part[] = [
+  box([L - T, -T, B - T], [ROOM, 0, FRONT], "floor", { ...shell, kind: "floor" }),
+  // the left wall, round the window
+  ...wall([L - T, 0, B - T], [L, WALL_H, WINDOW.z0], [0.012, 0]),
+  ...wall([L - T, 0, WINDOW.z0], [L, WINDOW.y0, WINDOW.z1], [0.012, 0]),
+  box([L - T, WINDOW.y1, WINDOW.z0], [L, WALL_H, WINDOW.z1], "wall", shell),
+  ...wall([L - T, 0, WINDOW.z1], [L, WALL_H, FRONT], [0.012, 0]),
+  // the back wall, round the door
+  ...wall([L, 0, B - T], [DOOR.x0, WALL_H, B], [0, 0.012]),
+  ...wall([DOOR.x1, 0, B - T], [ROOM, WALL_H, B], [0, 0.012]),
+  box([DOOR.x0, DOOR.h, B - T], [DOOR.x1, WALL_H, B], "wall", shell),
+  box([L, 0, B], [L + 0.018, 0.11, FRONT], "rail", shell),
+  box([L, 0, B], [DOOR.x0 - 0.09, 0.11, B + 0.018], "rail", shell),
+  box([DOOR.x1 + 0.09, 0, B], [ROOM, 0.11, B + 0.018], "rail", shell),
+];
+
+const WZ = (WINDOW.z0 + WINDOW.z1) / 2;
+/** What the walls carry. */
+const WALLS: Part[] = [
+  // window: a frame proud of the wall, a stone sill, a post and a grille set in the depth of the wall
+  box([L, WINDOW.y1, WINDOW.z0 - 0.08], [L + 0.025, WINDOW.y1 + 0.08, WINDOW.z1 + 0.08], "frame"),
+  box([L, WINDOW.y0, WINDOW.z0 - 0.08], [L + 0.025, WINDOW.y1, WINDOW.z0], "frame"),
+  box([L, WINDOW.y0, WINDOW.z1], [L + 0.025, WINDOW.y1, WINDOW.z1 + 0.08], "frame"),
+  box([L - T + 0.02, WINDOW.y0 - 0.045, WINDOW.z0 - 0.1], [L + 0.08, WINDOW.y0 + 0.012, WINDOW.z1 + 0.1], "bone"),
+  box([L - 0.16, WINDOW.y0, WZ - 0.03], [L - 0.1, WINDOW.y1, WZ + 0.03], "frame"),
+  ...Array.from({ length: 13 }, (_, i) => WINDOW.z0 + 0.17 * (i + 1)).filter((z) => Math.abs(z - WZ) > 0.06).map((z) => box([L - 0.137, WINDOW.y0, z - 0.008], [L - 0.121, WINDOW.y1, z + 0.008], "frame", flat)),
+  ...[0.5, 0.98].map((y) => box([L - 0.142, WINDOW.y0 + y, WINDOW.z0], [L - 0.134, WINDOW.y0 + y + 0.03, WINDOW.z1], "frame", flat)),
+  // the cane blind, let down a third of the way, rolled at its foot
+  box([L + 0.025, WINDOW.y1 + 0.04, WINDOW.z0 - 0.04], [L + 0.06, WINDOW.y1 + 0.085, WINDOW.z1 + 0.04], "deskLeg", wood),
+  box([L + 0.032, WINDOW.y1 - BLIND, WINDOW.z0 - 0.02], [L + 0.042, WINDOW.y1 + 0.04, WINDOW.z1 + 0.02], "wood", { kind: "wood", ease: 0 }),
+  at([L + 0.06, WINDOW.y1 - BLIND, WZ], [0.085, WINDOW.z1 - WINDOW.z0 + 0.04, 0.085], "wood", { shape: "tube", kind: "wood", turn: FACING }),
+  // tube light over the window: the fitting. The tube itself is in Cabin.tsx, because it glows.
+  box([L, TUBE.y - 0.05, TUBE.z0 - 0.05], [L + 0.04, TUBE.y + 0.03, TUBE.z1 + 0.05], "bone"),
+  // notice board, nearer you: a felt board in a wooden frame, sheets pinned to it
+  box([L, 1.22, 0.55], [L + 0.03, 2.12, 1.95], "deskLeg", wood),
+  box([L + 0.03, 1.27, 0.6], [L + 0.036, 2.07, 1.9], "chairShade", { kind: "cloth", ease: 0 }),
+  at([L + 0.037, 1.83, 0.86], [0.002, 0.3, 0.21], "paper", { turn: [0.04, 0, 0], ease: 0, art: "notice" }),
+  at([L + 0.037, 1.86, 1.27], [0.002, 0.21, 0.3], "paper", { turn: [-0.03, 0, 0], ease: 0, art: "table" }),
+  at([L + 0.037, 1.8, 1.68], [0.002, 0.3, 0.21], "bone", { turn: [0.025, 0, 0], ease: 0, art: "list" }),
+  at([L + 0.037, 1.47, 1.0], [0.002, 0.2, 0.16], "roseLight", { turn: [-0.07, 0, 0], ease: 0, art: "list" }),
+  at([L + 0.037, 1.45, 1.42], [0.002, 0.16, 0.27], "paper", { turn: [0.05, 0, 0], ease: 0, art: "notice" }),
+  ...([[1.97, 0.86, "rose"], [1.96, 1.27, "teal"], [1.94, 1.68, "ochre"], [1.56, 1.0, "teal"], [1.52, 1.42, "rose"]] as const).map(([y, z, c]) => at([L + 0.043, y, z], [0.012, 0.016, 0.016], c, tiny)),
+  // back wall, left of her: two certificates
+  ...[-1.72, -1.16].flatMap((x): Part[] => [
+    box([x, 1.54, B], [x + 0.46, 1.87, B + 0.022], "deskLeg", wood),
+    box([x + 0.03, 1.57, B + 0.022], [x + 0.43, 1.84, B + 0.024], "paper", { ease: 0, art: "cert" }),
+  ]),
+  // right of her: the calendar on its nail, and the switchboard by the door with its fan regulator and the wire's casing
+  box([0.3, 1.42, B], [0.7, 2.06, B + 0.006], "paper", { ease: 0, art: "calendar" }),
+  box([0.3, 2.045, B + 0.006], [0.7, 2.07, B + 0.014], "metal", { kind: "steel", fine: true }),
+  box([0.86, 1.2, B], [1.08, 1.44, B + 0.03], "bone"),
+  ...[0, 1, 2].map((k) => box([0.885 + 0.05 * k, 1.34, B + 0.03], [0.915 + 0.05 * k, 1.4, B + 0.038], "paper", tiny)),
+  at([1.03, 1.27, B + 0.042], [0.06, 0.024, 0.06], "gadget", { ...tube, turn: FACING, fine: true }),
+  box([0.957, 1.44, B], [0.983, WALL_H, B + 0.012], "bone", { ease: 0.003, fine: true }),
+  // door frame, and the clock over it
+  box([DOOR.x0 - 0.09, 0, B], [DOOR.x0, DOOR.h + 0.09, B + 0.03], "deskLeg", wood),
+  box([DOOR.x1, 0, B], [DOOR.x1 + 0.09, DOOR.h + 0.09, B + 0.03], "deskLeg", wood),
+  box([DOOR.x0, DOOR.h, B], [DOOR.x1, DOOR.h + 0.09, B + 0.03], "deskLeg", wood),
+  at([CLOCK_AT[0], CLOCK_AT[1], B + 0.022], [0.33, 0.044, 0.33], "frames", { ...tube, kind: "steel", turn: FACING, fine: true }),
+  at([CLOCK_AT[0], CLOCK_AT[1], B + 0.045], [0.29, 0.004, 0.29], "paper", { ...tube, turn: FACING, art: "clock", fine: true }),
+];
+
+const FILES: Tone[] = ["ochre", "teal", "bone", "rose", "sky", "plum", "leaf"];
+const AL = { x0: -3.16, x1: -2.26, z0: B + 0.02, z1: B + 0.5, h: 1.82 }; // the steel cupboard
+const POT: V3 = [-2.9, 0, 0.36];
+/** A leaf of the snake plant: a flattened spike, leaning out from the middle of the pot. */
+const blade = (h: number, yaw: number, lean: number, color: Tone, out = 0.03): Part => {
+  const up = turner([lean, yaw, 0]), mid = up([0, h / 2, 0]), foot = turner([0, yaw, 0])([0, 0, out]);
+  return at([POT[0] + foot[0] + mid[0], 0.3 + mid[1], POT[2] + foot[2] + mid[2]], [0.085, h, 0.02], color, { shape: "tube", taper: 0.12, turn: [lean, yaw, 0], fine: true });
+};
+/** What stands on the floor against the walls. */
+const FURNITURE: Part[] = [
+  // the low cupboard under the window: three doors, files standing on it, a steel jug and its tumbler
+  box([L + 0.03, 0, -2.18], [L + 0.46, 0.06, -0.07], "deskLeg", wood),
+  box([L + 0.012, 0.06, -2.22], [L + 0.5, 0.7, -0.03], "desk", wood),
+  box([L + 0.012, 0.7, -2.25], [L + 0.53, 0.74, 0], "deskLip", wood),
+  ...[0, 1, 2].flatMap((k): Part[] => [
+    box([L + 0.5, 0.11, -2.18 + 0.72 * k], [L + 0.512, 0.66, -1.5 + 0.72 * k], "deskLip", wood),
+    at([L + 0.52, 0.42, -1.56 + 0.72 * k], [0.02, 0.07, 0.016], "metal", { kind: "steel", fine: true }),
+  ]),
+  ...FILES.map((c, i) => box([L + 0.07, 0.74, -2.12 + i * 0.074], [L + 0.33, 1.04 + (i % 3) * 0.022, -2.058 + i * 0.074], c, { ease: 0.005 })),
+  at([L + 0.2, 0.89, -1.535], [0.26, 0.3, 0.05], "ochre", { turn: [-0.22, 0, 0], ease: 0.005 }),
+  at([L + 0.26, 0.85, -0.72], [0.15, 0.22, 0.15], "tin", { ...tube, kind: "steel", taper: 0.8 }),
+  at([L + 0.26, 0.972, -0.72], [0.115, 0.025, 0.115], "tin", { shape: "dome", kind: "steel", fine: true }),
+  at([L + 0.3, 0.785, -0.5], [0.07, 0.09, 0.07], "tin", { ...tube, kind: "steel", taper: 1.2, fine: true }),
+  // the steel cupboard in the corner: two doors with pressed panels, a handle, and what gets kept on top of one
+  box([AL.x0 + 0.03, 0, AL.z0 + 0.03], [AL.x1 - 0.03, 0.08, AL.z1 - 0.03], "almirahShade", steel),
+  box([AL.x0, 0.08, AL.z0], [AL.x1, AL.h, AL.z1], "almirah", { kind: "steel", ease: 0.012 }),
+  ...[AL.x0 + 0.02, (AL.x0 + AL.x1) / 2 + 0.006].flatMap((x): Part[] => [
+    box([x, 0.12, AL.z1], [x + 0.424, AL.h - 0.04, AL.z1 + 0.012], "almirah", steel),
+    box([x + 0.06, 1.02, AL.z1 + 0.012], [x + 0.364, AL.h - 0.12, AL.z1 + 0.015], "almirahShade", { kind: "steel", ease: 0.002, fine: true }),
+    box([x + 0.06, 0.2, AL.z1 + 0.012], [x + 0.364, 0.9, AL.z1 + 0.015], "almirahShade", { kind: "steel", ease: 0.002, fine: true }),
+  ]),
+  box([-2.69, 0.92, AL.z1 + 0.012], [-2.655, 1.0, AL.z1 + 0.02], "tin", { kind: "steel", fine: true }),
+  box([-2.69, 0.95, AL.z1 + 0.02], [-2.58, 0.972, AL.z1 + 0.036], "tin", { kind: "steel", fine: true }),
+  at([-2.94, AL.h + 0.035, B + 0.26], [0.36, 0.07, 0.27], "ochre", { turn: [0, 0.12, 0], ease: 0.005 }),
+  at([-2.95, AL.h + 0.095, B + 0.27], [0.34, 0.05, 0.25], "bone", { turn: [0, -0.06, 0], ease: 0.005 }),
+  // the snake plant by the window
+  at([POT[0], 0.012, POT[2]], [0.36, 0.024, 0.36], "chai", { ...tube, taper: 1.15, fine: true }),
+  at([POT[0], 0.16, POT[2]], [0.33, 0.28, 0.33], "chai", { ...tube, taper: 1.32 }),
+  at([POT[0], 0.3, POT[2]], [0.35, 0.036, 0.35], "chai", { ...tube, fine: true }),
+  at([POT[0], 0.32, POT[2]], [0.29, 0.004, 0.29], "hair", { ...tube, fine: true }),
+  ...([[0.92, 0.2, 0.05], [0.8, 1.5, 0.1], [0.7, 2.7, 0.13], [0.86, 3.9, 0.07], [0.6, 5.1, 0.2], [0.74, 0.9, 0.16], [0.52, 4.5, 0.24], [0.66, 2.1, 0.2], [0.44, 3.2, 0.3]] as const).map(([h, yaw, lean], i) => blade(h, yaw, lean, i % 3 ? "plant" : "plantLight", 0.02 + (i % 3) * 0.02)),
+];
+
+const PEDESTALS = [[-1.22, -0.5], [0.5, 1.22]] as const;
+const pull = (x: number, y: number, z: number): Part => at([x, y, z], [0.15, 0.018, 0.026], "metal", { kind: "steel", ease: 0.007, fine: true });
+/** The desk: an old partners' desk, with drawers on your side as well as hers, and a glass top (the glass is in Cabin.tsx). */
+export const DESK_PARTS: Part[] = [
+  ...PEDESTALS.flatMap(([x0, x1]): Part[] => [
+    box([x0 + 0.03, 0, -0.47], [x1 - 0.03, 0.07, 0.47], "deskLeg", wood),
+    box([x0, 0.07, -0.5], [x1, 0.9, 0.5], "desk", wood),
+    ...[[0.66, 0.86], [0.39, 0.63], [0.11, 0.36]].flatMap(([y0, y1]): Part[] => [
+      box([x0 + 0.04, y0, 0.5], [x1 - 0.04, y1, 0.514], "deskLip", wood),
+      pull((x0 + x1) / 2, (y0 + y1) / 2 + 0.03, 0.527),
+    ]),
+  ]),
+  // between the pedestals: a shallow drawer over your knees, and the framed panel that hides hers
+  box([-0.5, 0.74, -0.46], [0.5, 0.9, 0.47], "desk", wood),
+  box([-0.46, 0.77, 0.47], [0.46, 0.87, 0.484], "deskLip", wood),
+  pull(-0.22, 0.825, 0.497),
+  pull(0.22, 0.825, 0.497),
+  box([-0.5, 0.14, 0.26], [0.5, 0.74, 0.29], "deskLeg", wood),
+  box([-0.43, 0.21, 0.29], [0.43, 0.67, 0.298], "desk", wood),
+  // the end you can see: a raised panel
+  box([1.22, 0.15, -0.42], [1.23, 0.83, 0.42], "deskLip", wood),
+  // the top, on a shadow line
+  box([-1.26, 0.885, -0.56], [1.26, 0.9, 0.56], "deskLeg", { kind: "wood", ease: 0, fine: true }),
+  box([-1.3, 0.9, -0.6], [1.3, DESK_Y - 0.006, 0.6], "desk", { kind: "wood", ease: 0.014 }),
+];
+/** The sheet of glass on the desk. */
+export const GLASS = { min: [-1.25, DESK_Y - 0.006, -0.55], max: [1.25, DESK_Y, 0.55] } as const;
+
+export const LAPTOP = { x: -0.5, z0: -0.15, slide: 0.35, w: 0.62, d: 0.42, base: 0.025, lid: 0.014, screenW: 0.56, screenH: 0.35, open: 105 };
+/** The laptop at its own origin: its +z is the side you type from. The lid is hinged at its back edge. */
+export const LAPTOP_BASE: Part[] = [
+  box([-LAPTOP.w / 2, 0, -LAPTOP.d / 2], [LAPTOP.w / 2, LAPTOP.base, LAPTOP.d / 2], "laptopBase", { ease: 0.008 }),
+  box([-LAPTOP.w / 2 + 0.04, LAPTOP.base, -0.14], [LAPTOP.w / 2 - 0.04, LAPTOP.base + 0.001, 0.08], "keys", flat),
+  box([-0.07, LAPTOP.base, 0.1], [0.07, LAPTOP.base + 0.001, 0.19], "laptopShade", flat),
+];
+export const LAPTOP_LID: Part[] = [box([-LAPTOP.w / 2, 0, 0], [LAPTOP.w / 2, LAPTOP.lid, LAPTOP.d], "laptop", { ease: 0.006 })];
+
+/** The lamp stands at the corner nearest shot A, so it never hides her, and leans in over the nameplate. */
+export const LAMP_AT: V3 = [1.08, DESK_Y, 0.36];
+export const LAMP_TURN = 0.25;
+export const POOL_AT: V3 = [0.4, DESK_Y + 0.004, 0.12];
+export const PLATE_AT: V3 = [0.22, DESK_Y, 0.43];
+const D = DESK_Y;
+const FOLDERS: [Tone, number, number][] = [["ochre", 0, 0], ["wood", 0.05, 0.012], ["roseLight", -0.04, -0.008], ["ochre", 0.02, 0.006]];
+/** What the desk carries. */
+const THINGS: Part[] = [
+  // her side: your resume under a glass paperweight, her pen, her coffee in a steel tumbler and its saucer
+  at([0.2, D + 0.0015, -0.14], [0.21, 0.003, 0.297], "bone", { turn: [0, 0.16, 0], ease: 0, art: "resume" }),
+  at([0.27, D + 0.021, -0.04], [0.07, 0.036, 0.07], "teal", { shape: "dome", kind: "steel", fine: true }),
+  at([0.06, D + 0.009, -0.2], [0.011, 0.14, 0.011], "ink", { ...tube, turn: [Math.PI / 2, 0.6, 0], fine: true }),
+  at([0.68, D + 0.016, -0.3], [0.14, 0.032, 0.14], "tin", { ...tube, kind: "steel", taper: 1.4, fine: true }),
+  at([0.68, D + 0.064, -0.3], [0.078, 0.1, 0.078], "tin", { ...tube, kind: "steel", taper: 1.22, fine: true }),
+  at([0.68, D + 0.113, -0.3], [0.066, 0.004, 0.066], "chai", { ...tube, fine: true }),
+  // a call bell and a pen stand
+  at([0.8, D + 0.008, 0.12], [0.11, 0.016, 0.11], "gadget", { ...tube, fine: true }),
+  at([0.8, D + 0.036, 0.12], [0.094, 0.04, 0.094], "metal", { shape: "dome", kind: "steel", fine: true }),
+  at([0.8, D + 0.061, 0.12], [0.016, 0.012, 0.016], "metalDark", { ...tube, kind: "steel", fine: true }),
+  at([1.0, D + 0.05, -0.34], [0.085, 0.1, 0.085], "shadeDark", { ...tube, fine: true }),
+  ...([["ink", 0.1, 0.4], ["rose", -0.12, 1.9], ["sky", 0.08, 3.4], ["ochre", -0.1, 5]] as const).map(([c, lean, yaw]) => at([1.0 + Math.sin(yaw) * 0.015, D + 0.115, -0.34 + Math.cos(yaw) * 0.015], [0.01, 0.15, 0.01], c, { ...tube, turn: [lean, yaw, 0], fine: true })),
+  // on her right: files tied with tape, and the bank's desk calendar
+  ...place([
+    ...FOLDERS.map(([c, yaw, dx], i) => at([dx, 0.012 + i * 0.024, 0], [0.25, 0.022, 0.35], c, { turn: [0, yaw, 0], ease: 0.004, fine: i > 0 })),
+    at([0, 0.097, 0], [0.26, 0.003, 0.022], "rose", flat),
+    at([0, 0.0975, 0], [0.022, 0.003, 0.36], "rose", flat),
+    at([0, 0.104, 0], [0.03, 0.012, 0.03], "rose", { shape: "dome", fine: true }),
+  ], [-0.99, D, -0.2], -0.1),
+  ...place([
+    at([0, 0.071, 0.026], [0.2, 0.15, 0.004], "paper", { turn: [-0.36, 0, 0], ease: 0, art: "month", fine: true }),
+    at([0, 0.071, -0.026], [0.2, 0.15, 0.004], "bone", { turn: [0.36, 0, 0], ease: 0, fine: true }),
+    at([0, 0.142, 0], [0.012, 0.2, 0.012], "gadget", { ...tube, turn: [0, 0, Math.PI / 2], fine: true }),
+  ], [-0.98, D, 0.3], 0.3),
+  // tucked under the glass: a list, a card, a slip
+  at([0.72, D - 0.0055, 0.44], [0.2, 0.001, 0.14], "paper", { ...flat, turn: [0, -0.08, 0] }),
+  at([-0.42, D - 0.0055, 0.5], [0.09, 0.001, 0.055], "bone", { ...flat, turn: [0, 0.2, 0] }),
+  at([-0.2, D - 0.0055, 0.48], [0.13, 0.001, 0.09], "roseLight", { ...flat, turn: [0, -0.1, 0] }),
+  // the nameplate, facing you: a wooden foot, a leaning face
+  at([PLATE_AT[0], D + 0.008, PLATE_AT[2] - 0.01], [0.56, 0.016, 0.1], "plateBase", { ease: 0.004 }),
+  at([PLATE_AT[0], D + 0.0759, PLATE_AT[2] - 0.0159], [0.54, 0.124, 0.024], "plate", { turn: [-0.26, 0, 0], ease: 0.003, art: "plate" }),
+  // the lamp's foot, its arm and the cap of its shade. The shade and the bulb are in Cabin.tsx, because they light up.
+  ...place([
+    at([0, 0.012, 0], [0.25, 0.024, 0.25], "metal", { ...tube, kind: "steel", taper: 0.86, fine: true }),
+    at([0, 0.034, 0], [0.07, 0.02, 0.07], "metalDark", { ...tube, kind: "steel", fine: true }),
+    at([-0.1019, 0.2583, 0], [0.026, 0.5, 0.026], "metal", { ...tube, kind: "steel", turn: [0, 0, 0.42], fine: true }),
+    at([-0.1707, 0.517, 0], [0.092, 0.012, 0.092], "shadeDark", { ...tube, turn: [0, 0, -0.83], fine: true }),
+  ], LAMP_AT, LAMP_TURN),
+];
+
+/** Everything that never moves, as the 3D set draws it. */
+export const STILL: Part[] = [...ROOM_PARTS, ...WALLS, ...FURNITURE, ...DESK_PARTS, ...THINGS];
+/** The same without the shell, for the poster, which draws the shell first. */
+export const STANDING: Part[] = [...WALLS, ...FURNITURE, ...DESK_PARTS, ...THINGS];
+
+const leg = (x: number, z: number, h: number, t = 0.044): Part => box([x - t / 2, 0, z - t / 2], [x + t / 2, h, z + t / 2], "deskLeg", { kind: "wood", fine: h < 0.6 });
+/** Her chair, at its own origin, facing +z: a wooden armchair with cushions, and the towel every officer's chair wears. */
+export const CHAIR_PARTS: Part[] = [
+  ...[-1, 1].flatMap((s): Part[] => [
+    leg(s * 0.33, 0.26, 0.44),
+    leg(s * 0.33, -0.285, 1.16),
+    box([s * 0.36 - 0.032, 0.67, -0.3], [s * 0.36 + 0.032, 0.705, 0.28], "deskLeg", { kind: "wood", ease: 0.012 }),
+    box([s * 0.345 - 0.016, 0.44, 0.22], [s * 0.345 + 0.016, 0.67, 0.26], "deskLeg", { kind: "wood", fine: true }),
+  ]),
+  box([-0.355, 0.38, -0.31], [0.355, 0.44, 0.285], "deskLeg", wood),
+  box([-0.325, 0.44, -0.28], [0.325, SEAT_Y, 0.275], "chair", cloth),
+  box([-0.31, 0.56, -0.31], [0.31, 1.1, -0.245], "chair", cloth),
+  box([-0.355, 1.1, -0.316], [0.355, 1.17, -0.254], "deskLeg", { kind: "wood", ease: 0.014 }),
+  box([-0.2, 0.82, -0.337], [0.2, 1.188, -0.228], "bone", { kind: "cloth", ease: 0.012 }),
+  box([-0.2, 0.86, -0.339], [0.2, 0.885, -0.226], "sky", { kind: "cloth", ease: 0.004, fine: true }),
+];
+/** Yours: the plain wooden chair of every college office. Same origin, facing +z. */
+export const VISITOR_PARTS: Part[] = [
+  ...[-1, 1].flatMap((s): Part[] => [leg(s * 0.205, 0.2, 0.43, 0.04), leg(s * 0.205, -0.21, 0.96, 0.04)]),
+  box([-0.235, 0.41, -0.235], [0.235, 0.452, 0.23], "deskLeg", wood),
+  box([-0.215, 0.452, -0.2], [0.215, 0.486, 0.215], "chair", cloth),
+  box([-0.225, 0.84, -0.236], [0.225, 0.96, -0.2], "deskLeg", { kind: "wood", ease: 0.014 }),
+  box([-0.19, 0.62, -0.228], [0.19, 0.71, -0.205], "deskLeg", wood),
+  box([-0.19, 0.2, 0.185], [0.19, 0.23, 0.213], "deskLeg", { kind: "wood", fine: true }),
+];
+/** The door leaf, hinged at its own origin along x: panels on both faces, a lever handle, a sliding bolt, a brass plate. */
+const DW = DOOR.x1 - DOOR.x0, DT = DOOR.thick / 2;
+export const DOOR_PARTS: Part[] = [
+  box([0, 0.012, -DT], [DW, DOOR.h, DT], "deskLeg", { kind: "wood", ease: 0.004 }),
+  ...[1, -1].flatMap((s): Part[] => [
+    at([DW / 2, 0.56, s * (DT + 0.004)], [DW - 0.3, 0.74, 0.008], "desk", wood),
+    at([DW / 2, 1.6, s * (DT + 0.004)], [DW - 0.3, 1.06, 0.008], "desk", wood),
+    at([DW - 0.085, 1.05, s * (DT + 0.004)], [0.045, 0.2, 0.008], "metal", { kind: "steel", fine: true }),
+    at([DW - 0.15, 1.08, s * (DT + 0.03)], [0.15, 0.02, 0.022], "metal", { kind: "steel", ease: 0.008, fine: true }),
+  ]),
+  at([DW - 0.2, 1.32, DT + 0.012], [0.34, 0.03, 0.02], "metalDark", { kind: "steel", fine: true }),
+  at([DW / 2, 1.72, DT + 0.009], [0.3, 0.075, 0.003], "metal", { kind: "steel", ease: 0.002, fine: true }),
+];
+
+/** Where the big things stand, as [x0, z0, x1, z1]: each gets a soft shadow on the floor under it. */
+export const FOOTPRINTS: [number, number, number, number][] = [
+  [-1.24, -0.52, 1.24, 0.52],
+  [L, -2.22, L + 0.5, -0.03],
+  [AL.x0, AL.z0, AL.x1, AL.z1],
+  [POT[0] - 0.15, POT[2] - 0.15, POT[0] + 0.15, POT[2] + 0.15],
+];
+export const CHAIR_PRINT: [number, number, number, number] = [-0.33, -0.3, 0.33, 0.28];
+
+/** Where the laptop screen ends up once it has been turned to you: its centre and the way it faces. */
+const tilt = ((LAPTOP.open - 90) * Math.PI) / 180;
+const reach = 0.035 + LAPTOP.screenH / 2; // from the hinge to the middle of the screen
+export const SCREEN_AT: V3 = [LAPTOP.x, DESK_Y + LAPTOP.base + reach * Math.cos(tilt), LAPTOP.z0 + LAPTOP.slide - LAPTOP.d / 2 - reach * Math.sin(tilt)];
+export const SCREEN_FACES: V3 = [0, Math.sin(tilt), Math.cos(tilt)];

@@ -1,0 +1,57 @@
+/* The interview room. The scene is as large as the window allows without scrolling. */
+.t-cabin {
+  .c-shell-main:has(> .r-room) { display: flex; padding-bottom: 32px; }
+
+  .r-where { display: flex; align-items: baseline; gap: 14px; padding-left: 16px; border-left: 1px solid var(--edge); white-space: nowrap; }
+  .r-mic { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: .875rem; color: var(--text-2); white-space: nowrap; }
+  .c-toggle-label:has(.r-mic) { display: flex; }
+  .r-mic svg { width: 18px; height: 18px; flex: none; }
+  .r-self { width: 64px; border-radius: var(--r-chip); }
+
+  .r-side { display: grid; align-content: start; justify-items: center; gap: 24px; width: 100%; }
+  .r-scene { width: min(100%, 1100px, (100dvh - 316px) * 2.115); view-transition-name: cabin-scene; }
+  .r-words { display: grid; justify-items: center; gap: 12px; width: 100%; view-transition-name: cabin-words; }
+  .r-words .c-caption { max-width: 54ch; min-height: 4.2em; align-content: start; transition: color var(--t-slow); }
+  .r-said { color: var(--text-2); }
+  .r-status { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 24px; font-size: .875rem; line-height: 1.45; color: var(--text-2); }
+  .r-status [data-muted] { color: var(--lamp-text); }
+  .r-end { display: grid; justify-items: center; gap: 12px; text-align: center; view-transition-name: cabin-words; }
+  .r-end .c-btn { margin-top: 12px; }
+
+  /* Coding round: she moves to the side and the editor takes the room. */
+  .r-room[data-coding] { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; }
+  .r-room[data-coding] .r-side { gap: 16px; }
+  .r-room[data-coding] .r-scene { width: 100%; }
+  .r-room[data-coding] .r-words, .r-room[data-coding] .r-status { justify-items: start; justify-content: start; }
+  .r-code { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 104px); min-height: 440px; overflow: hidden; view-transition-name: cabin-editor; }
+  .r-problem { padding: 16px 16px 16px 24px; border-bottom: 1px solid var(--edge); }
+  .r-problem-title { font: 680 semi-expanded 1.125rem/1.4 var(--display); }
+  /* As .s-fold in interview/setup.css: the editor slides, and this uncovers or closes with it. */
+  .r-problem { position: relative; }
+  .r-fold { position: absolute; inset-inline: 24px 16px; visibility: hidden; clip-path: inset(0 0 100%); transition: clip-path var(--t-slow) var(--ease-glide), visibility 0s var(--t-slow); }
+  .r-fold[data-open] { position: static; visibility: visible; clip-path: inset(0); transition-delay: 0s; }
+  .r-example { margin-top: 12px; overflow-x: auto; font-size: .875rem; line-height: 1.6; color: var(--text); }
+  .r-editor { flex: 1; min-height: 0; }
+  .r-code-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px 17px 24px; border-top: 1px solid var(--edge); }
+
+  @media (max-width: 760px) {
+    .c-shell-bar:has(.r-where) { gap: 12px; }
+    .c-shell-bar:has(.r-where) .c-wordmark { font-size: 0; gap: 0; }
+    .r-where { display: grid; gap: 1px; padding-left: 12px; }
+    .r-of, .r-mic-text { display: none; }
+    .r-self { width: 52px; }
+    /* She fills the phone. Taller than the drawing, the frame closes in on her; a short phone gets the whole drawing, lamp and all. */
+    .r-scene { --h: max((100vw - 32px) / 1.342, min((100vw - 32px) * 1.3, 100dvh - 384px)); width: 100%; height: var(--h); overflow: hidden; border-radius: var(--r-panel); }
+    .r-scene .c-scene { width: auto; max-width: none; height: 100%; margin-left: min(0px, (100vw - 32px) / 2 - var(--h) * .469); border-radius: 0; }
+    @media (max-height: 760px) { .r-scene { --h: calc((100vw - 32px) / 1.342); } }
+    .r-room[data-coding] .r-scene { height: auto; }
+    .r-room[data-coding] .r-scene .c-scene { width: 100%; height: auto; margin: 0; }
+    .r-room[data-coding] { display: flex; flex-direction: column; gap: 24px; }
+    .r-room[data-coding] .r-side { grid-template-columns: 132px minmax(0, 1fr); }
+    .r-code { height: auto; min-height: 0; }
+    .r-problem { padding: 12px 8px 16px 16px; }
+    .r-code-foot { padding-left: 16px; }
+    .r-example { white-space: pre-wrap; }
+  }
+}
+html:has(.t-cabin)::view-transition-old(cabin-words), html:has(.t-cabin)::view-transition-new(cabin-words) { width: auto; height: auto; }

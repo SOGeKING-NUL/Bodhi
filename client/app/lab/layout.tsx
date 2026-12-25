@@ -1,0 +1,23 @@
+import type { ReactNode } from "react";
+import { PalettePicker } from "./_theme/PalettePicker";
+import "./_theme/palette.css";
+import "./_theme/palettes.css";
+
+/* Runs before the first paint, so a dark page never flashes light. `?theme=dusk` and `?palette=neel` in the address win, for sharing a view.
+   Kajal is the colour the owner chose (25 Dec 2026); the other options stay switchable until the lab is deleted. */
+const FIRST = `(function(){var r=document.currentScript.parentElement,t=new URLSearchParams(location.search).get("theme");
+var ok=function(v){return v==="dark"||v==="light"||v==="dusk"};
+if(!ok(t)){try{t=localStorage.getItem("bodhi-theme")}catch(e){}}
+if(!ok(t))t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";r.dataset.theme=t;
+var p=new URLSearchParams(location.search).get("palette");if(!p){try{p=localStorage.getItem("bodhi-palette")}catch(e){}}
+if(!p)p="kajal";if(/^[a-z]+$/.test(p)&&p!=="green")r.dataset.palette=p})()`;
+
+export default function LabLayout({ children }: { children: ReactNode }) {
+  return (
+    <div data-lab="" suppressHydrationWarning>
+      <script dangerouslySetInnerHTML={{ __html: FIRST }} />
+      {children}
+      <PalettePicker />
+    </div>
+  );
+}

@@ -1,0 +1,45 @@
+/* The two application forms (A and B): a printed table with the question at the left and the entry at the right. */
+@layer components {
+  .t-admit .form { border: 1px solid var(--form-rule); border-top: 0; }
+  .t-admit .form-row { position: relative; display: grid; padding: 14px 16px 18px; border-bottom: 1px solid var(--form-rule); }
+  .t-admit .form-row:last-child { border-bottom: 0; }
+  .t-admit .form-row > .field { display: contents; }
+  .t-admit .form-row > *, .t-admit .form-row > .field > * { min-width: 0; }
+  .t-admit .form-row > .label, .t-admit .form-row > .field > .label { padding-bottom: 4px; }
+  .t-admit .form-row > .field > textarea { margin-top: 6px; }
+  @media (min-width: 768px) {
+    .t-admit .form-row { --q: 12.5rem; grid-template-columns: calc(var(--q) - 16px) minmax(0, 1fr); column-gap: 24px; padding: 12px 24px 20px 16px; }
+    .t-admit .form-row::before { content: ""; position: absolute; inset-block: 0; left: var(--q); width: 1px; background: var(--form-rule); }
+    .t-admit .form-row > .label, .t-admit .form-row > .field > .label { grid-column: 1; padding-top: 14px; }
+    .t-admit .form-row > :not(.label, .field), .t-admit .form-row > .field > :not(.label) { grid-column: 2; }
+  }
+
+  /* the job description unrolls from the height of the link that asked for it */
+  .t-admit .overleaf textarea.field__input { height: 10rem; min-height: 6rem; transition: height var(--t-slow) var(--ease), background-color var(--t) var(--ease); }
+
+  .t-admit .panel-row { display: flex; align-items: center; gap: 4px 16px; border-bottom: 1px solid var(--form-rule); }
+  .t-admit .panel-row:last-child { border-bottom: 0; }
+
+  /* form B: the notice board */
+  .t-admit .board { display: grid; gap: 14px; padding: 20px 16px 16px; background: var(--desk); }
+  .t-admit .notice { position: relative; display: flex; align-items: center; min-height: 64px; width: 100%; padding: 22px 14px 10px; background: var(--slip); border: 1px solid var(--slip-edge); box-shadow: var(--shadow-slip); color: var(--print); font-family: var(--font-typed); font-size: var(--fs-body); line-height: 1.35; text-align: left; rotate: var(--tilt); cursor: pointer;
+    transition: rotate var(--t) var(--ease), translate var(--t) var(--ease), opacity var(--t) var(--ease); transition-delay: var(--wait, 0s), var(--wait, 0s), var(--wait, 0s); }
+  .t-admit .notice__pin { position: absolute; left: 50%; top: 2px; translate: -50% 0; }
+  .t-admit .notice[aria-pressed="true"] { rotate: 0deg; color: var(--pen); }
+  .t-admit .notice .ink { position: absolute; right: 10px; top: 6px; }
+  .t-admit .notice:active { translate: 0 1px; }
+  @media (hover: hover) and (pointer: fine) { .t-admit .notice:hover { rotate: 0deg; } }
+  @media (min-width: 768px) {
+    .t-admit .board { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px 16px; padding: 20px 20px 12px; }
+    .t-admit .board > li { grid-column: span 2; }
+    .t-admit .board > li:nth-child(n + 4) { grid-column: span 3; }
+    .t-admit .notice { height: 100%; }
+  }
+
+  .t-admit .keycap { display: inline-grid; place-items: center; min-width: 9rem; height: 36px; border: 1.5px solid var(--print); box-shadow: 0 3px 0 var(--print); font-weight: 750; font-stretch: 70%; letter-spacing: .08em; text-transform: uppercase; }
+}
+
+@starting-style {
+  .t-admit .overleaf textarea.field__input { height: 44px; }
+  .t-admit .notice { opacity: 0; translate: 0 -10px; rotate: 4deg; }
+}

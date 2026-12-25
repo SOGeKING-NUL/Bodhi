@@ -1,0 +1,22 @@
+import type { Pose } from "../_people/load";
+
+type V3 = [number, number, number];
+/** How a picture of a person is taken. Sizes are the saved picture's, in pixels; `tall` is how many metres fit its height. */
+export interface View { pose: Pose; w: number; h: number; tall: number; at: V3; from: V3; up?: V3; yaw: number; desk?: boolean }
+
+/* The pictures that stand in for a figurine wherever nothing turns (see _ui/Peg, DeskScene, TableScene).
+   One framing per view for the whole cast, so that swapping who is shown never moves anything. */
+export const VIEWS = {
+  /** Standing, a little turned, in the box of the old peg (64 by 104). */
+  stand: { pose: "standing", w: 384, h: 624, tall: 1.72, at: [0, 0.795, 0], from: [0, 2.2, 14], yaw: -0.2 },
+  /** Across the desk: seated, from the candidate's chair, cut off by the desk's far edge, forearms resting on it. */
+  desk: { pose: "seated", w: 720, h: 620, tall: 0.861, at: [0, 0.795, 0.2], from: [0, 2.35, 9.2], yaw: 0, desk: true },
+  /** Seated, from straight above, facing down the picture: for the round table. */
+  top: { pose: "seated", w: 288, h: 288, tall: 0.96, at: [0, 0.4, 0.2], from: [0, 30, 0.2], up: [0, 0, -1], yaw: 0 },
+  /** The head, close. */
+  face: { pose: "standing", w: 640, h: 640, tall: 0.52, at: [0, 1.365, 0], from: [0, 1.55, 8], yaw: 0 },
+} as const satisfies Record<string, View>;
+export type ViewName = keyof typeof VIEWS;
+
+/** Where the top of the desk is for someone seated (their seat is y = 0), and how near its edge comes to them. */
+export const DESK = { top: 0.475, edge: 0.3 };

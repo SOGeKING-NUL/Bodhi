@@ -1,0 +1,21 @@
+/* The people, as pictures of the clay figurines (made by scripts/people/pictures.mjs, kept in public/people/pic).
+   Every picture is taken in one plain light, so the same file serves Day, Dusk and Night: later in the day the figures
+   are dimmed a little with the room. The hop, the bob and the arcs are still theme.css's. */
+.t-cabin {
+  .c-fig-shadow { fill: #000; opacity: .11; }
+  /* An interviewer's head is one picture per thing they can be doing, laid over the same body. */
+  .c-fig-head { opacity: 0; transition: opacity 180ms var(--ease); }
+  .c-fig-desk:is([data-state="idle"], [data-state="speaking"]) [data-is="calm"],
+  .c-fig-desk[data-state="listening"] [data-is="listen"],
+  .c-fig-desk[data-state="thinking"] [data-is="think"] { opacity: 1; }
+  /* Speaking: the same head with the mouth open comes and goes over the calm one. */
+  .c-fig-desk[data-state="speaking"] [data-is="speak"] { animation: cabin-fig-talk 660ms ease-in-out infinite; }
+}
+[data-theme="dusk"] .t-cabin .c-fig { filter: brightness(.95) saturate(.96); }
+[data-theme="dark"] .t-cabin .c-fig { filter: brightness(.86) saturate(.92); }
+[data-theme="dark"] .t-cabin .c-fig-shadow { opacity: .3; }
+
+@keyframes cabin-fig-talk { 0%, 34%, 100% { opacity: 0; } 50%, 84% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .t-cabin .c-fig-desk[data-state="speaking"] [data-is="speak"] { animation: none !important; opacity: 1; }
+}

@@ -1,0 +1,460 @@
+/* Cabin: an office cabin after hours. Everything is scoped under .t-cabin.
+   Classes other files may use:
+   type    .c-display .c-title .c-heading .c-lead .c-body .c-small .c-plate-type .c-time .c-muted .c-faint .c-hindi
+   layout  .c-stage (1200px) .c-col (centred column, width from --w) .c-measure (62ch) .c-panel .c-panel-lamp .c-rule .c-pool .c-link .c-sr
+   lists   .c-rows (SessionRow)        motion  .c-hops (the pegs inside hop once on hover or focus)
+   Space is Tailwind's scale (1 2 3 4 6 8 12 16 24 32 = 4 to 128px). Colours: text-(--text-2), bg-(--panel), border-(--edge) and so on. */
+
+/* Registered so that they can be a transition: the two edges of anything that glides (each edge has its own time, so it stretches),
+   and how far the skeleton has turned into the content. */
+@property --cabin-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cabin-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --cabin-p { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+html:has(.t-cabin) { background: var(--b-canvas); scrollbar-color: var(--b-line-2) var(--b-canvas); }
+html:has(.t-cabin) body { background: none; }
+
+/* Colours come from ../_theme/palette.css; nothing here may add one. */
+.t-cabin {
+  --page: var(--b-canvas); --panel: var(--b-sheet); --control: var(--b-control); --edge: var(--b-line); --edge-2: var(--b-line-2);
+  --text: var(--b-ink); --text-2: var(--b-ink-2); --text-3: var(--b-ink-3);
+  /* act: what you press, what is chosen, what has been scored. The colour options change this one. */
+  --act: var(--b-green); --act-hi: var(--b-green-hi); --act-deep: var(--b-green-deep); --act-soft: var(--b-green-soft); --act-ink: var(--b-on-green); --act-wash: color-mix(in srgb, var(--b-green) 13%, transparent);
+  /* lamp: look here. Someone is speaking, or something is live. */
+  --lamp: var(--b-gold); --lamp-mark: var(--b-gold-mark); --lamp-text: var(--b-gold-ink); --lamp-ink: var(--b-on-gold); --lamp-wash: color-mix(in srgb, var(--b-gold) 16%, transparent);
+  --danger: var(--b-red); --danger-ink: var(--b-on-red); --danger-deep: color-mix(in srgb, var(--b-red) 45%, var(--b-line)); --danger-edge: color-mix(in srgb, var(--b-red) 60%, var(--b-line)); --danger-wash: color-mix(in srgb, var(--b-red) 10%, transparent);
+  /* --ease for what arrives, --ease-glide for what travels while you watch it (it starts gently, so the first frame is not a jump), --ease-back for what has weight */
+  --t-fast: 120ms; --t: 200ms; --t-slow: 320ms; --ease: cubic-bezier(.22, 1, .36, 1); --ease-glide: cubic-bezier(.32, .72, 0, 1); --ease-back: cubic-bezier(.34, 1.4, .64, 1);
+  /* one corner language, slightly eased and never a pill. Panels and what floats at dialog size; buttons, fields, cards and small menus; anything inside one of those. No other number is written anywhere. */
+  --r-panel: 10px; --r-control: 6px; --r-chip: 4px;
+  --float: 0 24px 60px -20px rgb(var(--b-shade) / .5);
+  --display: var(--font-display), var(--font-display-hi), var(--font-hindi), system-ui, sans-serif; /* always set semi-expanded: see the font shorthands */
+  --body: var(--font-text), "Red Hat Text", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
+  --mono: var(--font-mono), "Red Hat Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--text);
+  font: 400 1rem/1.6 var(--body);
+  accent-color: var(--act);
+  caret-color: var(--act);
+  -webkit-font-smoothing: antialiased;
+
+  ::selection { background: color-mix(in srgb, var(--lamp) 45%, transparent); color: var(--text); }
+  :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+  a, button, summary, input, textarea, select { -webkit-tap-highlight-color: transparent; }
+  code, kbd, pre { font-family: var(--mono); }
+
+  /* ---------- type ---------- */
+  .c-display { font: 740 semi-expanded clamp(3rem, 6.6vw, 7rem)/.96 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+  .c-title { font: 740 semi-expanded 2.75rem/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+  .c-heading { font: 680 semi-expanded 1.5rem/1.25 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+  .c-lead { font-size: 1.25rem; line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
+  .c-body { font-size: 1rem; line-height: 1.6; }
+  .c-small { font-size: .875rem; line-height: 1.45; }
+  .c-plate-type { font: 600 .6875rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+  .c-time { font: 500 .875rem/1.3 var(--mono); font-variant-numeric: tabular-nums; }
+  .c-muted { color: var(--text-2); }
+  .c-faint { color: var(--text-3); }
+  .c-hindi { font-family: var(--font-hindi), "Nirmala UI", sans-serif; }
+  .c-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 640px) { .c-title { font-size: 2.125rem; } .c-lead { font-size: 1.125rem; } }
+
+  /* ---------- layout ---------- */
+  .c-stage { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: 24px; }
+  .c-col { width: 100%; max-width: var(--w, 720px); margin-inline: auto; }
+  .c-panel { background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-panel); }
+  .c-panel-lamp { position: relative; overflow: hidden; }
+  .c-panel-lamp::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--lamp); }
+  .c-rule { border: 0; border-top: 1px solid var(--edge); }
+  .c-measure { max-width: 62ch; }
+  .c-link { color: var(--text); text-decoration: underline; text-decoration-color: var(--edge-2); text-underline-offset: .22em; text-decoration-thickness: 1px; transition: text-decoration-color var(--t-fast); }
+  .c-link:hover { text-decoration-color: var(--act); }
+  @media (max-width: 640px) { .c-stage { padding-inline: 16px; } }
+
+  /* The lamp pool: the only gradient, and it always means "look here". Put it behind one thing per screen. */
+  .c-pool { position: absolute; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp) var(--b-pool), transparent), color-mix(in srgb, var(--lamp) calc(var(--b-pool) * .45), transparent) 55%, transparent); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
+
+  /* ---------- wordmark ---------- */
+  .c-wordmark { display: inline-flex; align-items: center; gap: 8px; font: 740 semi-expanded 1.375rem/1 var(--display); letter-spacing: -.02em; color: var(--text); border-radius: var(--r-chip); }
+  .c-wordmark svg { flex: none; }
+
+  /* ---------- button ---------- */
+  .c-btn {
+    --btn-edge: var(--edge);
+    position: relative; display: inline-flex; align-items: center; justify-content: center; flex: none;
+    min-height: 44px; padding: 0 20px; border: 1px solid transparent; border-radius: var(--r-control);
+    font: 600 1rem/1 var(--body); white-space: nowrap; color: var(--text); user-select: none; cursor: pointer;
+    box-shadow: 0 3px 0 var(--btn-edge);
+    /* The loose inset leaves room for the edge and the focus ring; busy squeezes it to a bar. */
+    clip-path: inset(-6px -6px -9px -6px round calc(var(--r-control) + 6px));
+    transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), background-color var(--t), border-color var(--t-fast), color var(--t-fast), clip-path var(--t-slow) var(--ease-glide);
+  }
+  .c-btn-label { display: inline-flex; align-items: center; gap: 8px; transition: opacity var(--t-fast); }
+  .c-btn svg { width: 18px; height: 18px; flex: none; }
+  .c-btn[data-size="sm"] { min-height: 36px; padding: 0 14px; font-size: .875rem; }
+  .c-btn[data-size="sm"]::after { content: ""; position: absolute; inset: -4px; }
+  .c-btn[data-size="lg"] { min-height: 56px; padding: 0 28px; font-size: 1.125rem; }
+  .c-btn[data-wide] { width: 100%; }
+  .c-field + .c-btn { min-height: 48px; } /* in line with a field, as tall as the field */
+  .c-btn:active { transform: translateY(3px); box-shadow: 0 0 0 var(--btn-edge); transition-duration: 60ms, 60ms, var(--t), var(--t-fast), var(--t-fast), var(--t-slow); }
+
+  .c-btn[data-kind="primary"] { --btn-edge: var(--act-deep); background: var(--act); color: var(--act-ink); font-weight: 700; }
+  .c-btn[data-kind="secondary"] { background: var(--panel); border-color: var(--edge); }
+  .c-btn[data-kind="quiet"] { box-shadow: none; color: var(--text-2); }
+  .c-btn[data-kind="quiet"]:active { transform: scale(.97); }
+  .c-btn[data-kind="danger"] { --btn-edge: var(--danger-deep); background: var(--panel); border-color: var(--danger-edge); color: var(--danger); }
+  @media (hover: hover) and (pointer: fine) {
+    .c-btn[data-kind="primary"]:hover:not(:active, [aria-busy]) { background: var(--act-hi); transform: translateY(-1px); box-shadow: 0 4px 0 var(--btn-edge); }
+    .c-btn[data-kind="secondary"]:hover { border-color: var(--act); }
+    .c-btn[data-kind="quiet"]:hover { background: var(--control); color: var(--text); }
+    .c-btn[data-kind="danger"]:hover { border-color: var(--danger); }
+  }
+  .c-btn:disabled { background: var(--control); border-color: transparent; color: var(--text-3); box-shadow: none; transform: none; cursor: not-allowed; }
+  .c-btn[data-kind="quiet"]:disabled { background: none; }
+
+  /* Pattern 6: the button flattens into a bar, in place, and grows back. */
+  /* Each new number starts from where the bar is, so the steps of a real wait join up. ProgressButton waits FILL_MS for the last one. */
+  /* The fill is as tall as the button and the button is what gets clipped, so growing back is a full block showing itself. Each new number starts from where the bar is, so the steps of a real wait join up. */
+  .c-btn-fill { position: absolute; z-index: -1; inset: -1px; border-radius: inherit; background: var(--act); clip-path: inset(0 calc((1 - var(--p, 0)) * 100%) 0 0 round var(--r-chip)); opacity: 0; transition: opacity var(--t), clip-path 320ms linear; }
+  .c-btn[aria-busy="true"] { clip-path: inset(calc(50% - 4px) 0 calc(50% - 4px) 0 round var(--r-chip)); background: color-mix(in srgb, var(--act) 24%, var(--control)); border-color: transparent; box-shadow: none; transform: none; cursor: progress; }
+  .c-btn[aria-busy="true"] .c-btn-label { opacity: 0; }
+  .c-btn[aria-busy="true"] .c-btn-fill { opacity: 1; }
+  .c-btn[aria-busy="true"]:not([aria-valuenow]) .c-btn-fill { width: 40%; inset-inline: 0 auto; clip-path: none; animation: cabin-sweep 1.1s ease-in-out infinite; }
+
+  .c-progbtn { position: relative; display: inline-grid; padding-bottom: calc(1.1375rem + 8px); }
+  .c-progbtn[data-wide] { display: grid; }
+  /* Out of the flow: a sentence longer than the button must not move the button. */
+  .c-progbtn-note { position: absolute; inset: auto 0 0; display: flex; justify-content: center; height: 1.3em; font-size: .875rem; line-height: 1.3; white-space: nowrap; color: var(--text-2); transition: opacity var(--t); }
+  .c-progbtn-note:empty { opacity: 0; transition: none; }
+  /* Both labels share a cell, so the button is as wide as the longer one from the start. */
+  .c-progbtn-labels { display: grid; }
+  .c-progbtn-labels > span { grid-area: 1 / 1; transition: opacity var(--t); }
+  .c-progbtn-labels > [aria-hidden] { opacity: 0; visibility: hidden; transition: none; }
+
+  /* Pattern 2: a danger fill sweeps across while held, and drains on release. */
+  .c-hold { touch-action: none; }
+  .c-hold-fill { position: absolute; inset: -1px; display: grid; place-items: center; border-radius: inherit; background: var(--danger); color: var(--danger-ink); clip-path: inset(0 100% 0 0); transition: clip-path 300ms var(--ease); }
+  .c-hold[data-held] .c-hold-fill { clip-path: inset(0 0 0 0); transition: clip-path 1.2s linear; }
+  .c-hold[data-fired] .c-hold-fill { transition: none; }
+
+  /* ---------- fields ---------- */
+  .c-field { display: grid; gap: 6px; min-width: 0; }
+  .c-field > label:first-child { font-size: .875rem; line-height: 1.45; color: var(--text-2); }
+  .c-field > label:first-child span { color: var(--text-3); }
+  .c-field-sub { font-size: .875rem; line-height: 1.45; color: var(--text-3); transition: color var(--t-fast), opacity var(--t) var(--ease), translate var(--t) var(--ease); }
+  .c-field-sub[data-error] { color: var(--danger); }
+  @starting-style { .c-field-sub { opacity: 0; translate: 0 -4px; } }
+  .c-input { width: 100%; height: 48px; padding: 0 14px; background: var(--control); border: 1px solid var(--edge); border-radius: var(--r-control); color: var(--text); font: 400 1rem/1.4 var(--body); transition: border-color var(--t-fast), box-shadow var(--t-fast); }
+  .c-input::placeholder { color: var(--text-3); opacity: 1; }
+  .c-input:hover { border-color: var(--edge-2); }
+  .c-input:focus { outline: none; border-color: var(--act); box-shadow: 0 0 0 3px var(--act-wash); }
+  .c-input[aria-invalid] { border-color: var(--danger); }
+  .c-input[aria-invalid]:focus { box-shadow: 0 0 0 3px var(--danger-wash); }
+  .c-input:disabled { color: var(--text-3); cursor: not-allowed; }
+  .c-input::-webkit-calendar-picker-indicator { opacity: .6; }
+  .c-textarea { height: auto; min-height: 120px; padding: 12px 14px; line-height: 1.55; resize: vertical; }
+
+  /* The place to drop a file and the file that was dropped are one box: it keeps its size, and only what is in it changes. */
+  .c-drop { position: relative; display: flex; align-items: center; gap: 14px; min-height: 76px; overflow: hidden; border: 1px dashed var(--edge-2); border-radius: var(--r-control); color: var(--text-2); transition: border-color var(--t), background-color var(--t), color var(--t); }
+  .c-drop[data-full] { padding: 10px 12px 10px 14px; border-style: solid; border-color: var(--edge); background: var(--control); color: var(--text); }
+  .c-drop:hover:not([data-full]), .c-drop[data-over] { border-color: var(--act); background: var(--act-wash); }
+  .c-drop[data-over] > * { pointer-events: none; }
+  .c-drop-empty { display: flex; flex: 1; align-items: center; justify-content: center; gap: 10px; min-height: 74px; padding: 14px 16px; cursor: pointer; text-align: center; }
+  .c-drop-empty strong { font-weight: 600; color: var(--text); }
+  .c-drop-empty svg { width: 20px; height: 20px; flex: none; color: var(--act); transition: translate var(--t) var(--ease-back); }
+  .c-drop[data-over] .c-drop-empty svg { translate: 0 -4px; }
+  .c-sr:focus-visible + .c-drop { outline: 2px solid var(--act); outline-offset: 2px; }
+  @media (pointer: coarse) { .c-drop-or { display: none; } }
+  .c-drop > * { transition: opacity var(--t) var(--ease), translate var(--t-slow) var(--ease); }
+  @starting-style { .c-drop > * { opacity: 0; } .c-drop > .c-drop-sheet { translate: 0 -22px; } }
+  .c-drop-sheet { flex: none; }
+  .c-drop-text { flex: 1; min-width: 0; }
+  .c-drop-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The wait runs along the bottom edge of the sheet, so nothing moves when it is over. */
+  .c-drop-wait { position: absolute; inset: auto 0 0; height: 3px; border-radius: 0; }
+  .c-drop-actions { display: flex; flex: none; gap: 2px; }
+  @media (max-width: 480px) { .c-drop[data-full] { flex-wrap: wrap; } .c-drop-actions { width: 100%; margin: -4px 0 -4px -8px; } }
+
+  /* Pattern 4: a filled layer repeats the labels in its own ink and is clipped to the chosen one. */
+  .c-seg { position: relative; display: inline-grid; max-width: 100%; padding: 4px; background: var(--control); border-radius: var(--r-control); }
+  .c-seg[data-full] { display: grid; }
+  .c-seg-row { grid-area: 1 / 1; display: grid; grid-auto-flow: column; }
+  .c-seg[data-full] .c-seg-row { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); }
+  .c-seg[data-full] .c-seg-opt { padding: 4px 6px; white-space: normal; text-wrap: balance; }
+  .c-seg-opt { display: grid; place-items: center; min-height: 40px; padding: 0 16px; border-radius: var(--r-chip); color: var(--text-2); font: 600 .9375rem/1.1 var(--body); text-align: center; white-space: nowrap; cursor: pointer; transition: color var(--t-fast); }
+  .c-seg-opt:hover { color: var(--text); }
+  .c-seg-on { pointer-events: none; background: var(--act); border-radius: var(--r-chip); clip-path: inset(0 var(--cabin-r) 0 var(--cabin-l) round var(--r-chip)); }
+  .c-seg-on .c-seg-opt { color: var(--act-ink); } /* the same weight as underneath, so a word that is half covered stays one word */
+  .c-seg[data-dir="right"] .c-seg-on { transition: --cabin-r 200ms var(--ease-glide), --cabin-l 320ms var(--ease-glide); }
+  .c-seg[data-dir="left"] .c-seg-on { transition: --cabin-l 200ms var(--ease-glide), --cabin-r 320ms var(--ease-glide); }
+  @media (max-width: 480px) { .c-seg-opt { padding: 0 9px; font-size: .875rem; } }
+
+  .c-check { display: flex; align-items: center; gap: 12px; width: fit-content; min-height: 44px; cursor: pointer; }
+  .c-check input { position: absolute; opacity: 0; width: 22px; height: 22px; }
+  .c-check-box { display: grid; place-items: center; flex: none; width: 22px; height: 22px; background: var(--control); border: 1px solid var(--edge-2); border-radius: var(--r-chip); transition: background-color var(--t-fast), border-color var(--t-fast), transform var(--t) var(--ease-back); }
+  .c-check:active input:enabled + .c-check-box { transform: scale(.9); transition-duration: var(--t-fast), var(--t-fast), 60ms; }
+  .c-check-box svg { width: 16px; height: 16px; fill: none; stroke: var(--act-ink); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 14; stroke-dashoffset: 14; transition: stroke-dashoffset var(--t-fast) var(--ease); }
+  .c-check:hover .c-check-box { border-color: var(--act); }
+  .c-check input:checked + .c-check-box { background: var(--act); border-color: var(--act); }
+  .c-check input:checked + .c-check-box svg { stroke-dashoffset: 0; transition: stroke-dashoffset 220ms 40ms var(--ease-glide); }
+  .c-check input:focus-visible + .c-check-box { outline: 2px solid var(--act); outline-offset: 2px; }
+  .c-check input:disabled ~ * { opacity: .5; cursor: not-allowed; }
+
+  /* Pattern 1. The knob is a layer as big as the track, clipped to 24px. Its front edge goes first and its back edge catches up, so it stretches on the way and lands square. */
+  .c-toggle { display: flex; align-items: center; gap: 12px; width: fit-content; min-height: 44px; cursor: pointer; }
+  .c-toggle[data-after] { flex-direction: row-reverse; }
+  .c-toggle[data-disabled] { opacity: .5; cursor: not-allowed; }
+  .c-toggle-track { position: relative; flex: none; width: 52px; height: 32px; background: var(--control); border: 1px solid var(--edge-2); border-radius: var(--r-control); cursor: inherit; transition: background-color var(--t), border-color var(--t); }
+  .c-toggle-track::after { content: ""; position: absolute; inset: -7px 0; }
+  .c-toggle-track span { --cabin-l: 3px; --cabin-r: 23px; position: absolute; inset: 0; background: var(--text-3); clip-path: inset(3px var(--cabin-r) 3px var(--cabin-l) round var(--r-chip)); transition: --cabin-l 160ms var(--ease-glide), --cabin-r 280ms var(--ease-back), background-color var(--t); }
+  .c-toggle-track:active:not(:disabled) span { --cabin-r: 17px; }
+  .c-toggle-track[aria-checked="true"] { background: var(--act-soft); border-color: var(--act); }
+  .c-toggle-track[aria-checked="true"] span { --cabin-l: 23px; --cabin-r: 3px; background: var(--act); transition: --cabin-r 160ms var(--ease-glide), --cabin-l 280ms var(--ease-back), background-color var(--t); }
+  .c-toggle-track[aria-checked="true"]:active:not(:disabled) span { --cabin-l: 17px; }
+
+  /* Pattern 7 */
+  .c-menu { position: relative; display: inline-block; }
+  .c-menu-list { position: absolute; z-index: 30; top: calc(100% + 8px); min-width: 200px; padding: 6px; background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); opacity: 0; visibility: hidden; transform-origin: top right; transform: scale(.95); transition: opacity 100ms, transform 100ms var(--ease), visibility 0s 100ms; }
+  .c-menu[data-align="end"] .c-menu-list { right: 0; }
+  .c-menu[data-align="start"] .c-menu-list { left: 0; transform-origin: top left; }
+  .c-menu-list[data-open] { opacity: 1; visibility: visible; transform: none; transition: opacity 150ms, transform 150ms var(--ease), visibility 0s; }
+  .c-menu-list [role="menuitem"] { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border-radius: var(--r-chip); color: var(--text); text-align: left; cursor: pointer; transition: background-color var(--t-fast); }
+  .c-menu-list [role="menuitem"]:hover, .c-menu-list [role="menuitem"]:focus-visible { background: var(--control); }
+  .c-menu-list [role="menuitem"]:focus-visible { outline-offset: -2px; }
+  .c-menu-list [data-danger] { color: var(--danger); }
+
+  .c-tip { position: relative; display: inline-flex; }
+  .c-tip-bubble { position: absolute; z-index: 40; left: 50%; bottom: calc(100% + 8px); translate: -50% 0; padding: 6px 10px; background: var(--control); border: 1px solid var(--edge-2); border-radius: var(--r-chip); color: var(--text); font-size: .875rem; line-height: 1.3; white-space: nowrap; pointer-events: none; opacity: 0; transform: scale(.96); transform-origin: bottom center; transition: opacity 100ms, transform 100ms var(--ease); }
+  .c-tip[data-side="bottom"] .c-tip-bubble { bottom: auto; top: calc(100% + 8px); transform-origin: top center; }
+  .c-tip:has(:focus-visible) .c-tip-bubble { opacity: 1; transform: none; transition: opacity 130ms 350ms, transform 130ms var(--ease) 350ms; }
+  @media (hover: hover) { .c-tip:hover .c-tip-bubble { opacity: 1; transform: none; transition: opacity 130ms 350ms, transform 130ms var(--ease) 350ms; } }
+  .c-tip:has([aria-expanded="true"]) .c-tip-bubble { opacity: 0; transition: opacity 80ms; } /* what it named is open now */
+
+  .c-dialog { margin: auto; transform-origin: center; width: min(30rem, calc(100vw - 32px)); padding: 0; background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-panel); box-shadow: var(--float); color: var(--text); opacity: 0; transform: translateY(8px) scale(.97); transition: opacity 140ms, transform 140ms var(--ease), overlay 140ms allow-discrete, display 140ms allow-discrete; }
+  .c-dialog[open] { opacity: 1; transform: none; transition-duration: 200ms; }
+  @starting-style { .c-dialog[open] { opacity: 0; transform: translateY(8px) scale(.97); } }
+  .c-dialog::backdrop { background: var(--b-veil); opacity: 0; transition: opacity 140ms, overlay 140ms allow-discrete, display 140ms allow-discrete; }
+  .c-dialog[open]::backdrop { opacity: 1; transition-duration: 200ms; }
+  @starting-style { .c-dialog[open]::backdrop { opacity: 0; } }
+  .c-dialog:focus-visible { outline: none; } /* one with nothing to press takes the focus itself; a ring round the whole box says nothing */
+  .c-dialog-body { padding: 24px; }
+  .c-dialog-text { margin-top: 8px; color: var(--text-2); }
+  .c-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }
+  @media (max-width: 480px) { .c-dialog-actions { flex-direction: column-reverse; align-items: stretch; } .c-dialog-actions .c-btn { width: 100%; } }
+
+  .c-toasts { position: fixed; z-index: 60; left: 50%; bottom: 20px; translate: -50% 0; display: grid; justify-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); pointer-events: none; }
+  .c-toast { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 6px 8px 6px 16px; background: var(--control); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); pointer-events: auto; transform-origin: bottom center; }
+  .c-toast > span { padding-right: 8px; }
+  .c-toast button { min-height: 36px; padding: 0 12px; border-radius: var(--r-chip); color: var(--act); font-weight: 600; cursor: pointer; transition: background-color var(--t-fast); }
+  .c-toast button:hover { background: var(--act-wash); }
+
+  .c-progress { display: block; height: 8px; overflow: hidden; background: var(--edge); border-radius: var(--r-chip); }
+  .c-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--act); translate: calc((var(--p, 0) - 1) * 100%) 0; transition: translate 320ms linear; }
+  .c-progress:not([aria-valuenow]) > span { width: 40%; animation: cabin-sweep 1.1s ease-in-out infinite; }
+
+  /* Pattern 3: the one closing button leans to the mouse; its label leans further. Magnetic.tsx springs the two numbers. */
+  .c-magnet { display: inline-block; padding: 40px; margin: -40px; }
+  .c-magnet .c-btn { translate: calc(var(--mx, 0) * .3px) calc(var(--my, 0) * .3px); }
+  .c-magnet .c-btn-label { translate: calc(var(--mx, 0) * .2px) calc(var(--my, 0) * .2px); }
+
+  /* ---------- people ---------- */
+  .c-peg { display: block; flex: none; overflow: visible; }
+  .c-peg-hop { transform-box: fill-box; transform-origin: 50% 100%; }
+  .c-peg-hop[data-hop] { animation: cabin-hop 460ms var(--ease); }
+  .c-hops:hover .c-peg-hop, .c-hops:focus-visible .c-peg-hop { animation: cabin-hop 460ms var(--ease); }
+  .c-peg-head, .c-peg-eyes { transition: transform var(--t-slow) var(--ease); }
+  .c-peg-arcs { opacity: 0; transition: opacity var(--t); }
+  .c-peg-art[data-state="speaking"] .c-peg-bob { animation: cabin-bob 900ms ease-in-out infinite; }
+  .c-peg-art[data-state="speaking"] .c-peg-arcs { opacity: 1; }
+  .c-peg-art[data-state="speaking"] .c-peg-arcs path { animation: cabin-arc 900ms ease-in-out infinite; }
+  .c-peg-art[data-state="listening"] .c-peg-head { transform: rotate(6deg); }
+  .c-peg-art[data-state="thinking"] .c-peg-head { transform: rotate(-3deg); }
+  .c-peg-art[data-state="thinking"] .c-peg-eyes { transform: translate(.7px, -2px); }
+
+  .c-plate { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 7px calc(10px - .14em) 5px 10px; background: var(--control); border-radius: var(--r-chip); color: var(--text-2); font: 600 .6875rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; transition: color var(--t), background-color var(--t); }
+  .c-plate::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--lamp); opacity: .55; transition: opacity var(--t); }
+  .c-plate[data-lit] { color: var(--lamp-text); background: color-mix(in srgb, var(--lamp) 22%, var(--control)); }
+  .c-plate[data-lit]::before { opacity: 1; }
+  /* Pattern 5: skeleton and content share a cell. --cabin-p runs from 0 (all skeleton) to 1 (all content); the edge between them and the warm band on it hang on that one number, so it can turn round on the way. */
+  .c-skel { position: relative; display: grid; }
+  .c-skel > div { grid-area: 1 / 1; min-width: 0; }
+  .c-skel-ghost { pointer-events: none; }
+  .c-skel[data-phase="loading"] { --cabin-p: 0; transition: --cabin-p 340ms var(--ease-glide); }
+  .c-skel[data-phase="handoff"] { --cabin-p: 1; transition: --cabin-p 560ms cubic-bezier(.4, .2, .3, 1); }
+  .c-skel[data-phase="handoff"] .c-skel-ghost { position: absolute; inset: 0; }
+  .c-skel[data-phase="done"] .c-skel-ghost { display: none; }
+  .c-skel:not([data-phase="done"]) { overflow: hidden; }
+  .c-skel:not([data-phase="done"]) .c-skel-real { mask-image: linear-gradient(90deg, black calc(var(--cabin-p) * 124% - 24%), transparent calc(var(--cabin-p) * 124%)); }
+  .c-skel:not([data-phase="done"]) .c-skel-ghost { mask-image: linear-gradient(90deg, transparent calc(var(--cabin-p) * 124% - 24%), black calc(var(--cabin-p) * 124%)); }
+  .c-skel:not([data-phase="done"])::before, .c-skel:not([data-phase="done"])::after { content: ""; position: absolute; z-index: 1; inset-block: 0; left: 0; width: 24%; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--lamp) 30%, transparent), transparent); pointer-events: none; }
+  .c-skel:not([data-phase="done"])::before { transform: translateX(calc(var(--cabin-p) * 516.6% - 100%)); }
+  .c-skel:not([data-phase="done"])::after { animation: cabin-shimmer 1.5s linear infinite; transition: opacity var(--t-fast); }
+  .c-skel[data-phase="handoff"]::after { opacity: 0; }
+  .c-skel-bar { display: block; max-width: 100%; background: var(--control); border-radius: var(--r-chip); }
+  .c-panel .c-skel-bar { background: var(--edge); }
+
+  .c-error { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 12px 14px; background: var(--danger-wash); border: 1px solid var(--danger-edge); border-radius: var(--r-control); color: var(--danger); }
+  .c-error > svg { width: 20px; height: 20px; flex: none; }
+  .c-error > p { flex: 1; min-width: 12rem; }
+  .c-empty { display: grid; justify-items: center; gap: 12px; padding: 48px 24px; text-align: center; }
+  .c-empty .c-muted { max-width: 48ch; }
+  .c-empty .c-btn { margin-top: 12px; }
+
+  /* ---------- data ---------- */
+  .c-rows { overflow: hidden; }
+  .c-rows li + li { border-top: 1px solid var(--edge); }
+  .c-row { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 12px 20px; transition: background-color var(--t-fast); }
+  .c-row:hover { background: var(--control); }
+  .c-row:focus-visible { outline-offset: -2px; border-radius: var(--r-control); }
+  .c-row-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+  .c-row-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .c-row-score { font: 500 1.125rem/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .c-row-score small { margin-left: 2px; font-size: .75rem; color: var(--text-3); }
+  .c-row-live { display: inline-flex; align-items: center; gap: 8px; color: var(--lamp-text); font-weight: 600; white-space: nowrap; }
+  .c-row-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lamp-mark); }
+
+  /* ---------- voice ---------- */
+  .c-caption { display: grid; justify-items: center; gap: 8px; max-width: 36ch; margin-inline: auto; font: 500 1.375rem/1.4 var(--body); text-align: center; text-wrap: balance; }
+  .c-caption[data-size="md"] { justify-items: start; margin-inline: 0; font-size: 1.0625rem; line-height: 1.5; text-align: left; text-wrap: pretty; }
+  .c-caption-who { font: 600 .6875rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--lamp-text); }
+  .c-caption-words > span { animation: cabin-word 240ms ease-out both; animation-delay: calc(var(--i) * var(--pace)); }
+  @media (max-width: 640px) { .c-caption { font-size: 1.1875rem; } }
+
+  .c-dots { display: inline-flex; align-items: center; gap: 6px; }
+  .c-dots span { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--lamp-mark) clamp(0%, calc((var(--level) - var(--at)) * 1200%), 100%), var(--edge-2)); transition: background-color 90ms linear; }
+  .c-timer span { color: var(--text-3); }
+
+  .c-holdkey { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 20px; max-width: 100%; }
+  .c-key { width: 220px; max-width: 100%; height: 56px; margin-bottom: 6px; background: var(--control); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: 0 6px 0 var(--edge); color: var(--text-2); font: 600 .75rem/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; transition: transform 90ms var(--ease), box-shadow 90ms var(--ease), background-color 90ms, border-color 90ms, color 90ms; }
+  .c-key span { margin-right: -.22em; }
+  .c-holdkey[data-holding] .c-key { transform: translateY(6px); box-shadow: 0 0 0 var(--edge); background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+  .c-key:disabled { opacity: .5; cursor: not-allowed; }
+  .c-holdkey-text { min-width: 11em; font-weight: 500; }
+  .c-coarse { display: none; }
+  @media (pointer: coarse) { .c-fine { display: none; } .c-coarse { display: inline; } .c-holdkey-text { min-width: 0; width: 100%; text-align: center; } }
+
+  .c-lamp { display: block; flex: none; max-width: 100%; height: auto; overflow: visible; }
+  .c-lamp-pool { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(calc(.34 + var(--level) * .66)); transition: transform 110ms linear, opacity 110ms linear; }
+  .c-lamp[data-on] .c-lamp-pool { opacity: calc(.4 + var(--level) * .6); }
+  .c-lamp-bulb { fill: var(--edge-2); transition: fill var(--t); }
+  .c-lamp[data-on] .c-lamp-bulb { fill: var(--lamp); }
+
+  .c-shelf { display: grid; gap: 16px; }
+  .c-shelf-line { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 560px; margin-inline: auto; }
+  .c-shelf-line::before { content: ""; position: absolute; inset-inline: 0; top: 129px; border-top: 1px solid var(--edge-2); }
+  .c-shelf-pool { position: absolute; top: 0; left: 0; width: 25%; height: 129px; pointer-events: none; transform: translateX(calc(var(--at) * 100%)); transition: transform var(--t-slow) var(--ease-glide); }
+  .c-shelf-pool .c-pool { left: 50%; bottom: -30px; width: 190px; height: 60px; margin-left: -95px; }
+  .c-shelf-seat { position: relative; display: grid; justify-items: center; }
+  .c-shelf-peg { padding: 12px 8px 0; border-radius: var(--r-control); cursor: pointer; }
+  .c-shelf-peg .c-peg { transition: transform var(--t) var(--ease); }
+  .c-shelf-seat[data-on] .c-shelf-peg .c-peg { transform: translateY(6px); }
+  .c-shelf-seat .c-plate { margin-top: 20px; }
+  .c-shelf-play { display: grid; place-items: center; width: 44px; height: 44px; margin-top: 4px; border-radius: var(--r-control); color: var(--text-2); cursor: pointer; }
+  .c-shelf-play span { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--edge-2); border-radius: var(--r-chip); transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease); }
+  .c-shelf-play svg { width: 12px; height: 12px; fill: currentColor; }
+  .c-shelf-play:hover span { border-color: var(--act); color: var(--text); }
+  .c-shelf-play:active span { transform: scale(.94); }
+  .c-shelf-play[aria-pressed="true"] span { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+  .c-shelf-about { min-height: 5.6em; text-align: center; }
+  .c-shelf-name { font: 680 semi-expanded 1.125rem/1.4 var(--display); }
+  @media (max-width: 480px) { .c-shelf .c-plate { padding-inline: 6px calc(6px - .05em); letter-spacing: .05em; } .c-shelf-peg { padding-inline: 4px; } }
+
+  /* ---------- frame ---------- */
+  .c-shell { display: flex; flex-direction: column; min-height: 100dvh; }
+  .c-shell-bar { display: flex; align-items: center; gap: 16px; flex: none; height: 72px; }
+  .c-shell-left { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+  .c-shell-right { display: flex; align-items: center; gap: 12px; }
+  .c-shell-main { flex: 1; padding-bottom: 96px; }
+  .c-chip { display: grid; place-items: center; width: 44px; height: 44px; background: var(--control); border: 1px solid var(--edge); border-radius: var(--r-control); color: var(--text); font: 600 .8125rem/1 var(--mono); letter-spacing: .06em; cursor: pointer; transition: border-color var(--t-fast), transform var(--t-fast) var(--ease); }
+  .c-chip:hover, .c-chip[aria-expanded="true"] { border-color: var(--act); }
+  .c-chip:active { transform: scale(.96); }
+
+  /* Lab scaffolding, deliberately not in the theme. */
+  .c-lab { position: fixed; z-index: 50; left: 12px; bottom: 12px; max-width: calc(100vw - 24px); background: black; border: 1px solid gray; border-radius: var(--r-control); color: gainsboro; font: 500 12px/1.2 var(--mono); }
+  .c-lab summary { padding: 9px 10px; cursor: pointer; }
+  .c-lab div { display: flex; flex-wrap: wrap; gap: 4px; max-width: 440px; padding: 0 8px 8px; }
+  .c-lab button { padding: 8px; border: 1px solid gray; border-radius: var(--r-chip); cursor: pointer; }
+  .c-lab button[aria-pressed="true"] { background: gainsboro; color: black; }
+
+  /* ---------- kit patterns ---------- */
+  /* Pattern 8 */
+  .c-search { position: relative; display: inline-flex; align-items: center; width: 44px; max-width: 100%; height: 44px; overflow: hidden; background: var(--control); border: 1px solid var(--edge); border-radius: var(--r-control); cursor: pointer; transition: width 280ms var(--ease-glide), border-color var(--t-fast), box-shadow var(--t-fast); }
+  .c-search > svg { position: absolute; left: 12px; width: 18px; height: 18px; color: var(--text-2); pointer-events: none; }
+  .c-search input { width: 100%; height: 100%; padding: 0 44px 0 40px; background: none; color: var(--text); outline: none; opacity: 0; cursor: inherit; transition: opacity 100ms; }
+  .c-search input::placeholder { color: var(--text-3); opacity: 1; }
+  .c-search input::-webkit-search-cancel-button { display: none; }
+  .c-search kbd { position: absolute; right: 12px; padding: 1px 7px; border: 1px solid var(--edge-2); border-radius: var(--r-chip); color: var(--text-3); font-size: .75rem; opacity: 0; transition: opacity 100ms; }
+  .c-search[data-open] { width: 280px; cursor: text; }
+  .c-search[data-open] input, .c-search[data-open] kbd { opacity: 1; transition: opacity 160ms 60ms; }
+  .c-search input:not(:placeholder-shown) ~ kbd { opacity: 0; }
+  .c-search:hover { border-color: var(--edge-2); }
+  .c-search:focus-within { border-color: var(--act); box-shadow: 0 0 0 3px var(--act-wash); }
+
+  /* Pattern 9. .c-slider-run spans exactly the way the thumb can go, so moving it by a percentage of itself puts the thumb and the tag in place together. */
+  .c-slider { display: grid; gap: 6px; }
+  .c-slider > label { font-size: .875rem; line-height: 1.45; color: var(--text-2); }
+  .c-slider-track { position: relative; height: 44px; margin-top: 28px; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .c-slider-track:active { cursor: grabbing; }
+  .c-slider input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+  .c-slider-rail { position: absolute; inset: 18px 0; overflow: hidden; background: var(--edge); border-radius: var(--r-chip); }
+  .c-slider-rail > span { position: absolute; inset: 0; border-radius: var(--r-chip); background: var(--act); will-change: transform; }
+  .c-slider-run { position: absolute; inset: 0 12px; pointer-events: none; will-change: transform; }
+  .c-slider-thumb { position: absolute; left: -12px; top: 10px; width: 24px; height: 24px; border-radius: var(--r-chip); background: var(--act); box-shadow: 0 3px 0 var(--act-deep); transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
+  .c-slider-track:active .c-slider-thumb { transform: translateY(3px); box-shadow: 0 0 0 var(--act-deep); }
+  .c-slider input:focus-visible ~ .c-slider-run .c-slider-thumb { outline: 2px solid var(--act); outline-offset: 3px; }
+  .c-slider-tag { position: absolute; left: 0; bottom: 44px; translate: -50% 0; box-sizing: content-box; padding: 5px 8px; border-radius: var(--r-chip); background: var(--act); color: var(--act-ink); font: 600 .8125rem/1 var(--mono); font-variant-numeric: tabular-nums; text-align: center; white-space: nowrap; pointer-events: auto; transform-origin: 50% calc(100% + 7px); will-change: transform; }
+  .c-slider-tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; margin-left: -1px; background: var(--act); }
+
+  .c-dragbox { position: relative; display: grid; place-items: center; height: 240px; overflow: hidden; background: var(--panel); border: 1px dashed var(--edge-2); border-radius: var(--r-panel); touch-action: none; }
+  .c-dragpeg { padding: 6px; border-radius: var(--r-control); transform-origin: 50% 14%; cursor: grab; touch-action: none; }
+  .c-dragpeg:active { cursor: grabbing; }
+  .c-dragpeg img { pointer-events: none; }
+
+  /* Pattern 10. Saving is choosing, so it fills with the colour of choosing; red is kept for errors and endings. Letting go of the press is the pop. */
+  .c-heart { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-control); cursor: pointer; }
+  .c-heart svg { overflow: visible; transition: transform 460ms cubic-bezier(.34, 2, .5, 1); }
+  .c-heart:active svg { transform: scale(.86); transition: transform 90ms var(--ease); }
+  .c-heart svg > path { stroke: var(--act); }
+  .c-heart-liquid { fill: var(--act); transform: translateY(30px); transition: transform 240ms var(--ease-glide); }
+  .c-heart-wave { transform: translateX(-28px); transition: transform 240ms var(--ease-glide); }
+  .c-heart[aria-pressed="true"] .c-heart-liquid { transform: translateY(-6px); transition: transform 700ms cubic-bezier(.3, .5, .3, 1); }
+  .c-heart[aria-pressed="true"] .c-heart-wave { transform: none; transition: transform 760ms cubic-bezier(.2, .5, .3, 1); }
+
+  /* The coding round's editor. The numbers and the text share one line height, and the panel scrolls as one. */
+  .c-code { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; overflow: auto; background: var(--panel); font: 400 .875rem/1.7 var(--mono); }
+  .c-code ol { padding: 16px 0 16px 16px; color: var(--text-3); text-align: right; user-select: none; font-variant-numeric: tabular-nums; }
+  .c-code textarea { display: block; width: 100%; padding: 16px; overflow: auto hidden; background: none; color: var(--text); font: inherit; white-space: pre; resize: none; outline: none; tab-size: 4; }
+  .c-code textarea::placeholder { color: var(--text-3); font-family: var(--body); opacity: 1; }
+  .c-code:focus-within { box-shadow: inset 0 0 0 1px var(--act); }
+
+  /* ---------- scenes ---------- */
+  .c-scene { display: block; width: 100%; height: auto; border-radius: var(--r-panel); }
+  .c-scene-name { font: 600 15px var(--mono); letter-spacing: 2.2px; fill: var(--text-2); transition: fill var(--t); }
+  .c-scene-name-sm { font-size: 13px; letter-spacing: 1.7px; }
+  .c-scene-name[data-lit] { fill: var(--lamp-text); }
+  .c-scene-pool { opacity: .62; transition: opacity var(--t-slow) var(--ease); }
+  .c-scene-pool[data-on] { opacity: 1; }
+  .c-scene-spot { animation: cabin-fade var(--t-slow) var(--ease); transition: cx var(--t-slow) var(--ease-glide), cy var(--t-slow) var(--ease-glide); } /* the light goes to whoever speaks next */
+}
+
+@keyframes cabin-fade { from { opacity: 0; } }
+@keyframes cabin-word { from { opacity: 0; } }
+@keyframes cabin-shimmer { from { translate: -100% 0; } to { translate: 500% 0; } }
+
+@keyframes cabin-sweep { from { translate: -100% 0; } to { translate: 250% 0; } }
+@keyframes cabin-bob { 0%, 64%, 100% { transform: translateY(0); } 30% { transform: translateY(-3px); } }
+@keyframes cabin-arc { 0%, 100% { opacity: .35; } 30% { opacity: 1; } }
+@keyframes cabin-hop {
+  0% { transform: none; }
+  18% { transform: translateY(1px) scale(1.04, .95); }
+  48% { transform: translateY(-9px) scale(.97, 1.04); }
+  76% { transform: translateY(0) scale(1.06, .94); }
+  100% { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-cabin *, .t-cabin ::before, .t-cabin ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .t-cabin .c-magnet .c-btn, .t-cabin .c-magnet .c-btn-label { translate: none; }
+  .t-cabin .c-caption-words > span { animation-delay: 0s !important; }
+}

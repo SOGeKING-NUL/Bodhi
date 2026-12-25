@@ -1,0 +1,42 @@
+/* The check before joining, the self-view, and how the check becomes the room. */
+.t-cabin {
+  .k-panel { view-transition-name: cabin-scene; }
+  .k-panel > * { padding: 24px; }
+  .k-panel > * + * { border-top: 1px solid var(--edge); }
+  .k-name { font: 680 semi-expanded 1.125rem/1.4 var(--display); color: var(--text); }
+
+  .k-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
+  .k-text { display: grid; justify-items: start; align-content: center; gap: 8px; flex: 1 1 200px; min-height: 116px; }
+  .k-wide { flex-basis: 100%; }
+
+  /* The words are set once for the new width and the rows below slide (Glide); the picture opens out from beside the switch. */
+  .k-camera { display: grid; }
+  .k-camera[data-open] { grid-template-columns: 1fr 160px; column-gap: 24px; }
+  .k-camera-text { display: grid; align-content: start; gap: 4px; }
+  .k-camera-text .c-toggle { width: 100%; justify-content: space-between; }
+  .k-preview .s-self { width: 160px; border-radius: var(--r-control); clip-path: inset(0 round var(--r-control)); transition: clip-path var(--t-slow) var(--ease-glide); }
+  @starting-style { .k-preview .s-self { clip-path: inset(0 100% 0 0 round var(--r-control)); } }
+  .k-join { display: grid; gap: 14px; text-align: center; }
+
+  .s-self { flex: none; overflow: hidden; aspect-ratio: 4 / 3; background: var(--control); }
+  .s-self video, .s-self svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .s-self video { transform: scaleX(-1); }
+
+  /* An overlay with nothing to press takes the focus itself; a ring round the whole box says nothing. */
+  .c-dialog:focus-visible { outline: none; }
+
+  @media (max-width: 480px) {
+    .k-panel > * { padding: 20px 16px; }
+    .k-row { gap: 12px 16px; }
+    .k-row .c-lamp { width: 112px; }
+    .k-text { flex-basis: 160px; min-height: 104px; }
+    .k-camera[data-open] { grid-template-columns: 1fr 112px; column-gap: 16px; }
+    .k-preview .s-self { width: 112px; }
+  }
+}
+
+html:has(.t-cabin)::view-transition-group(*) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+html:has(.t-cabin)::view-transition-old(cabin-scene), html:has(.t-cabin)::view-transition-new(cabin-scene) { width: 100%; height: 100%; overflow: clip; object-fit: cover; object-position: top; }
+/* The old picture goes first, so there are never two of her. */
+html:has(.t-cabin)::view-transition-old(cabin-scene) { animation-duration: 90ms; }
+html:has(.t-cabin)::view-transition-new(cabin-scene) { animation-duration: 180ms; }

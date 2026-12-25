@@ -1,0 +1,518 @@
+/* Admit: exam paperwork. Every selector sits under .t-admit.
+   Styles live in the Tailwind layers, so a utility on an element still wins over the pack. */
+@layer theme, base, components, utilities;
+
+@property --hl-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --hl-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+html:has(.t-admit) { background: var(--b-canvas); scrollbar-color: var(--b-line-2) var(--b-canvas); --blend: multiply; }
+html:has([data-theme="dark"] .t-admit) { --blend: screen; }
+@media print { html:has([data-theme] .t-admit) { --blend: multiply; } } /* on white, a screened stamp would vanish */
+
+/* One piece of this paperwork inside another direction: the paper and its type, without a page of its own round it.
+   Outside the layers, so that it also wins over what the host says about bare elements. */
+[data-lab] .t-admit.t-admit--island { min-height: 0; background: none; }
+[data-lab] .t-admit--island pre { font-family: var(--font-typed); }
+
+@layer base {
+  .t-admit {
+    /* Colours come from ../_theme/palette.css; nothing here may add one.
+       desk and paper */
+    --desk: var(--b-canvas); --desk-2: var(--b-canvas-2); --sheet: var(--b-sheet); --sheet-edge: var(--b-line);
+    --copy: var(--b-green-soft); --copy-edge: color-mix(in srgb, var(--b-green) 30%, var(--b-line)); --copy-print: var(--b-ink-2);
+    --slip: var(--b-gold-soft); --slip-edge: color-mix(in srgb, var(--b-gold-deep) 55%, var(--b-gold-soft)); --slip-print: var(--b-gold-ink);
+    --highlighter: color-mix(in srgb, var(--b-gold) var(--b-hl), transparent);
+    /* print, and what the candidate has written in */
+    --print: var(--b-ink); --print-2: var(--b-ink-2); --print-3: var(--b-line-2); --entry: var(--b-ink); --steel: var(--b-line-2);
+    /* one green ink: the form, the pen that chooses, the examiner's marks and the stamp */
+    --form: var(--b-green); --form-deep: var(--b-green-deep); --form-tint: var(--b-green-soft); --form-rule: color-mix(in srgb, var(--b-green) 38%, transparent); --on-form: var(--b-on-green);
+    --pen: var(--b-green); --marker: var(--b-green); --stamp: var(--b-green);
+    /* only for what went wrong, or what ends or deletes something */
+    --alert: var(--b-red); --alert-tint: color-mix(in srgb, var(--b-red) 13%, transparent);
+    --paper: var(--sheet);
+    /* type */
+    --font-print: var(--f-archivo), var(--f-deva), "Nirmala UI", system-ui, sans-serif;
+    --font-typed: var(--f-courier), "Courier New", var(--f-deva), monospace;
+    --font-hand: var(--f-kalam), "Segoe Print", cursive;
+    --font-barcode: var(--f-barcode), monospace;
+    /* the type scale; every size in this file is one of these */
+    --fs-label: .6875rem; --fs-small: .875rem; --fs-body: 1rem; --fs-typed: 1.0625rem; --fs-lead: 1.125rem; --fs-hand: 1.25rem; --fs-heading: 1.5rem;
+    --fs-marks-sm: 2rem; --fs-marks: 4rem; --fs-title: clamp(2.75rem, 6.2vw, 6rem); --fs-title-hi: clamp(1.125rem, 2vw, 1.625rem); --fs-caption: clamp(1.25rem, 2.4vw, 1.75rem); --fs-stamp-lg: clamp(1.75rem, 4vw, 2.75rem);
+    /* motion */
+    --t-fast: 100ms; --t: 180ms; --t-slow: 300ms; --ease: cubic-bezier(.22, 1, .36, 1);
+    --shadow-sheet: 0 2px 3px rgb(var(--b-shade) / .06), 0 18px 30px -18px rgb(var(--b-shade) / .22);
+    --shadow-slip: 0 1px 2px rgb(var(--b-shade) / .08), 0 8px 14px -8px rgb(var(--b-shade) / .25);
+    --shadow-lifted: 0 2px 3px rgb(var(--b-shade) / .1), 0 34px 60px -24px rgb(var(--b-shade) / .55);
+
+    min-height: 100dvh;
+    background: var(--desk);
+    color: var(--print);
+    font-family: var(--font-print);
+    font-size: var(--fs-body); line-height: 1.55; font-weight: 420; font-stretch: 100%;
+    font-synthesis: none;
+    caret-color: var(--pen);
+    accent-color: var(--pen);
+  }
+  .t-admit :focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: 0; }
+  .t-admit ::selection { background: var(--highlighter); color: var(--print); }
+  .t-admit dialog::backdrop { background: var(--b-veil); }
+  .t-admit :where(b, strong) { font-weight: 700; }
+  .t-admit :where(p) { max-width: 68ch; }
+}
+
+@layer components {
+  /* ---------- type ---------- */
+  .t-admit .sheet-title { font-size: var(--fs-title); line-height: .9; font-weight: 800; font-stretch: 62%; text-transform: uppercase; }
+  .t-admit .sheet-title-hi { font-size: var(--fs-title-hi); line-height: 1.3; font-weight: 700; font-stretch: 70%; color: var(--print-2); }
+  .t-admit .heading { font-size: var(--fs-heading); line-height: 1.2; font-weight: 750; font-stretch: 75%; }
+  .t-admit .label { display: block; font-size: var(--fs-label); line-height: 1.25; font-weight: 650; font-stretch: 88%; text-transform: uppercase; letter-spacing: .08em; color: var(--print-2); }
+  .t-admit .label__hi { font-size: 1.14em; font-weight: 600; letter-spacing: 0; }
+  .t-admit .label__no { margin-right: .5em; font-size: 1.27em; font-weight: 750; font-stretch: 70%; letter-spacing: 0; color: var(--form); }
+  .t-admit .small { font-size: var(--fs-small); line-height: 1.45; }
+  .t-admit .muted { color: var(--print-2); }
+  .t-admit .typed { font-family: var(--font-typed); font-size: var(--fs-typed); line-height: 1.4; font-weight: 400; font-stretch: 100%; letter-spacing: 0; text-transform: none; }
+  .t-admit .typed--pen { color: var(--entry); }
+  .t-admit .hand { display: inline-block; font-family: var(--font-hand); font-size: var(--fs-hand); line-height: 1.3; font-weight: 400; rotate: -2deg; transform-origin: left center; }
+  .t-admit .hand--marker { color: var(--marker); }
+  .t-admit .hand--alert { color: var(--alert); }
+  .t-admit .hand--pen { color: var(--pen); }
+  .t-admit .link { color: var(--pen); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .t-admit .link:hover { text-decoration-thickness: 2px; }
+  .t-admit .marked { text-decoration: underline; text-decoration-color: var(--marker); text-decoration-thickness: 2px; text-underline-offset: 5px; } /* the examiner underlines a heading */
+  .t-admit .barcode { display: inline-block; font-family: var(--font-barcode); font-size: var(--fs-marks); line-height: .8; font-weight: 400; letter-spacing: 0; white-space: nowrap; user-select: none; } /* decoration: always aria-hidden */
+  .t-admit .struck { text-decoration: line-through; text-decoration-color: var(--marker); text-decoration-thickness: 2px; }
+  .t-admit .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* paper surfaces a screen can put under its own content */
+  .t-admit .ruled { line-height: 2rem; background-image: repeating-linear-gradient(transparent 0 1.6875rem, var(--form-rule) 1.6875rem 1.75rem, transparent 1.75rem 2rem); background-attachment: local; }
+  .t-admit .squared { background-color: var(--paper); background-image: linear-gradient(var(--form-tint) 1px, transparent 1px), linear-gradient(90deg, var(--form-tint) 1px, transparent 1px); background-size: 1.5rem 1.5rem; background-attachment: local; border: 1px solid var(--form-rule); }
+
+  /* ---------- pen strokes ---------- */
+  .t-admit .ink { display: inline-block; flex: none; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; vertical-align: -.18em; }
+  .t-admit .ink--pen { color: var(--pen); }
+  .t-admit .ink--marker { color: var(--marker); }
+  .t-admit .ink--form { color: var(--form); }
+  .t-admit .ink--stamp { color: var(--stamp); }
+  .t-admit .ink--steel { color: var(--steel); }
+  .t-admit .ink--draw :is(path, circle) { stroke-dasharray: 1; stroke-dashoffset: 1; animation: admit-draw 260ms var(--ease) forwards; }
+  .t-admit .ink--draw :is(path, circle):nth-child(2) { animation-delay: 180ms; }
+  .t-admit .ink--draw :is(path, circle):nth-child(3) { animation-delay: 320ms; }
+
+  /* ---------- sheet ---------- */
+  .t-admit .sheet {
+    --pad: clamp(20px, 5.2vw, 64px); --pad-l: var(--pad); --edge: var(--sheet-edge);
+    position: relative; width: 100%; max-width: 1000px; margin-inline: auto;
+    padding: var(--pad); padding-left: var(--pad-l);
+    background-color: var(--paper); border: 1px solid var(--edge); box-shadow: var(--shadow-sheet);
+  }
+  .t-admit .sheet--narrow { --pad: clamp(20px, 4.4vw, 40px); max-width: 640px; }
+  .t-admit .sheet--slip { --pad: 16px; max-width: 420px; box-shadow: var(--shadow-slip); }
+  .t-admit .sheet--copy { --paper: var(--copy); --edge: var(--copy-edge); --print-2: var(--copy-print); }
+  .t-admit .sheet--slip-paper { --paper: var(--slip); --edge: var(--slip-edge); --print-2: var(--slip-print); }
+  .t-admit .sheet--punched { --pad-l: calc(var(--pad) + 32px);
+    background-image: radial-gradient(circle at 26px 22%, var(--desk) 6.5px, var(--edge) 7px 7.75px, transparent 8.25px), radial-gradient(circle at 26px 78%, var(--desk) 6.5px, var(--edge) 7px 7.75px, transparent 8.25px); }
+  .t-admit .sheet--perf-bottom { border-bottom: 2px dashed var(--print-3); }
+  .t-admit .sheet--perf-top { border-top: 2px dashed var(--print-3); }
+  .t-admit .sheet--perf-bottom + .sheet--perf-top { margin-top: -2px; }
+  /* the half-round notch at each end of a perforation: a quarter from each sheet */
+  .t-admit :is(.sheet--perf-bottom, .sheet--perf-top)::before, .t-admit :is(.sheet--perf-bottom, .sheet--perf-top)::after { content: ""; position: absolute; width: 10px; height: 10px; pointer-events: none; }
+  .t-admit .sheet--perf-bottom::before { left: -1px; bottom: -2px; background: radial-gradient(circle at 0 100%, var(--desk) 7px, var(--edge) 7.5px 8.5px, transparent 9px); }
+  .t-admit .sheet--perf-bottom::after { right: -1px; bottom: -2px; background: radial-gradient(circle at 100% 100%, var(--desk) 7px, var(--edge) 7.5px 8.5px, transparent 9px); }
+  .t-admit .sheet--perf-top::before { left: -1px; top: -2px; background: radial-gradient(circle at 0 0, var(--desk) 7px, var(--edge) 7.5px 8.5px, transparent 9px); }
+  .t-admit .sheet--perf-top::after { right: -1px; top: -2px; background: radial-gradient(circle at 100% 0, var(--desk) 7px, var(--edge) 7.5px 8.5px, transparent 9px); }
+  .t-admit .sheet__scissors { position: absolute; left: clamp(20px, 4vw, 44px); top: -12px; padding-inline: 5px; background: var(--paper); color: var(--print-2); line-height: 0; }
+  .t-admit .sheet__clip { position: absolute; left: clamp(24px, 6vw, 72px); top: -22px; pointer-events: none; }
+  .t-admit .sheet__staple { position: absolute; left: 12px; top: -5px; rotate: -7deg; pointer-events: none; }
+  .t-admit .sheet__pin { position: absolute; left: 50%; top: 10px; translate: -50% 0; pointer-events: none; }
+  .t-admit .sheet--pinned { padding-top: calc(var(--pad) + 14px); }
+  @media (max-width: 639px) {
+    .t-admit .sheet--punched { --pad-l: 38px;
+      background-image: radial-gradient(circle at 17px 22%, var(--desk) 5.5px, var(--edge) 6px 6.75px, transparent 7.25px), radial-gradient(circle at 17px 78%, var(--desk) 5.5px, var(--edge) 6px 6.75px, transparent 7.25px); }
+  }
+
+  .t-admit .section-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px 16px; flex-wrap: wrap; min-height: 32px; padding: 5px 12px 4px; background: var(--form); color: var(--on-form); font-size: var(--fs-lead); line-height: 1.2; font-weight: 750; font-stretch: 70%; text-transform: uppercase; letter-spacing: .03em; }
+  .t-admit .section-bar__aside { font-size: var(--fs-small); font-weight: 600; font-stretch: 88%; letter-spacing: .06em; }
+
+  /* ---------- stamp ---------- */
+  .t-admit .stamp { position: relative; display: inline-block; padding: .34em .62em .26em; border: .13em solid currentColor; color: var(--stamp); font-size: var(--fs-heading); line-height: 1; font-weight: 800; font-stretch: 66%; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; rotate: var(--tilt, -6deg); opacity: .9; mix-blend-mode: var(--blend);
+    /* pressed harder on one side, as a rubber stamp is */
+    -webkit-mask-image: linear-gradient(98deg, black 24%, rgb(0 0 0 / .7) 58%, black 86%); mask-image: linear-gradient(98deg, black 24%, rgb(0 0 0 / .7) 58%, black 86%); }
+  .t-admit .stamp::after { content: ""; position: absolute; inset: .12em; border: 1px solid currentColor; }
+  .t-admit .stamp--alert { color: var(--alert); }
+  .t-admit .stamp--sm { font-size: var(--fs-small); }
+  .t-admit .stamp--lg { font-size: var(--fs-stamp-lg); }
+  .t-admit .stamp--land { animation: admit-stamp 140ms cubic-bezier(.3, .7, .4, 1) both; }
+
+  /* ---------- seal and signature ---------- */
+  .t-admit .seal { display: block; flex: none; color: var(--stamp); font-family: var(--font-print); overflow: visible; }
+  .t-admit .seal--marker { color: var(--marker); }
+  .t-admit .seal--print { color: var(--print-2); }
+  .t-admit .seal text { fill: currentColor; text-transform: uppercase; }
+  .t-admit .seal__around { font-size: 15.5px; font-weight: 700; font-stretch: 80%; letter-spacing: .12em; }
+  .t-admit .seal__initials { font-size: 60px; font-weight: 800; font-stretch: 62%; letter-spacing: .01em; }
+  .t-admit .seal__you { font-size: 40px; font-weight: 750; font-stretch: 70%; letter-spacing: .06em; fill: var(--print-2); }
+
+  .t-admit .sig { display: inline-block; font-family: var(--font-hand); font-size: var(--fs-heading); line-height: 1.15; font-weight: 400; white-space: nowrap; color: var(--entry); rotate: -2.5deg; transform-origin: left bottom; }
+  .t-admit .sig--marker { color: var(--marker); }
+  .t-admit .sig--print { color: var(--print); }
+  .t-admit .sig--sm { font-size: var(--fs-hand); }
+  .t-admit .sig--draw { animation: admit-write 300ms steps(14, end) both; }
+  .t-admit .sig__scrawl { display: block; height: 1.7em; width: auto; }
+}
+
+@keyframes admit-draw { to { stroke-dashoffset: 0; } }
+@keyframes admit-stamp { from { opacity: 0; scale: 1.25; } 62% { opacity: 1; scale: .97; } to { opacity: .9; scale: 1; } }
+@keyframes admit-write { from { clip-path: inset(-30% 100% -30% -5%); } to { clip-path: inset(-30% -5% -30% -5%); } }
+
+@layer components {
+  /* ---------- button ---------- */
+  .t-admit .btn { position: relative; display: inline-flex; align-items: center; height: 44px; flex: none; color: var(--on-form); font-family: var(--font-print); font-size: var(--fs-body); line-height: 1.3; font-weight: 750; font-stretch: 70%; text-transform: uppercase; letter-spacing: .045em; white-space: nowrap; text-decoration: none; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .t-admit .btn--sm { height: 36px; font-size: var(--fs-small); }
+  .t-admit .btn--sm::after { content: ""; position: absolute; inset: -4px 0; } /* a 44px target around a 36px button */
+  .t-admit .btn--lg { height: 56px; font-size: var(--fs-hand); }
+  .t-admit .btn--full { display: flex; width: 100%; }
+  .t-admit .btn__face { position: relative; flex: 1; display: grid; place-items: center; height: 100%; padding-inline: 20px; overflow: hidden; background: var(--form); box-shadow: 3px 3px 0 var(--form-deep);
+    transition: translate var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), height var(--t-slow) var(--ease), background-color var(--t) var(--ease), color var(--t) var(--ease); }
+  .t-admit .btn--sm .btn__face { padding-inline: 14px; box-shadow: 2px 2px 0 var(--form-deep); }
+  .t-admit .btn--lg .btn__face { padding-inline: 28px; box-shadow: 4px 4px 0 var(--form-deep); }
+  .t-admit .btn__label, .t-admit .btn__busy { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 8px; transition: scale var(--t) var(--ease), opacity var(--t) var(--ease), filter var(--t) var(--ease); }
+  .t-admit .btn:active .btn__label { scale: 1.06; transition-duration: 0s; } /* the thud: it lands as you let go */
+  .t-admit .btn--primary:active .btn__face { translate: 3px 3px; box-shadow: 0 0 0 var(--form-deep); }
+  .t-admit .btn--primary.btn--lg:active .btn__face { translate: 4px 4px; }
+  .t-admit .btn--primary.btn--sm:active .btn__face { translate: 2px 2px; }
+  @media (hover: hover) and (pointer: fine) {
+    .t-admit .btn--primary:hover:not(:active, :disabled, [data-busy]) .btn__face { box-shadow: 4px 4px 0 var(--form-deep); }
+    .t-admit .btn--primary.btn--lg:hover:not(:active, :disabled, [data-busy]) .btn__face { box-shadow: 5px 5px 0 var(--form-deep); }
+    .t-admit .btn--secondary:hover .btn__face { background: rgb(var(--b-shade) / .07); }
+    .t-admit .btn--danger:hover .btn__face { background: var(--alert-tint); }
+  }
+  .t-admit .btn--secondary { color: var(--print); }
+  .t-admit .btn--secondary .btn__face { background: transparent; box-shadow: inset 0 0 0 1.5px var(--print); }
+  .t-admit .btn--danger { color: var(--alert); }
+  .t-admit .btn--danger .btn__face { background: transparent; box-shadow: inset 0 0 0 1.5px var(--alert); }
+  .t-admit :is(.btn--secondary, .btn--danger):active .btn__face { translate: 1px 1px; }
+  .t-admit .btn--quiet { color: var(--pen); font-size: var(--fs-body); font-weight: 600; font-stretch: 100%; text-transform: none; letter-spacing: 0; }
+  .t-admit .btn--quiet.btn--sm { font-size: var(--fs-small); }
+  .t-admit .btn--quiet .btn__face { padding-inline: 0; overflow: visible; background: transparent; box-shadow: none; }
+  .t-admit .btn__underline { position: absolute; left: 0; right: 0; top: calc(50% + .62em); width: 100%; height: 6px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; clip-path: inset(-3px 100% -3px 0); transition: clip-path 260ms var(--ease); }
+  .t-admit .btn--quiet:is(:hover, :focus-visible) .btn__underline { clip-path: inset(-3px -2px -3px -2px); }
+  .t-admit .btn:is(:disabled, [aria-disabled="true"]):not([data-busy]) { color: var(--print-3); cursor: not-allowed; }
+  .t-admit .btn:is(:disabled, [aria-disabled="true"]):not([data-busy]) .btn__face { background: var(--desk-2); box-shadow: none; translate: none; }
+  .t-admit .btn--quiet:is(:disabled, [aria-disabled="true"]) .btn__face, .t-admit :is(.btn--secondary, .btn--danger):is(:disabled, [aria-disabled="true"]):not([data-busy]) .btn__face { background: transparent; box-shadow: inset 0 0 0 1.5px var(--desk-2); }
+  .t-admit .btn--quiet:is(:disabled, [aria-disabled="true"]) .btn__face { box-shadow: none; }
+
+  /* pattern 6: the button becomes a perforated ticket strip, fills, and comes back as the next button */
+  .t-admit .btn__busy { opacity: 0; filter: blur(2px); font-family: var(--font-typed); font-size: var(--fs-small); font-weight: 400; font-stretch: 100%; letter-spacing: 0; color: var(--print); visibility: hidden; }
+  .t-admit .btn__fill { position: absolute; inset: 0; background: var(--form-tint); border-right: 1.5px solid var(--form); transform: translateX(-100%); transition: transform 160ms linear; opacity: 0; }
+  .t-admit .btn[data-busy] { cursor: progress; }
+  .t-admit .btn[data-busy] .btn__face { height: 30px; translate: none; background-color: var(--sheet); box-shadow: inset 0 1.5px 0 var(--form), inset 0 -1.5px 0 var(--form);
+    /* the teeth of a ticket roll, along both edges */
+    background-image: linear-gradient(90deg, var(--form) 1.5px, transparent 1.5px), linear-gradient(90deg, var(--form) 1.5px, transparent 1.5px); background-size: 36px 6px; background-position: 18px 0, 18px 100%; background-repeat: repeat-x; }
+  .t-admit .btn--sm[data-busy] .btn__face { height: 26px; }
+  .t-admit .btn--lg[data-busy] .btn__face { height: 36px; }
+  .t-admit .btn[data-busy] .btn__fill { opacity: 1; }
+  .t-admit .btn[data-busy] .btn__label { opacity: 0; filter: blur(2px); }
+  .t-admit .btn[data-busy] .btn__busy { opacity: 1; filter: none; visibility: visible; }
+  .t-admit .btn__pct { min-width: 4ch; text-align: right; font-weight: 700; color: var(--form); }
+
+  /* ---------- fields ---------- */
+  .t-admit .field { display: grid; align-content: start; gap: 2px; min-width: 0; }
+  .t-admit .field__input { width: 100%; min-height: 44px; padding: 12px 0 5px; border: 0; border-bottom: 1px solid var(--form); border-radius: 0; outline: none; background: transparent; color: var(--entry); font-family: var(--font-typed); font-size: var(--fs-typed); line-height: 1.4; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t) var(--ease); }
+  .t-admit .field__input::placeholder { color: var(--print-2); opacity: 1; }
+  .t-admit .field__input:focus { box-shadow: 0 1.5px 0 var(--form); background-color: color-mix(in srgb, var(--form-tint) 55%, transparent); }
+  .t-admit .field__input[aria-invalid="true"] { border-bottom-color: var(--alert); }
+  .t-admit textarea.field__input { display: block; min-height: 8rem; padding: 0; border-bottom: 0; resize: vertical; line-height: 2rem; background-image: repeating-linear-gradient(transparent 0 1.6875rem, var(--form-rule) 1.6875rem 1.75rem, transparent 1.75rem 2rem); background-attachment: local; }
+  .t-admit textarea.field__input:focus { box-shadow: none; background-color: color-mix(in srgb, var(--form-tint) 40%, transparent); }
+  .t-admit .field__hint { margin-top: 4px; font-size: var(--fs-small); line-height: 1.45; color: var(--print-2); }
+  .t-admit .field__error { margin-top: 4px; font-family: var(--font-hand); font-size: var(--fs-lead); line-height: 1.3; color: var(--alert); rotate: -1deg; transform-origin: left center; }
+
+  /* one box per character: a monospace input whose letter-spacing is the box pitch */
+  .t-admit .comb { --w: 28px; display: block; width: calc(var(--n, 20) * var(--w) + 13px); max-width: 100%; height: 38px; margin-right: -12px; padding: 2px 0 0 calc((var(--w) - .6em) / 2 + .5px); border: 0; border-block: 1px solid var(--form); border-radius: 0; outline: none; clip-path: inset(-4px 12px -4px 0);
+    background: repeating-linear-gradient(90deg, var(--form) 0 1px, transparent 1px var(--w)); color: var(--entry); font-family: var(--font-typed); font-size: var(--fs-hand); line-height: 34px; letter-spacing: calc(var(--w) - .6em); text-transform: uppercase; transition: box-shadow var(--t-fast) var(--ease), background-color var(--t) var(--ease); }
+  .t-admit .comb:focus { box-shadow: 0 1.5px 0 var(--form); background-color: color-mix(in srgb, var(--form-tint) 55%, transparent); }
+  @media (max-width: 639px) {
+    .t-admit .comb { width: 100%; height: 44px; margin-right: 0; padding: 12px 0 5px; border-top: 0; clip-path: none; background: none; font-size: var(--fs-typed); line-height: 1.4; letter-spacing: .04em; }
+  }
+
+  .t-admit .attach { position: relative; display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 16px; border: 1.5px dashed var(--form); color: var(--print); cursor: pointer; transition: background-color var(--t) var(--ease), border-color var(--t) var(--ease); }
+  .t-admit .attach:hover { background: color-mix(in srgb, var(--form-tint) 55%, transparent); }
+  .t-admit .attach:focus-within { outline: 2px solid var(--pen); outline-offset: 2px; }
+  .t-admit .attach input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .t-admit .attach[data-state="reading"] { border-style: solid; border-color: transparent; cursor: progress; padding-inline: 0; }
+  .t-admit .attach[data-state="attached"] { border-style: solid; border-color: var(--form-rule); cursor: default; flex-wrap: wrap; }
+  .t-admit .attach[data-state="attached"]:hover { background: none; }
+  .t-admit .attach__page { position: relative; flex: none; width: 34px; height: 44px; border: 1px solid var(--sheet-edge); background: var(--sheet) repeating-linear-gradient(transparent 0 5px, var(--desk-2) 5px 6px) 5px 9px / 22px 26px no-repeat; box-shadow: var(--shadow-slip); rotate: -3deg; }
+  .t-admit .attach__page .ink { position: absolute; left: -7px; top: -9px; rotate: -30deg; }
+  .t-admit .attach__label { display: block; font-weight: 620; }
+  .t-admit .attach__name { flex: 1; min-width: 8ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-admit .attach__actions { display: flex; align-items: center; gap: 16px; }
+
+  /* ---------- bubbles ---------- */
+  .t-admit .bubbles { display: flex; flex-wrap: wrap; gap: 0 24px; }
+  .t-admit .bubbles--stack { flex-direction: column; }
+  .t-admit .bubbles__caption { flex-basis: 100%; font-size: var(--fs-small); color: var(--print-2); }
+  .t-admit .bubble { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+  .t-admit .bubble input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .t-admit .bubble__o { flex: none; width: 26px; height: 26px; overflow: visible; }
+  .t-admit .bubble__ring { fill: var(--paper); stroke: var(--form); stroke-width: 1.5; }
+  .t-admit .bubble__letter { fill: var(--form); font-family: var(--font-print); font-size: 12.5px; font-weight: 700; font-stretch: 88%; text-anchor: middle; }
+  .t-admit .bubble__fill { fill: none; stroke: var(--pen); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 120ms var(--ease); }
+  .t-admit .bubble input:checked ~ .bubble__o .bubble__fill { stroke-dashoffset: 0; transition: stroke-dashoffset 220ms cubic-bezier(.4, 0, .6, 1); }
+  .t-admit .bubble input:focus-visible ~ .bubble__o { outline: 2px solid var(--pen); outline-offset: 2px; border-radius: 50%; }
+  .t-admit .bubble input:disabled ~ * { opacity: .5; }
+  .t-admit .bubble--row { display: flex; padding-block: 8px; border-bottom: 1px solid var(--form-rule); }
+  .t-admit .bubble__text { line-height: 1.3; }
+  .t-admit .bubble input:checked ~ .bubble__text { font-weight: 620; }
+  .t-admit .bubble__note { display: block; font-size: var(--fs-small); font-weight: 420; color: var(--print-2); }
+
+  /* ---------- pattern 1: strike toggle and switch ---------- */
+  .t-admit .strike { display: inline-flex; align-items: center; gap: 2px 14px; flex-wrap: wrap; min-height: 44px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .t-admit .strike__pair { display: inline-flex; align-items: baseline; gap: 8px; font-size: var(--fs-lead); line-height: 1.3; font-weight: 750; font-stretch: 70%; letter-spacing: .05em; text-transform: uppercase; }
+  .t-admit .strike__word { position: relative; padding: 4px 2px; transition: color var(--t) var(--ease); }
+  .t-admit .strike__word[data-struck] { color: var(--print-2); }
+  .t-admit .strike__line { position: absolute; left: -4px; top: 50%; width: calc(100% + 8px); height: 10px; translate: 0 -50%; overflow: visible; fill: none; stroke: var(--pen); stroke-width: 2; stroke-linecap: round; clip-path: inset(-4px 100% -4px 0); transition: clip-path 140ms var(--ease); }
+  .t-admit .strike__word[data-struck] .strike__line { clip-path: inset(-4px -2px -4px -2px); transition-duration: 260ms; }
+  .t-admit .strike__slash { color: var(--print-3); font-weight: 400; }
+  .t-admit .strike__note { font-size: var(--fs-small); color: var(--print-2); }
+  .t-admit .strike:active .strike__pair { scale: .97; }
+
+  .t-admit .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .t-admit .switch__track { position: relative; flex: none; width: 46px; height: 24px; box-shadow: inset 0 0 0 1.5px var(--print); transition: background-color 220ms var(--ease); }
+  .t-admit .switch__block { position: absolute; top: 4px; bottom: 4px; left: 4px; right: 26px; background: var(--print-2); transition: left 240ms cubic-bezier(.34, 1.4, .64, 1), right 150ms var(--ease), background-color 220ms var(--ease); }
+  .t-admit .switch[aria-checked="true"] .switch__track { background: color-mix(in srgb, var(--pen) 14%, transparent); }
+  .t-admit .switch[aria-checked="true"] .switch__block { left: 26px; right: 4px; background: var(--pen); transition: right 240ms cubic-bezier(.34, 1.4, .64, 1), left 150ms var(--ease), background-color 220ms var(--ease); }
+  .t-admit .switch:active .switch__block { right: 20px; }
+  .t-admit .switch[aria-checked="true"]:active .switch__block { right: 4px; left: 20px; }
+
+  /* ---------- pattern 4: the highlighter glides between options ---------- */
+  .t-admit .tabs { display: inline-block; max-width: calc(100% + 8px); margin: -4px; padding: 4px; overflow-x: auto; scrollbar-width: none; vertical-align: middle; } /* the padding keeps the focus ring inside the scroller */
+  .t-admit .tabs__row { position: relative; display: inline-flex; isolation: isolate; }
+  .t-admit .tabs__hl { position: absolute; inset: 24% 0 18%; z-index: -1; background: var(--highlighter); clip-path: inset(0 var(--hl-r) 0 var(--hl-l)); }
+  .t-admit .tabs[data-ready] .tabs__hl { transition: --hl-l 280ms var(--ease), --hl-r 170ms var(--ease); }
+  .t-admit .tabs[data-ready][data-dir="back"] .tabs__hl { transition: --hl-l 170ms var(--ease), --hl-r 280ms var(--ease); }
+  .t-admit .tab { min-height: 44px; padding: 2px 14px 0; color: var(--print-2); font-size: var(--fs-body); line-height: 1.3; font-weight: 700; font-stretch: 75%; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; cursor: pointer; transition: color var(--t) var(--ease); -webkit-tap-highlight-color: transparent; }
+  .t-admit .tab:is([aria-selected="true"], [aria-checked="true"]) { color: var(--print); }
+  .t-admit .tab:hover { color: var(--print); }
+
+  /* the same swipe on a phrase */
+  .t-admit .hl { padding: .05em .12em; margin-inline: -.12em; color: inherit; background: linear-gradient(var(--highlighter) 0 0) no-repeat 0 62% / 0% 72%; -webkit-box-decoration-break: clone; box-decoration-break: clone; transition: background-size 200ms var(--ease); }
+  .t-admit .hl[data-on], .t-admit .hl-host:is(:hover, :focus-visible) .hl { background-size: 100% 72%; }
+}
+
+@layer components {
+  /* ---------- pattern 2: hold to stamp ---------- */
+  .t-admit .hts { touch-action: none; }
+  .t-admit .hts .btn__label { transition: opacity 300ms var(--ease); }
+  .t-admit .hts:active .btn__label { scale: none; }
+  .t-admit .hts:active .btn__face { translate: none; }
+  .t-admit .hts__fill { position: absolute; inset: 0; background: var(--alert-tint); transform: scaleX(0); transform-origin: left; transition: transform 300ms var(--ease); }
+  .t-admit .hts__stamp { position: absolute; left: 50%; top: 50%; translate: -50% calc(-50% - 18px); scale: 1.5; opacity: 0; pointer-events: none; transition: opacity 300ms var(--ease), scale 300ms var(--ease), translate 300ms var(--ease); }
+  .t-admit .hts__stamp .stamp { mix-blend-mode: normal; opacity: 1; -webkit-mask-image: none; mask-image: none; background: color-mix(in srgb, var(--paper) 82%, transparent); }
+  .t-admit .hts[data-holding] .hts__fill { transform: scaleX(1); transition: transform 1200ms linear; }
+  .t-admit .hts[data-holding] .btn__label { opacity: .12; transition: opacity 900ms linear; }
+  .t-admit .hts[data-holding] .hts__stamp { translate: -50% -50%; scale: 1; opacity: 1; transition: opacity 500ms linear, scale 1200ms cubic-bezier(.5, 0, .8, .5), translate 1200ms cubic-bezier(.5, 0, .8, .5); }
+  .t-admit .hts[data-done] { cursor: default; }
+  .t-admit .hts[data-done] .hts__fill { transform: scaleX(1); transition: none; }
+  .t-admit .hts[data-done] .btn__label { opacity: 0; }
+  .t-admit .hts[data-done] .hts__stamp { translate: -50% -50%; scale: 1; opacity: 1; transition: none; animation: admit-thud 200ms var(--ease); }
+
+  /* ---------- pattern 7: a slip that unfolds from the corner of its trigger ---------- */
+  .t-admit .menu { position: relative; display: inline-block; }
+  .t-admit .menu__slip { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 208px; padding: 8px; background: var(--slip); border: 1px solid var(--slip-edge); box-shadow: var(--shadow-slip); transform-origin: 0 0; opacity: 0; scale: .95; rotate: -2deg; clip-path: inset(0 0 55% 0); visibility: hidden;
+    transition: opacity 100ms var(--ease), scale 100ms var(--ease), rotate 100ms var(--ease), clip-path 100ms var(--ease), visibility 0s 100ms; }
+  .t-admit .menu--end .menu__slip { left: auto; right: 0; transform-origin: 100% 0; rotate: 2deg; }
+  .t-admit .menu[data-open] .menu__slip { opacity: 1; scale: 1; rotate: 0deg; clip-path: inset(-20px); visibility: visible; transition: opacity 150ms var(--ease), scale 150ms var(--ease), rotate 150ms var(--ease), clip-path 180ms var(--ease), visibility 0s; }
+  .t-admit .menu__item { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; font-family: var(--font-typed); font-size: var(--fs-body); line-height: 1.3; color: var(--print); cursor: pointer; transition: background-color var(--t-fast) var(--ease); }
+  .t-admit .menu__item:is(:hover, :focus-visible) { background: rgb(var(--b-shade) / .08); }
+  .t-admit .menu__item--danger { color: var(--alert); }
+
+  .t-admit .tip { position: relative; display: inline-flex; }
+  .t-admit .tip__body { position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 40; width: max-content; max-width: 240px; padding: 5px 9px 4px; background: var(--slip); border: 1px solid var(--slip-edge); box-shadow: var(--shadow-slip); color: var(--print); font-family: var(--font-typed); font-size: var(--fs-small); line-height: 1.35; font-weight: 400; text-transform: none; letter-spacing: 0; pointer-events: none;
+    translate: -50% 0; transform-origin: 50% 100%; opacity: 0; scale: .96; rotate: -1deg; transition: opacity 100ms var(--ease), scale 100ms var(--ease); }
+  .t-admit .tip--below .tip__body { top: calc(100% + 8px); bottom: auto; transform-origin: 50% 0; }
+  .t-admit .tip:is(:hover, :focus-within) .tip__body { opacity: 1; scale: 1; transition: opacity 125ms var(--ease) 300ms, scale 125ms var(--ease) 300ms; }
+  .t-admit .tip:focus-within .tip__body { transition-delay: 0s; }
+
+  .t-admit dialog.dlg { margin: auto; width: min(31rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); padding: clamp(20px, 4vw, 32px); overflow: auto; background: var(--sheet); color: var(--print); border: 1px solid var(--sheet-edge); box-shadow: var(--shadow-lifted); }
+  .t-admit dialog.dlg[open] { transition: opacity 200ms var(--ease), translate 260ms var(--ease), rotate 260ms var(--ease); }
+  .t-admit dialog.dlg[open]::backdrop { transition: opacity 200ms var(--ease); }
+  .t-admit .dlg__body { margin-top: 8px; color: var(--print-2); }
+  .t-admit .dlg__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 20px; margin-top: 28px; }
+
+  .t-admit .toast { position: fixed; left: 16px; bottom: 76px; z-index: 60; display: flex; align-items: flex-start; gap: 12px; max-width: min(380px, calc(100vw - 32px)); padding: 12px 8px 10px 14px; background: var(--slip); border: 1px solid var(--slip-edge); box-shadow: var(--shadow-slip); color: var(--print); font-family: var(--font-typed); font-size: var(--fs-body); line-height: 1.4; rotate: -1deg; transition: opacity 180ms var(--ease), translate 240ms var(--ease); }
+  .t-admit .toast__close { display: grid; place-items: center; flex: none; width: 32px; height: 32px; margin: -6px 0 -6px auto; color: var(--print-2); cursor: pointer; }
+  .t-admit .toast__close::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 48px; }
+
+  /* ---------- pattern 5: dotted leaders, typed over ---------- */
+  .t-admit .leaders { display: inline-grid; min-width: var(--w, 10ch); vertical-align: baseline; }
+  .t-admit .leaders--block { display: grid; }
+  .t-admit .leaders > * { grid-area: 1 / 1; min-width: 0; }
+  .t-admit .leaders__dots { align-self: start; min-height: 1.3em; background: radial-gradient(circle, var(--print-3) 1px, transparent 1.4px) 0 80% / 7px 5px repeat-x; clip-path: inset(0 0 0 100%); transition: clip-path 520ms steps(18, end); }
+  .t-admit .leaders__body { clip-path: inset(-25% -3% -25% -3%); transition: clip-path 520ms steps(18, end); }
+  .t-admit .leaders[aria-busy="true"] .leaders__dots { clip-path: inset(0); transition: none; }
+  .t-admit .leaders[aria-busy="true"] .leaders__body { clip-path: inset(-25% 103% -25% -3%); transition: none; }
+
+  /* ---------- voice ---------- */
+  .t-admit .squiggle { display: block; width: 100%; height: 28px; overflow: visible; fill: none; stroke: var(--pen); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .t-admit .squiggle--marker { stroke: var(--marker); }
+  .t-admit .squiggle--stamp { stroke: var(--stamp); }
+  .t-admit .speaker { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .t-admit .speaker__name { font-size: var(--fs-body); line-height: 1.3; font-weight: 750; font-stretch: 75%; text-transform: uppercase; letter-spacing: .05em; }
+  .t-admit .speaker .squiggle { width: 144px; height: 22px; margin-block: 1px 2px; }
+  .t-admit .caption { max-width: 36ch; font-family: var(--font-typed); font-size: var(--fs-caption); line-height: 1.4; }
+  .t-admit .caption [data-off] { visibility: hidden; }
+  .t-admit .clock { font-family: var(--font-typed); font-size: var(--fs-typed); line-height: 1.4; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .t-admit .holdstamp { position: relative; display: inline-flex; width: min(340px, 100%); height: 64px; color: var(--on-form); font-size: var(--fs-hand); line-height: 1.3; font-weight: 750; font-stretch: 70%; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .t-admit .holdstamp__face { flex: 1; display: grid; place-items: center; padding-inline: 20px; background: var(--form); box-shadow: 5px 5px 0 var(--form-deep); transition: translate 120ms var(--ease), box-shadow 120ms var(--ease), background-color var(--t) var(--ease); }
+  .t-admit .holdstamp__face > * { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: 10px; transition: opacity var(--t) var(--ease), filter var(--t) var(--ease); }
+  .t-admit .holdstamp__held { opacity: 0; filter: blur(2px); }
+  .t-admit .holdstamp[aria-pressed="true"] .holdstamp__face { translate: 5px 5px; background: var(--b-gold); color: var(--b-on-gold); box-shadow: 0 0 0 var(--form-deep); }
+  .t-admit .holdstamp[aria-pressed="true"] .holdstamp__idle { opacity: 0; filter: blur(2px); }
+  .t-admit .holdstamp[aria-pressed="true"] .holdstamp__held { opacity: 1; filter: none; }
+  .t-admit .holdstamp:disabled { color: var(--print-3); cursor: not-allowed; }
+  .t-admit .holdstamp:disabled .holdstamp__face { background: var(--desk-2); box-shadow: none; }
+  .t-admit .holdstamp__touch { display: none; }
+  @media (pointer: coarse) { .t-admit .holdstamp__keys { display: none; } .t-admit .holdstamp__touch { display: inline; } }
+
+  /* ---------- data ---------- */
+  .t-admit .ledger { display: grid; }
+  .t-admit .ledger__head, .t-admit .ledger__row { display: grid; grid-template-columns: 3ch 8.5ch 3.5rem minmax(0, 1fr) 6.5rem; gap: 0 20px; align-items: baseline; }
+  .t-admit .ledger__head { padding-bottom: 6px; border-bottom: 1.5px solid var(--form); }
+  .t-admit .ledger__head > :last-child, .t-admit .ledger__marks { text-align: right; }
+  .t-admit .ledger__row { position: relative; min-height: 52px; padding: 13px 0 7px; border-bottom: 1px solid var(--form-rule); }
+  .t-admit .ledger__row .typed { font-size: var(--fs-body); }
+  .t-admit .ledger__title { min-width: 0; }
+  .t-admit .ledger__title a { text-decoration: none; }
+  .t-admit .ledger__title a::after { content: ""; position: absolute; inset: 0; }
+  .t-admit .ledger__title a:focus-visible { outline: none; }
+  .t-admit .ledger__row:has(a:focus-visible) { outline: 2px solid var(--pen); outline-offset: 2px; }
+  .t-admit .ledger__marks .hand { font-size: var(--fs-heading); line-height: .9; font-weight: 700; transform-origin: right center; }
+  .t-admit .ledger__marks small { font-size: var(--fs-small); color: var(--print-2); }
+  .t-admit .ledger__meta { display: none; }
+  @media (max-width: 639px) {
+    .t-admit .ledger__head, .t-admit .ledger__row { grid-template-columns: 2.5ch minmax(0, 1fr) auto; gap: 0 12px; }
+    .t-admit .ledger__wide { display: none; }
+    .t-admit .ledger__meta { display: block; font-size: var(--fs-small); color: var(--print-2); }
+  }
+
+  .t-admit .marks { display: inline-flex; align-items: flex-end; gap: 10px; }
+  .t-admit .marks__ringed { position: relative; display: inline-grid; place-items: center; padding: .16em .42em .02em; font-family: var(--font-hand); font-size: var(--fs-marks); line-height: 1; font-weight: 700; color: var(--marker); rotate: -3deg; }
+  .t-admit .marks__ring { position: absolute; inset: -4% -3% -2%; width: 106%; height: 106%; overflow: visible; fill: none; stroke: currentColor; stroke-width: 2.3; stroke-linecap: round; }
+  .t-admit .marks__of { padding-bottom: .5em; font-size: var(--fs-lead); line-height: 1.3; font-weight: 650; font-stretch: 75%; color: var(--print-2); white-space: nowrap; }
+  .t-admit .marks--sm .marks__ringed { font-size: var(--fs-marks-sm); }
+  .t-admit .marks--sm .marks__ring { stroke-width: 3.4; }
+  .t-admit .marks--sm .marks__of { font-size: var(--fs-small); }
+  .t-admit .marks--draw .marks__ring path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: admit-draw 260ms var(--ease) 120ms forwards; }
+
+  .t-admit .criteria { width: 100%; border-collapse: collapse; }
+  .t-admit .criteria th { display: table-cell; padding: 0 12px 6px 0; border-bottom: 1.5px solid var(--form); text-align: left; }
+  .t-admit .criteria td { padding: 12px 12px 8px 0; border-bottom: 1px solid var(--form-rule); vertical-align: baseline; }
+  .t-admit .criteria__name { font-weight: 620; }
+  .t-admit .criteria__marks { white-space: nowrap; font-family: var(--font-hand); font-size: var(--fs-heading); line-height: 1; font-weight: 700; color: var(--marker); }
+  .t-admit .criteria__marks small { font-family: var(--font-print); font-size: var(--fs-small); font-weight: 500; color: var(--print-2); }
+  .t-admit .criteria__remark { width: 52%; }
+  .t-admit .criteria__remark .hand { display: block; font-size: var(--fs-lead); rotate: -1deg; }
+  @media (max-width: 639px) {
+    .t-admit .criteria thead { display: none; }
+    .t-admit .criteria tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 12px; align-items: baseline; padding: 12px 0 8px; border-bottom: 1px solid var(--form-rule); }
+    .t-admit .criteria td { padding: 0; border: 0; }
+    .t-admit .criteria__remark { grid-column: 1 / -1; width: auto; padding-top: 2px; }
+  }
+
+  .t-admit .pace { position: relative; max-width: 540px; padding: 34px 0 24px; }
+  .t-admit .pace__ruler { position: relative; height: 36px; border: 1.25px solid var(--print); background: repeating-linear-gradient(90deg, var(--print-3) 0 1px, transparent 1px calc(100% / 60)) 0 0 / 100% 7px no-repeat; }
+  .t-admit .pace__band { position: absolute; inset: 0 auto 0 25%; width: 41.667%; background: var(--highlighter); }
+  .t-admit .pace__tick { position: absolute; top: 0; width: 1px; height: 15px; background: var(--print); }
+  .t-admit .pace__n { position: absolute; top: 41px; translate: -50% 0; font-family: var(--font-typed); font-size: var(--fs-small); line-height: 1.3; color: var(--print-2); }
+  .t-admit .pace__you { position: absolute; top: 0; bottom: 18px; width: 0; }
+  .t-admit .pace__you svg { position: absolute; left: -6px; top: 24px; width: 12px; height: 56px; overflow: visible; fill: none; stroke: var(--marker); stroke-width: 2.25; stroke-linecap: round; }
+  .t-admit .pace__you .hand { position: absolute; left: 0; top: -4px; translate: -50% 0; white-space: nowrap; font-size: var(--fs-hand); line-height: 1; font-weight: 700; rotate: -3deg; transform-origin: center; }
+
+  .t-admit .tally { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
+  .t-admit .tally svg { height: 24px; width: auto; overflow: visible; fill: none; stroke: var(--marker); stroke-width: 1.75; stroke-linecap: round; }
+
+  .t-admit .photo { display: inline-grid; gap: 6px; justify-items: center; }
+  .t-admit .photo__box { position: relative; display: grid; place-items: center; width: 126px; aspect-ratio: 7 / 9; overflow: hidden; border: 1px solid var(--print); background: var(--paper); text-align: center; }
+  .t-admit .photo--sm .photo__box { width: 70px; }
+  .t-admit .photo__box video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; scale: -1 1; }
+  .t-admit .photo__box .label { padding: 6px; }
+  .t-admit .photo--sm .label { letter-spacing: .02em; }
+
+  /* ---------- the desk ---------- */
+  .t-admit .desk { min-height: 100dvh; padding: 0 clamp(12px, 3vw, 32px) 128px; }
+  .t-admit .strip { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1000px; min-height: 60px; margin-inline: auto; }
+  .t-admit .strip__brand { display: inline-flex; align-items: center; min-height: 44px; color: var(--print); font-size: var(--fs-lead); line-height: 1.3; font-weight: 800; font-stretch: 62%; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; text-decoration: none; }
+  .t-admit .strip__brand [lang="hi"] { font-weight: 700; font-stretch: 75%; letter-spacing: 0; }
+  .t-admit .strip__right { display: flex; align-items: center; justify-content: flex-end; gap: 12px 20px; min-width: 0; }
+  .t-admit .strip__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-admit .desk__main { display: grid; gap: 32px; padding-top: 12px; }
+
+  /* the kit's own layout */
+  .t-admit .kit-row { display: grid; gap: 12px; padding-block: 24px; border-bottom: 1px solid var(--form-rule); }
+  .t-admit .kit-row:last-child { border-bottom: 0; }
+  .t-admit .kit-row__body { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 32px; min-width: 0; }
+  .t-admit .kit-pair { display: grid; align-items: start; gap: 32px; width: 100%; max-width: 1000px; margin-inline: auto; }
+  @media (min-width: 768px) { .t-admit .kit-row { grid-template-columns: 11rem minmax(0, 1fr); gap: 32px; } .t-admit .kit-pair { grid-template-columns: 1fr 1fr; } }
+
+  /* lab scaffolding, deliberately plain */
+  .t-admit .labstates { position: fixed; left: 12px; bottom: 12px; z-index: 70; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 10px; background: var(--sheet); border: 1px solid var(--print); color: var(--print); font: 500 var(--fs-small)/1.3 system-ui, sans-serif; }
+  .t-admit .labstates select { height: 44px; max-width: 46vw; padding: 0 6px; border: 1px solid var(--print-3); border-radius: 0; background: var(--sheet); color: inherit; font: inherit; }
+
+  /* ---------- pattern 3: magnetic ---------- */
+  .t-admit .magnet { display: inline-block; }
+  .t-admit .magnet__in { display: block; translate: var(--mx, 0px) var(--my, 0px); rotate: var(--mr, 0deg); transition: translate 300ms cubic-bezier(.3, 1.6, .5, 1), rotate 300ms cubic-bezier(.3, 1.6, .5, 1); }
+  .t-admit .magnet[data-near] .magnet__in { transition: translate 150ms ease-out, rotate 150ms ease-out; }
+  .t-admit .magnet .btn__label { translate: calc(var(--mx, 0px) * .66) calc(var(--my, 0px) * .66); }
+
+  /* ---------- pattern 8: a magnifier that unrolls into a ruled line ---------- */
+  .t-admit .search { position: relative; display: inline-flex; align-items: center; width: 44px; max-width: 100%; height: 44px; overflow: hidden; border-bottom: 1px solid transparent; cursor: text; transition: width 250ms var(--ease), border-color 250ms var(--ease), box-shadow var(--t-fast) var(--ease); }
+  .t-admit .search > .ink { flex: none; margin-inline: 12px; }
+  .t-admit .search:focus-within, .t-admit .search:has(input:not(:placeholder-shown)) { width: 300px; border-bottom-color: var(--form); }
+  .t-admit .search:focus-within { box-shadow: 0 1.5px 0 var(--form); }
+  .t-admit .search input { flex: 1; min-width: 0; height: 100%; padding: 4px 0 0; outline: none; background: transparent; color: var(--entry); font-family: var(--font-typed); font-size: var(--fs-typed); }
+  .t-admit .search input::placeholder { color: var(--print-2); opacity: 0; transition: opacity 150ms var(--ease); }
+  .t-admit .search:focus-within input::placeholder { opacity: 1; transition-delay: 60ms; }
+  .t-admit .search kbd { flex: none; margin-inline: 8px 4px; padding: 2px 6px 0; border: 1px solid var(--print-3); color: var(--print-2); font-family: var(--font-typed); font-size: var(--fs-small); opacity: 0; transition: opacity 150ms var(--ease); }
+  .t-admit .search:focus-within kbd { opacity: 1; transition-delay: 60ms; }
+
+  /* ---------- pattern 9: a paper tag that swings with the speed of the drag ---------- */
+  .t-admit .tilt { position: relative; max-width: 440px; padding-block: 5px 60px; }
+  .t-admit .tilt input { display: block; width: 100%; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; border: 1.25px solid var(--print); border-radius: 0; cursor: grab; touch-action: pan-y;
+    background: repeating-linear-gradient(90deg, var(--print) 0 1px, transparent 1px 10%) 0 0 / 100% 14px no-repeat, repeating-linear-gradient(90deg, var(--print-3) 0 1px, transparent 1px 2%) 0 0 / 100% 7px no-repeat; }
+  .t-admit .tilt input:active { cursor: grabbing; }
+  .t-admit .tilt input::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 54px; border: 0; border-radius: 0; background: var(--marker); }
+  .t-admit .tilt input::-moz-range-thumb { width: 4px; height: 54px; border: 0; border-radius: 0; background: var(--marker); }
+  .t-admit .tilt__tag { position: absolute; top: 54px; left: calc(2px + var(--v, 0) * (100% - 4px)); width: 0; transform-origin: 0 0; rotate: var(--r, 0deg); pointer-events: none; }
+  .t-admit .tilt__tag::before { content: ""; position: absolute; left: -.5px; top: 0; width: 1px; height: 14px; background: var(--print-2); }
+  .t-admit .tilt__tag span { position: absolute; top: 12px; left: 0; translate: -50% 0; min-width: 5ch; padding: 9px 8px 3px; border: 1px solid var(--sheet-edge); background: var(--sheet) radial-gradient(circle at 50% 5px, var(--desk) 2px, var(--print-3) 2.2px 2.9px, transparent 3.2px); box-shadow: var(--shadow-slip); text-align: center; font-family: var(--font-typed); font-size: var(--fs-small); line-height: 1.2; color: var(--pen); white-space: nowrap; }
+
+  /* ---------- pattern 10: a red-pen star, drawn and then hatched in ---------- */
+  .t-admit .starmark { display: inline-grid; place-items: center; width: 44px; height: 44px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .t-admit .starmark svg { width: 32px; height: 32px; overflow: visible; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .t-admit .starmark__ghost { stroke: var(--print-3); stroke-width: 1.5; }
+  .t-admit .starmark__line, .t-admit .starmark__hatch { stroke: var(--marker); stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 250ms var(--ease); }
+  .t-admit .starmark__line { stroke-width: 1.9; }
+  .t-admit .starmark__hatch { stroke-width: 1.35; }
+  .t-admit .starmark[aria-pressed="true"] .starmark__line { stroke-dashoffset: 0; transition: stroke-dashoffset 300ms var(--ease); }
+  .t-admit .starmark[aria-pressed="true"] .starmark__hatch { stroke-dashoffset: 0; transition: stroke-dashoffset 360ms linear 260ms; }
+  .t-admit .starmark[aria-pressed="true"] svg { animation: admit-pop 260ms var(--ease) 600ms; }
+  .t-admit .starmark:active svg { scale: .94; }
+}
+
+@starting-style {
+  .t-admit dialog.dlg[open] { opacity: 0; translate: 0 18px; rotate: -1.2deg; }
+  .t-admit dialog.dlg[open]::backdrop { opacity: 0; }
+  .t-admit .toast { opacity: 0; translate: 0 14px; }
+}
+@keyframes admit-thud { 0% { scale: 1.04; } 45% { scale: .93; } 100% { scale: 1; } }
+@keyframes admit-pop { 0%, 100% { scale: 1; } 45% { scale: 1.12; } }
+
+/* Reduced motion: every state still changes, nothing travels. The squiggle, the magnet and the tag check this in script as well. */
+@media (prefers-reduced-motion: reduce) {
+  .t-admit *, .t-admit ::before, .t-admit ::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
+  .t-admit .hts[data-holding] .hts__fill { transition: transform 1200ms linear !important; } /* the hold is a real wait, not decoration */
+  .t-admit .hts[data-holding] .hts__stamp { transition: opacity 1200ms linear !important; translate: -50% -50%; scale: 1; }
+  .t-admit .hts__stamp { translate: -50% -50%; scale: 1; }
+  .t-admit .magnet__in, .t-admit .magnet .btn__label { translate: none; rotate: none; }
+  .t-admit .tilt__tag { rotate: none; }
+}

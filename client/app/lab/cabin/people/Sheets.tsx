@@ -1,0 +1,101 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { Group } from "three";
+import { Figurine } from "../_people/Figurine";
+import { TREATMENTS, type Face, type Treatment } from "../_people/face";
+import type { Pose } from "../_people/load";
+import type { Who } from "../_people/tones";
+import { Seated, Show } from "./Show";
+import { VIEWS, type Spin } from "./spin";
+import type { View } from "./views";
+
+const ONLY: Record<Pose, readonly Pose[]> = { standing: ["standing"], seated: ["seated"] };
+const posed = (pose: Pose, figure: ReactNode) => (pose === "seated" ? <Seated>{figure}</Seated> : figure);
+/** How the head is held for each face. */
+const HELD: Record<Face, { nod?: number; turn?: number; tilt?: number }> = { calm: {}, speak: { nod: 0.06 }, think: { nod: -0.05, turn: -0.1, tilt: 0.08 }, blink: {} };
+
+/** Front, three-quarter, side and back in one picture, each a quarter of the width apart. Made for a box twice as wide as it is tall. */
+export function Turnaround({ who, pose }: { who: Who; pose: Pose }) {
+  const tall = 2.05, gap = (tall * 2) / 4.4;
+  return (
+    <Show from={[0, 1.05, 14]} at={[0, 0.84, 0]} tall={tall}>
+      {VIEWS.map(([name, turn], i) => (
+        <group key={name} position={[(i - 1.5) * gap, 0, 0]} rotation={[0, turn, 0]}>{posed(pose, <Figurine who={who} pose={pose} poses={ONLY[pose]} shadows />)}</group>
+      ))}
+    </Show>
+  );
+}
+
+/** Three heads close up, a third of the width apart. Made for a box 2.4 times as wide as it is tall. */
+function Heads({ children }: { children: (i: number) => ReactNode }) {
+  const tall = 0.66, gap = (tall * 2.4) / 3;
+  return (
+    <Show from={[0, 1.5, 7]} at={[0, 1.345, 0]} tall={tall} reach={1.6} light="studio" ground={false}>
+      {[0, 1, 2].map((i) => <group key={i} position={[(i - 1) * gap, 0, 0]}>{children(i)}</group>)}
+    </Show>
+  );
+}
+const FACES: Face[] = ["calm", "speak", "think"];
+/** One person at rest, speaking and thinking. */
+export const Faces = ({ who }: { who: Who }) => <Heads>{(i) => <group rotation={[0, [0, -0.4, 0.4][i], 0]}><Figurine who={who} poses={ONLY.standing} face={FACES[i]} {...HELD[FACES[i]]} /></group>}</Heads>;
+/** One person with each of the three face treatments, in the order of TREATMENTS. */
+export const Treatments = ({ who, turned = 0 }: { who: Who; turned?: number }) => <Heads>{(i) => <group rotation={[0, turned, 0]}><Figurine who={who} poses={ONLY.standing} treatment={TREATMENTS[i].id} /></group>}</Heads>;
+/** The same three, whole and small: the size they are on a shelf. Made for a box 1.2 times as wide as it is tall. */
+export function TreatmentsSmall({ who }: { who: Who }) {
+  return (
+    <Show from={[0, 1.6, 14]} at={[0, 0.8, 0]} tall={1.78} light="studio" ground={false}>
+      {TREATMENTS.map((t, i) => <group key={t.id} position={[(i - 1) * 0.71, 0, 0]} rotation={[0, -0.2, 0]}><Figurine who={who} poses={ONLY.standing} treatment={t.id} /></group>)}
+    </Show>
+  );
+}
+
+function Turning({ table, children }: { table: { current: Spin }; children: ReactNode }) {
+  const group = useRef<Group>(null), lean = useRef(0);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => { const spin = table.current; spin.wake = () => invalidate(); return () => { spin.wake = () => {}; }; }, [table, invalidate]);
+  useFrame((_, raw) => {
+    const dt = Math.min(raw, 0.05), spin = table.current;
+    if (!spin.held && spin.to !== null) {
+      // asked to stop at a view: ease in to it, and let a new drag or a new view take over at any moment
+      const gone = spin.still ? 1 : 1 - Math.exp(-dt * 8);
+      spin.speed = ((spin.to - spin.angle) * gone) / dt;
+      spin.angle += (spin.to - spin.angle) * gone;
+      if (Math.abs(spin.to - spin.angle) < 0.002) { spin.angle = spin.to; spin.to = null; spin.speed = 0; }
+    } else if (!spin.held) {
+      // let go: the figure coasts and slows
+      spin.angle += spin.speed * dt;
+      spin.speed *= Math.exp(-dt * 3.4);
+      if (Math.abs(spin.speed) < 0.03 || spin.still) spin.speed = 0;
+    }
+    // a figurine has weight: it leans a little into a fast turn and rights itself
+    const want = spin.still ? 0 : Math.max(-0.07, Math.min(0.07, spin.speed * 0.012));
+    lean.current += (want - lean.current) * (1 - Math.exp(-dt * 10));
+    if (group.current) group.current.rotation.set(0, spin.angle, -lean.current, "YXZ");
+    if (spin.held || spin.to !== null || spin.speed !== 0 || Math.abs(lean.current) > 0.001) invalidate();
+  });
+  return <group ref={group}>{children}</group>;
+}
+
+/** One figure that the page turns by hand. */
+export function Turntable({ table, who, pose, face }: { table: { current: Spin }; who: Who; pose: Pose; face: Face }) {
+  return (
+    <Show from={[0, 1.2, 11]} at={[0, 0.84, 0]} tall={1.9}>
+      <Turning table={table}>{posed(pose, <Figurine who={who} pose={pose} poses={ONLY[pose]} face={face} {...HELD[face]} shadows />)}</Turning>
+    </Show>
+  );
+}
+
+/** One person posed for a picture (see views.ts), in the studio's light. `desk` hides whatever the desk would. */
+export function Posed({ who, view, desk, yaw, layer, onReady, ...head }: {
+  who: Who; view: View; desk?: { top: number; edge: number }; yaw: number; layer?: "body" | "head"; onReady?: () => void;
+  face?: Face; treatment?: Treatment; nod?: number; turn?: number; tilt?: number;
+}) {
+  return (
+    <Show from={view.from} at={view.at} tall={view.tall} up={view.up} light="studio" ground={false} still>
+      {desk && <mesh position={[0, desk.top - 1, desk.edge + 2]} renderOrder={-2}><boxGeometry args={[8, 2, 4]} /><meshBasicMaterial colorWrite={false} /></mesh>}
+      <group rotation={[0, yaw, 0]}><Figurine who={who} pose={view.pose} poses={ONLY[view.pose]} layer={layer} onReady={onReady} {...head} /></group>
+    </Show>
+  );
+}

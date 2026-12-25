@@ -1,0 +1,89 @@
+/* The opening scene: a pinned stage, the words over it, and the hand-off into the editor. Scoped under .t-cabin.
+   --k (0 to 1) is how far a block of words is on stage and --d (1 or -1) the side it comes from; Hero.tsx sets both from scroll. */
+
+.t-cabin {
+  .cs-scene { position: relative; }
+  .cs-pin { height: 600vh; }
+  .cs-stage { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+  .cs-view { position: absolute; inset: 0; }
+  /* The box the model stands in at the start: from the end of the words to the edge of the page. The 3D camera measures it. */
+  .cs-poster { --words: calc(max(24px, 50% - 576px) + min(31rem, 42vw)); position: absolute; inset: 76px 28px 24px var(--words); z-index: 1; pointer-events: none; transition: opacity var(--t-slow) var(--ease); }
+  .cs-poster svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .cs-poster[data-gone] { opacity: 0; }
+  /* each polygon carries its colour in --c; its face says how much of it the light shows (Poster.tsx writes --f-top and the rest for each time of day) */
+  .cs-poster :is(polygon, polyline) { --f: 100%; fill: color-mix(in srgb-linear, var(--c) var(--f), black); stroke: color-mix(in srgb-linear, var(--c) var(--f), black); stroke-width: .6; stroke-linejoin: round; }
+  .cs-poster .t { --f: var(--f-top); }
+  .cs-poster .z { --f: var(--f-z); }
+  .cs-poster .x { --f: var(--f-x); }
+  .cs-poster .s { --f: var(--f-shadow); }
+  .cs-poster .cs-poster-arm { --f: var(--f-z); fill: none; stroke-width: 2.4; stroke-linecap: round; }
+
+  /* words: one column at the left, each block in the same place */
+  .cs-pin [data-w] { opacity: var(--k, 0); }
+  .cs-pin [data-w="intro"] { --k: 1; }
+  .cs-pin [data-w]:not([data-on]) { pointer-events: none; }
+  .cs-col { position: absolute; z-index: 2; left: max(24px, 50% - 576px); top: 50%; width: min(31rem, 42vw); translate: 0 calc(-50% + (1 - var(--k, 1)) * var(--d, 1) * 18px); }
+  .cs-col .c-lead { margin-top: 20px; max-width: 26rem; }
+  .cs-col .c-display + .c-lead { margin-top: 28px; }
+  .cs-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 40px; }
+
+  .cs-col[data-w="aloud"] { top: 116px; translate: 0 calc((1 - var(--k, 1)) * var(--d, 1) * 18px); } /* on the bare wall over the desk */
+
+  .cs-hint { position: absolute; z-index: 2; left: max(24px, 50% - 576px); bottom: 32px; display: flex; align-items: center; gap: 12px; color: var(--text-3); }
+  .cs-hint::before { content: ""; width: 1px; height: 28px; background: linear-gradient(var(--lamp), var(--lamp)) 0 0 / 1px 10px no-repeat, var(--edge-2); animation: cs-drop 1.8s var(--ease) infinite; }
+
+  /* what she says: a card that stands beside her head (--ax, --ay come from the 3D camera) */
+  .cs-said { position: absolute; z-index: 2; left: min(calc(var(--ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--k, 1)) * 10px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
+  .cs-said .c-caption { max-width: none; }
+  .cs-said-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); }
+  .cs-said-foot .c-btn-label { display: inline-flex; align-items: center; gap: 8px; }
+
+  /* the hand-off: a 16:10 panel, the size the laptop screen is flown to */
+  .cs-mock { position: absolute; z-index: 3; left: 50%; top: calc(50% + 32px); translate: -50% -50%; width: min(1152px, 100vw - 48px, (100dvh - 112px) * 1.6); aspect-ratio: 16 / 10; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-panel); }
+  .cs-mock-top { display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 10px 28px 10px 24px; border-bottom: 1px solid var(--edge); }
+  .cs-mock-top .c-caption { flex: 1; gap: 2px; max-width: none; }
+  .cs-mock-body { display: grid; grid-template-columns: 40% minmax(0, 1fr); min-height: 0; }
+  .cs-mock-problem { padding: 32px; overflow: auto; border-right: 1px solid var(--edge); }
+  .cs-mock-problem p { margin-top: 14px; }
+  .cs-mock-problem pre { margin-top: 20px; color: var(--text-2); font: 400 .8125rem/1.7 var(--mono); white-space: pre-wrap; }
+  .cs-mock-phone { display: none; }
+  .cs-mock-editor { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; }
+  .cs-mock-editor .c-code { padding-top: 12px; }
+  .cs-mock-editor > p { padding: 14px 24px; border-top: 1px solid var(--edge); }
+
+  /* reduced motion: nothing pinned, three still frames beside their words */
+  .cs-still-stage { position: relative; }
+  .cs-rows { display: grid; gap: 96px; padding-block: 32px 0; }
+  .cs-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: 48px; }
+  .cs-frame { aspect-ratio: 4 / 3; overflow: hidden; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-panel); }
+  .cs-row .c-lead { margin-top: 16px; }
+  .cs-row .cs-said, .cs-rows .cs-mock { position: static; translate: none; width: 100%; box-shadow: none; }
+  .cs-row .cs-said { margin-top: 24px; border-radius: var(--r-panel); }
+
+  /* phones: the picture on top, the words in a sheet under it */
+  @media (max-width: 899px) {
+    .cs-pin { height: 400vh; }
+    .cs-pin .cs-view { bottom: 330px; border-bottom: 1px solid var(--edge); }
+    .cs-poster { inset: 64px -8% 8px -46%; }
+    .cs-poster-shade { display: none; } /* phones have no shadow map either */
+    .cs-pin .cs-col, .cs-pin .cs-said { left: 16px; right: 16px; top: auto; bottom: 20px; width: auto; height: 290px; translate: 0 calc((1 - var(--k, 1)) * var(--d, 1) * 14px); }
+    .cs-pin .cs-said { height: auto; bottom: auto; top: calc(100dvh - 310px); border-radius: var(--r-panel); box-shadow: none; }
+    .cs-col .c-display + .c-lead { margin-top: 16px; }
+    .cs-col .c-lead { margin-top: 12px; max-width: none; }
+    .cs-cta { margin-top: 24px; }
+    .cs-hint { left: 16px; bottom: 346px; }
+    .cs-pin .cs-mock { inset: 72px 16px auto; translate: none; width: auto; aspect-ratio: auto; }
+    .cs-mock-top { padding-inline: 16px; }
+    .cs-mock-top > .c-plate-type, .cs-mock-editor { display: none; }
+    .cs-mock-body { grid-template-columns: minmax(0, 1fr); }
+    .cs-mock-problem { padding: 20px 16px 24px; border-right: 0; }
+    .cs-mock-phone { display: block; padding-top: 14px; border-top: 1px solid var(--edge); }
+    .cs-still-stage .cs-view { bottom: 330px; }
+    .cs-still-stage .cs-col { left: 16px; right: 16px; top: auto; bottom: 20px; width: auto; height: 290px; translate: none; }
+    .cs-rows { gap: 64px; }
+    .cs-row { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  }
+}
+
+@keyframes cs-drop { from { background-position: 0 -10px, 0 0; } 60%, to { background-position: 0 28px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .t-cabin .cs-hint::before { animation: none; } }
