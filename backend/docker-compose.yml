@@ -1,69 +1,32 @@
 services:
-  # Backend API Service - FastAPI with ML models
   api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: bodhi-api
+    build: .
     restart: unless-stopped
     ports:
-      # Host port is configurable (API_HOST_PORT in .env) to avoid clashes with
-      # other local services. Container always listens on 8000.
       - "${API_HOST_PORT:-8000}:8000"
-    env_file:
-      - .env
+    env_file: .env
     environment:
-      # Override Redis URL to use Docker network
-      - REDIS_URL=redis://redis:6379
-      # Python environment
-      - PYTHONUNBUFFERED=1
+      REDIS_URL: redis://redis:6379
     depends_on:
       redis:
         condition: service_healthy
     volumes:
-      # Bind-mount source for fast iteration (no image rebuild on code change;
-      # restart the container to pick changes up).
-      - ./src:/app/src
-      # Persist model downloads across restarts
-      - deepface_models:/root/.deepface
-      - yolo_models:/root/ultralytics
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
+      - ./src:/app/src   # restart the container to pick up code changes
 
-  # Redis Service - Caching and session management
   redis:
     image: redis:7-alpine
-    container_name: bodhi-redis
     restart: unless-stopped
-    command: >
-      redis-server
-      --save ""
-      --appendonly no
-      --maxmemory 256mb
-      --maxmemory-policy allkeys-lru
+    # Live interviews are kept here, so write them to disk and never evict them.
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
     ports:
       - "6379:6379"
-    networks:
-      - bodhi-network
+    volumes:
+      - redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
+      interval: 5s
+      timeout: 3s
       retries: 5
-      start_period: 10s
 
-# Named volumes for persistent data
 volumes:
-  deepface_models:
-    driver: local
-  yolo_models:
-    driver: local
-
-# Custom network for service communication
-networks:
-  bodhi-network:
-    driver: bridge
+  redis_data:

@@ -1,133 +1,104 @@
-"""Saaras V3 Speech-to-Text via Sarvam AI."""
+"""Streaming speech-to-text: Sarvam realtime WebSocket (saaras:v4)."""
 
 import asyncio
 import base64
-import io
-import tempfile
-from pathlib import Path
+import json
+import logging
+import os
+from typing import AsyncIterator
+from urllib.parse import urlencode
 
-import numpy as np
-import soundfile as sf
-from sarvamai import SarvamAI
-from sarvamai import AsyncSarvamAI
+import websockets
 
-MAX_CHUNK_SEC = 25
+log = logging.getLogger("bodhi.stt")
 
+URL = (os.getenv("SARVAM_WS_URL") or "wss://api.sarvam.ai") + "/speech-to-text-realtime/ws"
+SAMPLE_RATE = 16000
+# How long a pause ends the candidate's turn. Kept short because the session
+# starts answering speculatively and takes it back if they carry on talking.
+SILENCE_MS = int(os.getenv("STT_SILENCE_MS", "550"))
 
-def transcribe_audio_streaming(
-    audio_bytes: bytes,
-    *,
-    api_key: str,
-    model: str = "saaras:v3",
-    mode: str = "codemix",
-    language_code: str = "hi-IN",
-) -> str:
-    """
-    Transcribe using Sarvam streaming API (lower latency than REST).
-    Expects WAV, 16kHz, mono.
-    """
-    async def _run():
-        client = AsyncSarvamAI(api_subscription_key=api_key)
-        audio_b64 = base64.b64encode(audio_bytes).decode("utf-8")
-        async with client.speech_to_text_streaming.connect(
-            model=model,
-            mode=mode,
-            language_code=language_code,
-            high_vad_sensitivity=True,
-            vad_signals=True,
-        ) as ws:
-            await ws.transcribe(
-                audio=audio_b64,
-                encoding="audio/wav",
-                sample_rate=16000,
-            )
-            async for message in ws:
-                if isinstance(message, dict):
-                    if message.get("type") == "transcript":
-                        text = message.get("text") or message.get("transcript")
-                        if text:
-                            return str(text)
-                    continue
-                transcript = _extract_transcript(message)
-                if transcript:
-                    return transcript
-        return ""
-
-    return asyncio.run(_run())
+# interview language -> (language_code, transcript style)
+LANGUAGE = {
+    "en": ("en-IN", "transcribe"),
+    "hinglish": ("hi-IN", "translit"),   # Roman script
+    "hi": ("hi-IN", "codemix"),          # Devanagari with English terms
+}
 
 
-def _split_wav_chunks(audio_bytes: bytes, max_sec: int = MAX_CHUNK_SEC) -> list[bytes]:
-    """Split WAV audio into chunks of at most *max_sec* seconds."""
-    data, sr = sf.read(io.BytesIO(audio_bytes), dtype="int16")
-    max_samples = max_sec * sr
-    if len(data) <= max_samples:
-        return [audio_bytes]
-    chunks: list[bytes] = []
-    for start in range(0, len(data), max_samples):
-        segment = data[start : start + max_samples]
-        buf = io.BytesIO()
-        sf.write(buf, segment, sr, format="WAV")
-        chunks.append(buf.getvalue())
-    return chunks
+class SarvamSTT:
+    """`manual` = the caller marks speech with start()/stop() (hold-to-talk);
+    otherwise the server detects when the speaker has finished."""
 
+    def __init__(self, api_key: str, language: str = "en", keyterms: list[str] | None = None, manual: bool = False):
+        code, mode = LANGUAGE.get(language, LANGUAGE["en"])
+        params = {"language_code": code, "model": "saaras:v4", "stream_type": "fast", "mode": mode}
+        if manual:
+            params["endpointing"] = "manual"
+        else:
+            params["silence_duration_ms"] = SILENCE_MS
+        if terms := [t[:64] for t in (keyterms or []) if t.strip()][:50]:
+            params["keyterms"] = json.dumps(terms, ensure_ascii=False)
+        self._url = f"{URL}?{urlencode(params)}"
+        self._headers = {"api-subscription-key": api_key}
+        self._ws = None
+        self._closed = False
 
-def _transcribe_single(
-    audio_bytes: bytes,
-    *,
-    client: SarvamAI,
-    model: str,
-    mode: str,
-    language_code: str,
-) -> str:
-    """Transcribe a single <=25s WAV chunk."""
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
-        f.write(audio_bytes)
-        path = Path(f.name)
-    try:
-        with open(path, "rb") as audio_file:
-            response = client.speech_to_text.transcribe(
-                file=audio_file,
-                model=model,
-                mode=mode,
-                language_code=language_code,
-            )
-        return _extract_transcript(response)
-    finally:
-        path.unlink(missing_ok=True)
+    async def events(self) -> AsyncIterator[dict]:
+        """Yield server events, reconnecting on drops. Raises if it cannot stay connected."""
+        failures = 0
+        while not self._closed:
+            keepalive = None
+            try:
+                async with websockets.connect(self._url, additional_headers=self._headers) as ws:
+                    self._ws = ws
+                    keepalive = asyncio.create_task(self._keepalive())
+                    async for raw in ws:
+                        event = json.loads(raw)
+                        if event.get("event") == "error":
+                            log.error("STT error: %s", raw)
+                            if event.get("status_code") in (401, 402):  # bad key or no credits: retrying cannot help
+                                raise PermissionError(event.get("message"))
+                            if event.get("is_fatal"):
+                                raise ConnectionError(event.get("message", "speech recognition failed"))
+                            continue
+                        failures = 0
+                        yield event
+            except PermissionError as exc:
+                raise ConnectionError(str(exc)) from exc
+            except (OSError, websockets.exceptions.WebSocketException) as exc:
+                failures += 1
+                log.warning("STT connection lost (%d): %s", failures, exc)
+                if failures >= 4:
+                    raise ConnectionError("speech recognition is unavailable") from exc
+                await asyncio.sleep(0.3 * failures)
+            finally:
+                self._ws = None
+                if keepalive:
+                    keepalive.cancel()
 
+    async def _keepalive(self) -> None:
+        while True:  # 60 s without a message closes the socket, e.g. while muted
+            await asyncio.sleep(25)
+            await self._send({"event": "ping"})
 
-def transcribe_audio(
-    audio_bytes: bytes,
-    *,
-    api_key: str,
-    model: str = "saaras:v3",
-    mode: str = "transcribe",
-    language_code: str = "en-IN",
-) -> str:
-    """
-    Transcribe audio bytes to text using Saaras V3.
-    Auto-chunks audio >25s into segments to stay within API limits.
-    Expects WAV format, 16kHz, mono.
-    """
-    client = SarvamAI(api_subscription_key=api_key)
-    chunks = _split_wav_chunks(audio_bytes)
-    parts = [
-        _transcribe_single(
-            chunk, client=client, model=model, mode=mode, language_code=language_code
-        )
-        for chunk in chunks
-    ]
-    return " ".join(p for p in parts if p)
+    async def _send(self, message: dict) -> None:
+        if ws := self._ws:
+            try:
+                await ws.send(json.dumps(message))
+            except websockets.exceptions.ConnectionClosed:
+                pass  # events() is already reconnecting
 
+    async def audio(self, pcm: bytes) -> None:
+        await self._send({"event": "audio_input", "audio": base64.b64encode(pcm).decode()})
 
-def _extract_transcript(response) -> str:
-    """Extract transcript text from Sarvam STT response."""
-    if hasattr(response, "transcript"):
-        return response.transcript or ""
-    if hasattr(response, "text"):
-        return response.text or ""
-    if isinstance(response, str):
-        return response
-    if isinstance(response, dict):
-        return response.get("transcript", response.get("text", "")) or ""
-    return str(response)
+    async def start(self) -> None:
+        await self._send({"event": "speech_start"})
+
+    async def stop(self) -> None:
+        await self._send({"event": "speech_end"})
+
+    async def close(self) -> None:
+        self._closed = True
+        if ws := self._ws:
+            await ws.close()

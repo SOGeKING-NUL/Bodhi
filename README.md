@@ -1,62 +1,62 @@
-<div align="center">
-  <h1>🎙️ Bodhi</h1>
-  <p><strong>A Voice-First, Low-Latency AI Mock Interviewer</strong></p>
-  <p>Experience structured, hyper-realistic mock interviews conducted entirely by voice. Bodhi listens, evaluates, and dynamically adapts to your answers in real-time.</p>
-</div>
+# Bodhi
 
----
+Practise job interviews and placement group discussions by speaking, in English, Hinglish or Hindi. Built for candidates in India.
 
-## 🚀 See Bodhi in Action (Demo) [CLICK TO WATCH]
+[Watch the demo](https://www.youtube.com/watch?v=tvwdEFT3wSc) (recorded on an earlier version; the screens have changed since)
 
-*Watch the end-to-end interview flow, from introduction to the final technical deep-dive.*
+## What it does
 
-[![Bodhi Demo Video](https://img.youtube.com/vi/tvwdEFT3wSc/maxresdefault.jpg)](https://www.youtube.com/watch?v=tvwdEFT3wSc)
+- **Interview.** Pick a company, role and one of four interviewers. They use your resume and the job description, ask follow-ups, let you cut in, and open a code editor for the coding part. Quick (about 6 minutes) or full (about 45).
+- **Group discussion.** Three AI candidates, a moderator and you. Hold the space bar to speak, or the button on a phone. 5, 8 or 12 minutes.
+- **Report.** What worked, what to change first, a stronger version of each answer, speaking pace and filler words. Can be saved as a PDF.
+- **Camera checks, optional.** Looking away, leaving the frame and switching tabs are detected in the browser and listed in the report. The video never leaves the device.
 
----
+## How it works
 
-## 🏗️ How It Works (Architecture)
+```mermaid
+flowchart LR
+  B[Browser<br/>Next.js] <-- one WebSocket per session<br/>audio both ways --> A[FastAPI]
+  A <--> S[Sarvam<br/>speech to text, text to speech]
+  A <--> O[Claude via OpenRouter]
+  A <--> R[(Redis<br/>live sessions)]
+  A <--> P[(Postgres<br/>profiles, reports)]
+```
 
-Bodhi is built for ultra-low latency and stateful conversations. It is orchestrated via LangGraph, streams real-time voice using Sarvam AI, and perfectly handles edge cases through a custom context-memory pipeline.
+A fast model (Claude Haiku) speaks during the call. A stronger one (Claude Sonnet) plans the interview beforehand, scores each answer in the background and writes the report. The server runs no machine-learning models itself.
 
-![Bodhi System Architecture](assets/bodhi.png)
+Live sessions are saved to Redis after every turn, so a dropped connection or a server restart picks up where it left off.
 
----
+| Where | What |
+|---|---|
+| `backend/src/interview.py`, `graph.py`, `prompts.py` | The interview: turn-taking, rounds, what the interviewer is told |
+| `backend/src/gd.py` | The group discussion |
+| `backend/src/live.py` | What both share: socket, speech, saving |
+| `backend/src/personas.py`, `problems.py` | Interviewers and coding problems |
+| `client/lib/live.ts`, `audio.ts` | The browser's side of a call |
 
-## ✨ Core Features & Showcase
+## Run it locally
 
-Bodhi isn't just a chatbot; it's a fully integrated interview environment. 
+You need Python 3.11+, Node 20+, Postgres, and keys for [Sarvam](https://dashboard.sarvam.ai) and [OpenRouter](https://openrouter.ai).
 
-### 1. Integrated Code Editor
-When Bodhi asks a coding or Data Structures/Algorithms (DSA) question, an interactive text editor dynamically opens, allowing you to write code while explaining your thought process naturally.
+```bash
+cd backend
+cp .env.example .env          # fill it in
+pip install -r requirements.txt
+cd .. && make run             # API on http://localhost:8000
+```
 
+`cd backend && docker compose up` starts the API together with Redis instead.
 
+```bash
+cd client
+npm install --legacy-peer-deps
+npm run dev                   # http://localhost:3000
+```
 
-### 2. Real-Time Proctoring & Behavioral Analysis
-Our computer-vision pipeline monitors the candidate at 1 FPS. If a user looks away, opens another tab, or uses a phone, Bodhi's proctoring system flags the violation and updates the candidate's trust rating instantly.
+`client/README.md` lists the client's environment variables. `make test` runs the backend checks; they need no keys.
 
+## Deploy
 
+The backend is a Docker image made for Hugging Face Spaces. Set the variables from `backend/.env.example` as secrets, including a `REDIS_URL` the Space can reach; without Redis, live sessions are lost whenever it restarts. Run a single worker: a live session lives in one process.
 
-### 3. Dynamic Interview Flow & Cross-Questioning
-Bodhi isn't scripted. It gracefully transitions between Intro, Technical, Behavioral, and DSA phases. If an answer is vague, the AI actively challenges the candidate with targeted follow-up questions.
-
-
-
----
-
-## 📊 Comprehensive Evaluation Report
-
-At the end of the session, Bodhi generates a rigorous, multi-dimensional performance report. It grades candidates across four axes: Accuracy, Depth, Communication, and Confidence, culminating in an agentic hiring recommendation.
-
-
-
----
-
-## ⚙️ Capabilities at a Glance
-
-*   **Resume Parsing & Gap Analysis:** Upload a resume and Job Description. Bodhi automatically finds the gaps and tailors the interview questions to probe specific weak points.
-*   **RAG-Powered Context:** Ingests Company and Role profiles to ground the AI's questioning in real-world, company-specific contexts.
-*   **Phase Memory Compaction:** As the interview progresses, Bodhi summarizes previous phases, allowing it to naturally reference earlier answers (e.g., *"Earlier you mentioned caching, how would that apply here?"*).
-*   **Real-Time Audio Streaming:** Energy-gated Voice Activity Detection (VAD) coupled with auto-chunking ensures natural, hands-free conversation without ever pressing an "Enter" key.
-
----
-*Built to redefine technical and behavioral screening.*
+The client and the backend depend on each other's latest API, so deploy them together.

@@ -1,5 +1,7 @@
 # System Design: Bodhi Interview Engine
 
+> **Out of date.** This describes Bodhi before the December 2026 rebuild. Start with the README; the reasons behind the rebuild are in REBUILD_PLAN.md.
+
 ## Architecture Overview
 
 ```

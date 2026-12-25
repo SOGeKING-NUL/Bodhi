@@ -1,5 +1,7 @@
 # Bodhi — Project Overview & Current Implementation
 
+> **Out of date.** This describes Bodhi before the December 2026 rebuild. Start with the README; the reasons behind the rebuild are in REBUILD_PLAN.md.
+
 ## What Bodhi Is
 
 Bodhi is a **voice-first AI Mock Interviewer** that conducts realistic, adaptive technical and behavioral interviews entirely through natural conversation. Candidates practice by voice, receiving real-time feedback and a comprehensive final report with behavioral analysis and hiring recommendations.

@@ -1,174 +1,91 @@
-"""User profile synchronization endpoints."""
+"""The signed-in user: name, experience, resume and past sessions."""
 
-from __future__ import annotations
+import asyncio
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
-from pydantic import BaseModel
+from fastapi import APIRouter, File, HTTPException, UploadFile
+from pydantic import BaseModel, Field
 
-from src.api.auth import require_auth
-from src.api.deps import get_storage
-from src.storage import BodhiStorage
+from src.api.deps import Storage, Store, UserId
+from src.api.limits import MAX_RESUME_BYTES, validate_resume_bytes
+from src.document_parser import extract_text_from_file
+from src.resume_parser import parse_resume
 
-router = APIRouter(prefix="/api/users", tags=["users"])
+router = APIRouter(prefix="/api/me", tags=["me"])
 
-
-class UserSyncResponse(BaseModel):
-    user_id: str
-    clerk_user_id: str
-
-
-class UserStatusResponse(BaseModel):
-    user_id: str
-    clerk_user_id: str
-    has_resume: bool
+# Labels stored before the rebuild.
+_OLD_LEVELS = {"Intern": "fresher", "Junior": "1-3", "Mid-Level": "1-3", "Senior": "3-6"}
 
 
-@router.post("/me", response_model=UserSyncResponse)
-async def upsert_current_user(
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    user_id = storage.ensure_user_profile_for_clerk(clerk_user_id)
-    return UserSyncResponse(user_id=user_id, clerk_user_id=clerk_user_id)
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(None, min_length=1, max_length=80)
+    experience: Literal["fresher", "1-3", "3-6", "6+"] | None = None
 
 
-@router.get("/me", response_model=UserSyncResponse)
-async def get_current_user(
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    user_id = storage.get_user_profile_id_by_clerk_user_id(clerk_user_id)
-    if not user_id:
-        user_id = storage.ensure_user_profile_for_clerk(clerk_user_id)
-    return UserSyncResponse(user_id=user_id, clerk_user_id=clerk_user_id)
+def _profile(storage, user_id: str) -> dict:
+    p = storage.get_profile(user_id)
+    parsed = p["professional_summary"] or {}
+    level = p["experience_level"]
+    return {
+        "full_name": p["full_name"] or "",
+        "experience": _OLD_LEVELS.get(level, level) or parsed.get("experience"),
+        "resume": {
+            "file_name": p["resume_file_name"] or "Resume",
+            "suggested_role": parsed.get("suggested_role") or parsed.get("primary_domain") or "",
+            "skills": (parsed.get("technical_skills") or [])[:8],
+        } if p["has_resume"] else None,
+    }
 
 
-@router.get("/me/status", response_model=UserStatusResponse)
-async def get_current_user_status(
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    status = storage.get_user_profile_status_by_clerk_user_id(clerk_user_id)
-    if not status:
-        user_id = storage.ensure_user_profile_for_clerk(clerk_user_id)
-        return UserStatusResponse(
-            user_id=user_id,
-            clerk_user_id=clerk_user_id,
-            has_resume=False,
-        )
-    user_id, has_resume = status
-    return UserStatusResponse(
-        user_id=user_id,
-        clerk_user_id=clerk_user_id,
-        has_resume=has_resume,
+@router.get("")
+async def get_me(user_id: UserId, storage: Storage, store: Store):
+    profile, rows = await asyncio.gather(
+        asyncio.to_thread(_profile, storage, user_id), asyncio.to_thread(storage.history, user_id),
     )
+    sessions = []
+    for i, r in enumerate(rows):
+        status = "report" if r["has_report"] else "ended"
+        if not r["has_report"] and i < 5:  # only the newest few can still be held in Redis
+            live = await store.load(r["id"]) or {}
+            if live.get("ended"):
+                status = "report"          # being written; the report page waits for it
+            elif live.get("elapsed", 0) > 0:
+                status = "live"
+        sessions.append({
+            "id": r["id"], "kind": r["kind"], "status": status, "score": r["score"], "started_at": r["started_at"],
+            "title": r["title"] or f"{r['role']} at {r['company']}",
+        })
+    return {**profile, "sessions": sessions}
 
 
-from datetime import datetime
-
-class InterviewHistoryItem(BaseModel):
-    session_id: str
-    target_company: str
-    target_role: str
-    overall_score: float | None = None
-    started_at: datetime
-    ended_at: datetime | None = None
-
-class UserProfileResponse(BaseModel):
-    clerk_user_id: str
-    has_resume: bool
-    resume_data: dict | None = None
-    resume_file_name: str | None = None
-    interview_history: list[InterviewHistoryItem]
-    full_name: str | None = None
-    experience_level: str | None = None
-
-class UpdateNameRequest(BaseModel):
-    full_name: str
-
-class UpdateExperienceRequest(BaseModel):
-    experience_level: str
-
-@router.get("/me/resume/download")
-async def download_resume(
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    content, filename = storage.get_user_resume_file(clerk_user_id)
-    if not content:
-        raise HTTPException(status_code=404, detail="No resume available to download.")
-    return Response(content, media_type="application/octet-stream", headers={
-        "Content-Disposition": f'attachment; filename="{filename or "resume.pdf"}"'
-    })
-
-@router.get("/me/profile", response_model=UserProfileResponse)
-async def get_full_user_profile(
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    # Get user profile status to find user_id and has_resume
-    status = storage.get_user_profile_status_by_clerk_user_id(clerk_user_id)
-    if not status:
-        user_id = storage.ensure_user_profile_for_clerk(clerk_user_id)
-        has_resume = False
-    else:
-        user_id, has_resume = status
-
-    # Get resume profile data
-    resume_data = None
-    resume_file_name = None
-    if has_resume:
-        full_profile = storage.get_user_profile(user_id)
-        if full_profile and getattr(full_profile, "get", None):
-            resume_data = full_profile.get("professional_summary")
-            resume_file_name = full_profile.get("resume_file_name")
-
-    # Get interview history
-    history = storage.get_user_interview_history(clerk_user_id)
-    
-    # Get full name + experience
-    full_name = storage.get_user_full_name(clerk_user_id)
-    experience_level = storage.get_user_experience_level(clerk_user_id)
-    
-    return UserProfileResponse(
-        clerk_user_id=clerk_user_id,
-        has_resume=has_resume,
-        resume_data=resume_data,
-        resume_file_name=resume_file_name,
-        interview_history=history,
-        full_name=full_name,
-        experience_level=experience_level,
-    )
+@router.patch("")
+def update_me(body: ProfileUpdate, user_id: UserId, storage: Storage):
+    storage.update_profile(user_id, body.full_name and body.full_name.strip(), body.experience)
+    return _profile(storage, user_id)
 
 
-@router.put("/me/name")
-async def update_user_name(
-    body: UpdateNameRequest,
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    """Update the user's full name in the profile table."""
-    # Ensure user profile exists
-    storage.ensure_user_profile_for_clerk(clerk_user_id)
-    
-    # Update the name
-    success = storage.update_user_full_name(clerk_user_id, body.full_name)
-    
-    if not success:
-        raise HTTPException(status_code=400, detail="Failed to update name")
-    
-    return {"success": True, "full_name": body.full_name}
+@router.post("/resume", status_code=201)
+async def upload_resume(user_id: UserId, storage: Storage, file: UploadFile = File(...)):
+    name = (file.filename or "resume")[-200:]
+    if not name.lower().endswith((".pdf", ".docx")):
+        raise HTTPException(400, "Please upload a PDF or DOCX file")
+    data = await file.read(MAX_RESUME_BYTES + 1)
+    validate_resume_bytes(data)
+    try:
+        text = await asyncio.to_thread(extract_text_from_file, data, name)
+    except Exception as exc:  # noqa: BLE001 - damaged or locked files raise all sorts
+        raise HTTPException(422, "We could not open that file. Try exporting it as a new PDF.") from exc
+    if len(text.strip()) < 50:
+        raise HTTPException(422, "We found no text in that file. A scanned resume will not work, please upload the original.")
+    try:
+        parsed = await parse_resume(text)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(502, "We could not read your resume just now. Please try again.") from exc
+    await asyncio.to_thread(storage.save_resume, user_id, text, parsed, data, name)
+    return await asyncio.to_thread(_profile, storage, user_id)
 
-@router.put("/me/experience")
-async def update_user_experience(
-    body: UpdateExperienceRequest,
-    clerk_user_id: str = Depends(require_auth),
-    storage: BodhiStorage = Depends(get_storage),
-):
-    """Update the user's explicit experience level in the profile table."""
-    storage.ensure_user_profile_for_clerk(clerk_user_id)
-    success = storage.update_user_experience_level(clerk_user_id, body.experience_level)
-    if not success:
-        raise HTTPException(status_code=400, detail="Failed to update experience level")
-    return {"success": True, "experience_level": body.experience_level}
+
+@router.delete("/resume")
+def delete_resume(user_id: UserId, storage: Storage):
+    storage.delete_resume(user_id)
+    return _profile(storage, user_id)

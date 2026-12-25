@@ -6,7 +6,6 @@ import os
 import logging
 
 import jwt
-from typing import Union
 from fastapi import Depends, HTTPException, Request, WebSocket
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -125,13 +124,6 @@ def require_auth(
             return "anonymous"
         raise HTTPException(status_code=401, detail="Authentication required")
     return user_id
-
-
-def get_current_user_id(
-    claims: dict = Depends(verify_clerk_token),
-) -> str | None:
-    """Optional auth — returns user_id if authenticated, None otherwise."""
-    return claims.get("sub") or None
 
 
 async def authenticate_websocket(websocket: WebSocket) -> str | None:

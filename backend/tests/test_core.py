@@ -1,0 +1,197 @@
+"""Checks on the rules that are easy to break and hard to hear. Run: python -m tests.test_core"""
+
+import asyncio
+
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+from src import judge, speech
+from src.graph import build_interview_graph
+from src.interview import NUDGE, cut_to_heard, last_question, new_state
+from src.prompts import build_system_prompt, round_is_over
+from src.report import band, from_legacy, transcript
+from src.services.tts import speakable
+
+
+def test_interruptions():
+    bot = "So tell me, why did you pick Redis over a plain Postgres table for that?"
+    for polite in ("haan", "Okay.", "hmm okay", "जी हाँ", "achha theek hai"):
+        assert not speech.is_interruption(polite, bot), polite
+    for wants_floor in ("wait", "ek minute sir", "actually we used Memcached first", "रुकिए"):
+        assert speech.is_interruption(wants_floor, bot), wants_floor
+    assert not speech.is_interruption("why did you pick Redis over a plain", bot)  # our own voice in their mic
+
+
+def test_sentences():
+    s = speech.SentenceSplitter()
+    out = [x for t in ("Okay. So the GPA", " was 8.4 right? And", " then what") for x in s.push(t)] + s.flush()
+    assert out == ["Okay. So the GPA was 8.4 right?", "And then what"], out
+    s = speech.SentenceSplitter()
+    assert s.push("आपने Redis क्यों चुना था? फिर") == ["आपने Redis क्यों चुना था?"]
+
+
+def test_speakable():
+    assert speakable("That is **O(n log n)**, not O(n^2).") == "That is order n log n, not order n squared."
+    assert speakable("```x = 1```") == ""
+
+
+def test_history_keeps_only_what_was_heard():
+    call = {"name": "next_round", "args": {}, "id": "1"}
+    msgs = [HumanMessage("q"), AIMessage("One. Two. Three?", tool_calls=[call]), ToolMessage("ok", tool_call_id="1"), AIMessage("Four?")]
+    cut = cut_to_heard(msgs, 1, "One.")
+    assert [m.content for m in cut] == ["q", "One.", "ok"] and cut[1].tool_calls  # call and result stay paired
+
+
+def test_question_being_answered():
+    msgs = [HumanMessage("[start]"), AIMessage("Why Redis?"), HumanMessage(NUDGE), AIMessage("Take your time.")]
+    assert last_question(msgs) == "Why Redis?"
+    msgs += [HumanMessage("can I add something"), AIMessage("Go ahead.")]
+    assert last_question(msgs) == "Why Redis? Go ahead."
+
+
+SETUP = {"name": "Asha", "company": "TCS", "role": "Developer", "experience": "fresher", "persona": "priya", "language": "en", "quick": True}
+
+
+def run_graph(state: dict, *replies: AIMessage) -> dict:
+    class Fake(GenericFakeChatModel):
+        def bind_tools(self, tools, **kw):
+            return self
+
+    return asyncio.run(build_interview_graph(Fake(messages=iter(replies))).ainvoke(state))
+
+
+def test_rounds_move_on():
+    state = {**new_state(SETUP), "messages": [HumanMessage("I am Asha.")], "round_questions": 1, "elapsed": 50.0}
+    assert round_is_over(state)
+    out = run_graph(state, AIMessage("Right. What is a join?"))
+    assert out["round"] == "technical" and out["round_questions"] == 1 and out["round_started"] == 50.0
+    assert out["messages"][0].content == "I am Asha."  # the private note is never stored
+
+
+def test_moves_on_only_once_per_turn():
+    state = {**new_state(SETUP), "messages": [HumanMessage("hello there")]}
+    calls = [{"name": "next_round", "args": {}, "id": "a"}, {"name": "next_round", "args": {}, "id": "b"}]
+    out = run_graph(state, AIMessage("Fine.", tool_calls=calls), AIMessage("What went wrong?"))
+    assert out["round"] == "technical"
+    assert {m.tool_call_id for m in out["messages"] if isinstance(m, ToolMessage)} == {"a", "b"}
+    assert out["messages"][-1].content == "What went wrong?"  # moved on silently, so it is asked to speak again
+    # Putting a coding problem needs no question mark, and must not trigger a second reply.
+    task = "Let us move to a problem. It is on your screen. " + "Given a list, find the odd one out. " * 4
+    out = run_graph(state, AIMessage(task, tool_calls=calls[:1]), AIMessage("Last part now?"))
+    assert out["messages"][-1].type == "tool"
+
+
+def test_call_ends_but_not_on_an_interruption():
+    state = {**new_state(SETUP), "messages": [HumanMessage("No questions, thank you.")], "round": "wrapup", "round_questions": 9}
+    assert run_graph(dict(state), AIMessage("Goodbye."))["should_end"]
+    assert not run_graph({**state, "interrupted": True}, AIMessage("Yes, tell me."))["should_end"]
+
+
+def test_prompt_has_every_language_and_level():
+    for language in ("en", "hinglish", "hi"):
+        for experience in ("fresher", "1-3", "3-6", "6+"):
+            text = build_system_prompt(new_state({**SETUP, "language": language, "experience": experience}))
+            assert "Asha" in text and "{" not in text
+
+
+def test_the_interviewer_knows_the_problem_on_screen():
+    """In every round, because it can move itself into the coding part at any time."""
+    setup = {**SETUP, "problem": {"title": "T", "statement": "Find the odd one.", "example": "Input: x = 1"}}
+    for rnd in ("intro", "dsa"):
+        assert "Find the odd one." in build_system_prompt({**new_state(setup), "round": rnd})
+
+
+def test_the_plan_reaches_the_interviewer():
+    """Sessions come back from Redis as JSON, so nothing may rely on two places sharing one object."""
+    import json
+    from src.interview import apply_plan, load_state
+    setup = {**SETUP, "quick": False}
+    session = json.loads(json.dumps({"setup": setup, "state": new_state(setup)}))
+    apply_plan(session, judge.Plan(is_coding_role=True, technical=["indexing in MessMate"], behavioral=[], project=[], company_note="They hire in batches.", keyterms=[]))
+    state = load_state(session)
+    text = build_system_prompt({**state, "round": "technical"})
+    assert "indexing in MessMate" in text and "They hire in batches." in text and state["setup"]["problem"]["title"] in text
+
+
+def test_scores():
+    assert judge.composite(dict.fromkeys(judge.WEIGHTS, 3)) == 50 and judge.composite(dict.fromkeys(judge.WEIGHTS, 5)) == 100
+    assert band(None).startswith("Not enough") and band(80) == "Strong" and band(0) == "Needs work"
+    old = from_legacy({"overall_score_pct": 72, "phase_breakdown": {"dsa": {"score_pct": 60, "questions_asked": 2}}, "top_strengths": ["x"]})
+    assert old["overall_score"] == 72 and old["rounds"][0]["count"] == 2
+
+
+def test_transcript_hides_our_notes():
+    from langchain_core.messages import messages_to_dict
+    msgs = [HumanMessage("[The call has just connected. Begin.]"), AIMessage("Hi"), HumanMessage("done\n\n[Code on their screen]\nx = 1")]
+    assert [t["who"] for t in transcript(messages_to_dict(msgs))] == ["interviewer", "you", "code"]
+
+
+def test_every_coding_problem_has_a_correct_example():
+    """Plain brute-force solutions, so a wrong example can't reach a candidate's screen."""
+    from itertools import combinations, product
+    from src.problems import _BANK, LEVELS, pick
+
+    def balanced(text):
+        while any(p in text for p in ("()", "[]", "{}")):
+            for p in ("()", "[]", "{}"):
+                text = text.replace(p, "")
+        return not text
+
+    def merge(slots):
+        out = []
+        for a, b in sorted(slots):
+            if out and a <= out[-1][1]:
+                out[-1][1] = max(out[-1][1], b)
+            else:
+                out.append([a, b])
+        return out
+
+    def colonies(grid):
+        cells, n = {(r, c) for r, row in enumerate(grid) for c, v in enumerate(row) if v}, 0
+        while cells:
+            n, todo = n + 1, [cells.pop()]
+            while todo:
+                r, c = todo.pop()
+                near = cells & {(r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)}
+                cells -= near
+                todo += near
+        return n
+
+    spans = lambda xs: [xs[i:j] for i, j in combinations(range(len(xs) + 1), 2)]
+    solve = {
+        "Pair of payments": lambda amounts, target: [list(p) for p in combinations(range(len(amounts)), 2) if sum(amounts[i] for i in p) == target],
+        "First letter not repeated": lambda text: next((i for i, c in enumerate(text) if text.count(c) == 1), -1),
+        "Balanced brackets": balanced,
+        "Best day to sell": lambda prices: max(0, *(b - a for a, b in combinations(prices, 2))),
+        "Missing roll number": lambda present: (set(range(1, len(present) + 2)) - set(present)).pop(),
+        "Second highest marks": lambda marks: sorted(set(marks))[-2],
+        "Merge two queues": lambda a, b: sorted(a + b),
+        "Longest run without a repeat": lambda text: max(len(s) for s in spans(text) if len(set(s)) == len(s)),
+        "Waiting for a higher price": lambda prices: [next((j - i for j in range(i, len(prices)) if prices[j] > p), 0) for i, p in enumerate(prices)],
+        "Merge delivery slots": merge,
+        "Payments that add up": lambda payments, k: sum(sum(s) == k for s in spans(payments)),
+        "Count the colonies": colonies,
+        "Fewest coins": lambda coins, amount: next((n for n in range(1, amount + 1) if any(sum(c) == amount for c in product(coins, repeat=n))), -1),
+        "Top searched": lambda words, k: sorted(set(words), key=words.count, reverse=True)[:k],
+    }
+    for _, title, _, given, output in _BANK:
+        got = solve[title](**given)
+        assert got == ([output] if title == "Pair of payments" else output), (title, got, output)
+    assert all(pick(level)["example"] for level in LEVELS)
+
+
+def test_others_do_not_keep_questioning_the_user():
+    from src.gd import GDSession
+    room = object.__new__(GDSession)
+    room.setup = {"name": "Utsav"}
+    others = [{"who": "kabir", "text": "I disagree."}] * 4
+    assert "Do not ask" in room._about_asking([{"who": "meera", "text": "Utsav, what do you think?"}, *others])
+    assert "Do not ask" in room._about_asking([{"who": "you", "text": "I agree."}, *others])
+    assert "good moment" in room._about_asking(others * 2)
+
+
+if __name__ == "__main__":
+    for name, test in list(globals().items()):
+        if name.startswith("test_"):
+            test()
+            print("ok", name)

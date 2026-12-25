@@ -35,7 +35,6 @@ def setup_rate_limiting(app: FastAPI) -> None:
         from slowapi import Limiter
         from slowapi.errors import RateLimitExceeded
         from slowapi.middleware import SlowAPIMiddleware
-        from slowapi.util import get_remote_address
         from starlette.responses import JSONResponse
     except ImportError:
         log.warning("slowapi not installed; rate limiting disabled.")
@@ -44,8 +43,14 @@ def setup_rate_limiting(app: FastAPI) -> None:
     default_limit = os.getenv("RATE_LIMIT_DEFAULT", "120/minute")
     storage_uri = os.getenv("RATE_LIMIT_STORAGE_URI", "memory://")
 
+    def client_ip(request) -> str:
+        # Behind Hugging Face and the Next.js proxy every request comes from one
+        # address; counting that would put all users in a single bucket.
+        forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        return forwarded or (request.client.host if request.client else "unknown")
+
     limiter = Limiter(
-        key_func=get_remote_address,
+        key_func=client_ip,
         default_limits=[default_limit],
         storage_uri=storage_uri,
         headers_enabled=True,
