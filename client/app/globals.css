@@ -1,259 +1,62 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:is(.dark *));
-
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --font-inter: "Montserrat", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-instrument-serif: "Instrument Serif", ui-serif, serif;
-
-  /* Bodhi warm palette — single source of truth for the whole app */
-  --bodhi-bg: #faf6f0;
-  --bodhi-surface: #fffdfb;
-  --bodhi-ink: #1a1a1a;
-  --bodhi-clay: #d97757;
-  --bodhi-clay-dark: #c4643f;
-  --bodhi-line: rgba(55, 50, 47, 0.12);
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-10px); }
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes scaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.9);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-@keyframes shimmer {
-  0% { background-position: -1000px 0; }
-  100% { background-position: 1000px 0; }
+  --bg: #faf6f0;
+  --surface: #fffdfb;
+  --sunk: #f3ece2;
+  --ink: #2b2622;
+  --muted: #6f645b;      /* 5.4:1 on --bg */
+  --line: #e4dacd;
+  --clay: #d97757;       /* the orb, marks and rings */
+  --clay-strong: #ad4e2b; /* anything with words on it: 5.6:1 under white */
+  --clay-soft: #f8e6db;
 }
 
 @theme inline {
-  --color-bodhi-bg: var(--bodhi-bg);
-  --color-bodhi-surface: var(--bodhi-surface);
-  --color-bodhi-ink: var(--bodhi-ink);
-  --color-bodhi-clay: var(--bodhi-clay);
-  --color-bodhi-clay-dark: var(--bodhi-clay-dark);
-  --color-bodhi-line: var(--bodhi-line);
-  --font-sans: var(--font-inter);
-  --font-serif: var(--font-instrument-serif);
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo, monospace;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --color-sidebar: var(--sidebar);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
+  --color-bodhi-bg: var(--bg);
+  --color-bodhi-surface: var(--surface);
+  --color-bodhi-sunk: var(--sunk);
+  --color-bodhi-ink: var(--ink);
+  --color-bodhi-muted: var(--muted);
+  --color-bodhi-line: var(--line);
+  --color-bodhi-clay: var(--clay);
+  --color-bodhi-clay-strong: var(--clay-strong);
+  --color-bodhi-clay-soft: var(--clay-soft);
+  --font-sans: var(--font-anek), "Nirmala UI", system-ui, sans-serif;
+  --font-serif: var(--font-instrument), Georgia, serif;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-    font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-  }
+  html { -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
+  h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
+  button:not(:disabled), [role="button"], summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--clay-strong); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--clay-soft); }
+  dialog::backdrop { background: rgb(43 38 34 / 0.35); }
 }
 
-@layer utilities {
-  .glass {
-    background: rgba(255, 255, 255, 0.7);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.18);
-  }
-  
-  .glass-dark {
-    background: rgba(55, 50, 47, 0.7);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-  }
-  
-  .animate-float {
-    animation: float 6s ease-in-out infinite;
-  }
-  
-  .animate-fade-in-up {
-    animation: fadeInUp 0.6s ease-out forwards;
-  }
+/* A person's orb when WebGL is not worth it: seats, pickers, the landing page. */
+.orb { border-radius: 9999px; background: radial-gradient(circle at 34% 28%, var(--b) 0%, var(--a) 62%, color-mix(in oklab, var(--a) 82%, black) 100%); }
 
-  .animate-fade-in {
-    animation: fadeIn 0.3s ease-out forwards;
-  }
-  
-  .animate-scale-in {
-    animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  }
-  
-  .shimmer {
-    background: linear-gradient(
-      90deg,
-      rgba(255, 255, 255, 0) 0%,
-      rgba(255, 255, 255, 0.2) 50%,
-      rgba(255, 255, 255, 0) 100%
-    );
-    background-size: 1000px 100%;
-    animation: shimmer 2s infinite;
-  }
-  
-  .scrollbar-thin {
-    scrollbar-width: thin;
-  }
-  
-  .scrollbar-thumb-gray-300 {
-    scrollbar-color: rgba(209, 213, 219, 1) transparent;
-  }
-  
-  .scrollbar-track-transparent {
-    scrollbar-color: rgba(209, 213, 219, 1) transparent;
-  }
-}
+/* The interviewer: the same orb with light drifting slowly inside. Interview.tsx sets its scale from their voice. */
+.orb-live { position: relative; overflow: hidden; box-shadow: 0 18px 50px -18px color-mix(in oklab, var(--a) 55%, transparent); }
+.orb-live::before, .orb-live::after { content: ""; position: absolute; border-radius: 9999px; filter: blur(22px); }
+.orb-live::before { inset: -12% 30% 38% -8%; background: color-mix(in oklab, var(--b) 75%, white); opacity: 0.85; animation: drift 13s ease-in-out infinite alternate; }
+.orb-live::after { inset: 46% -10% -14% 34%; background: color-mix(in oklab, var(--a) 78%, black); opacity: 0.5; animation: drift 17s ease-in-out infinite alternate-reverse; }
+@keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(26%, 18%) scale(1.18); } }
 
-.text-balance {
-  text-wrap: balance;
-}
+/* The one moving thing in a room: whoever is speaking. */
+@keyframes speaking { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.06); } 70% { transform: scale(1.02); } }
+.is-speaking { animation: speaking 1.5s ease-in-out infinite; }
 
-.text-pretty {
-  text-wrap: pretty;
-}
+@keyframes settle { from { opacity: 0.35; filter: blur(3px); } to { opacity: 1; filter: none; } }
+.settle { animation: settle 0.35s var(--ease-out-soft); }
 
-.font-inter {
-  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-}
+@keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-.font-instrument-serif {
-  font-family: var(--font-instrument-serif);
-  font-display: swap;
-}
-
-@supports (font-display: swap) {
-  @font-face {
-    font-family: "Instrument Serif";
-    font-display: swap;
-  }
-}
-
-.mix-blend-multiply {
-  mix-blend-mode: multiply;
-}
-
-.backdrop-blur-custom {
-  backdrop-filter: blur(8.25px);
-}
-
-
-html {
-  scroll-behavior: smooth;
-}
-
-
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: rgba(55, 50, 47, 0.05);
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(55, 50, 47, 0.2);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(55, 50, 47, 0.3);
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

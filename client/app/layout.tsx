@@ -1,52 +1,29 @@
-import type React from "react";
-import type { Metadata } from "next";
-import { Montserrat, Instrument_Serif } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { Anek_Devanagari, Instrument_Serif } from "next/font/google";
 import { ClerkProvider } from "@clerk/nextjs";
-import ClerkUserSync from "@/components/ClerkUserSync";
+import { AUTH_ON } from "@/lib/api";
 import "./globals.css";
-import { SmoothScroll } from "@/components/smooth-scroll";
 
-// Kept the CSS variable named "--font-inter" (dozens of call sites reference
-// it) even though it now loads Montserrat — repointing what the token
-// resolves to was a 2-file change vs. a mechanical rename across ~8 files.
-const inter = Montserrat({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-  preload: true,
-});
-
-const instrumentSerif = Instrument_Serif({
-  subsets: ["latin"],
-  variable: "--font-instrument-serif",
-  weight: ["400"],
-  display: "swap",
-  preload: true,
-});
+// One family for English and Hindi, so a Hinglish sentence does not change typeface halfway.
+const anek = Anek_Devanagari({ subsets: ["latin", "devanagari"], variable: "--font-anek", display: "swap" });
+const instrument = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-instrument", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Bodhi — AI Mock Interviewer",
-  description: "Voice-first AI mock interview platform",
+  title: { default: "Bodhi: practise interviews and group discussions out loud", template: "%s | Bodhi" },
+  description: "Spoken mock interviews and placement-style group discussions for students and professionals in India, in English, Hinglish or Hindi.",
 };
+export const viewport: Viewport = { themeColor: "#faf6f0" };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <html
-      lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} antialiased`}
-    >
-      <body className="font-sans antialiased">
-        <ClerkProvider>
-          <SmoothScroll>
-          <ClerkUserSync />
-          {children}
-          </SmoothScroll>
-        </ClerkProvider>
-      </body>
+export default function RootLayout({ children }: { children: ReactNode }) {
+  const page = (
+    <html lang="en-IN" className={`${anek.variable} ${instrument.variable} antialiased`}>
+      <body>{children}</body>
     </html>
   );
+  return AUTH_ON ? (
+    <ClerkProvider signInFallbackRedirectUrl="/home" signUpFallbackRedirectUrl="/home" appearance={{ variables: { colorPrimary: "#ad4e2b" } }}>
+      {page}
+    </ClerkProvider>
+  ) : page;
 }

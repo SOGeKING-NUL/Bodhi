@@ -1,44 +1,30 @@
-## Bodhi Frontend
+# Bodhi client
 
-This is the public-facing UI for Bodhi, the AI mock-interview platform. It provides the marketing landing page, Clerk authentication, and a mandatory resume-upload flow that seeds user profiles for resume-based interviews.
-
-## Features
-
-- Clerk sign-in + user profile sync
-- Mandatory resume upload modal after sign-in
-- Landing page UI with sections for features, pricing, docs, and testimonials
-- **Interview Phase Badge**: Real-time display of the active interview segment (Intro, Technical, DSA, etc.) in the session toolbar.
-- API proxy to the FastAPI backend at `http://localhost:8000`
-
-## Local Development
-
-Install dependencies:
+Next.js 15, React 19, Tailwind 4, Clerk for sign-in.
 
 ```bash
-npm install
-```
-
-Run the app:
-
-```bash
+npm install --legacy-peer-deps
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+## Environment (`.env.local`)
 
-## Environment
+| Variable | Meaning |
+|---|---|
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` | Sign-in. Leave both empty to run without it, against a backend started with `BODHI_ALLOW_ANONYMOUS_AUTH=true` |
+| `BACKEND_URL` | Where `/api` requests are forwarded, e.g. `http://localhost:8000` |
+| `NEXT_PUBLIC_API_URL` | The same address as the browser sees it; live calls connect to it directly |
 
-Create `client/.env.local` with your Clerk publishable key:
+If neither address is set, the client talks to the hosted backend. Both are read at build time.
 
-```bash
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-```
+## Pages
 
-The backend must be running on `http://localhost:8000` (see `next.config.ts` rewrite).
+| Path | What |
+|---|---|
+| `/` | Landing |
+| `/home` | Start something, or open a past report |
+| `/interview`, `/discussion` | Setup |
+| `/session/[id]` | Microphone check, then the live room |
+| `/report/[id]` | The report |
 
-## Resume Upload Flow
-
-1. User signs in with Clerk.
-2. The app calls `/api/users/me/status`.
-3. If no resume is present, a blocking modal requests a PDF/DOCX upload.
-4. Uploading creates/updates `user_profiles` and unlocks resume-based interviews.
+Colours are the `bodhi-*` tokens in `app/globals.css`. Use `bodhi-clay-strong` for anything with words on it; `bodhi-clay` is too light for text.
