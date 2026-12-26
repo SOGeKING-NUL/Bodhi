@@ -63,7 +63,7 @@ export function Interview({ info, call, camera }: RoomProps) {
       right={life.ended ? <span /> : (
         <>
           <MicSwitch muted={muted} onMute={call.mute} />
-          {camera && <SelfView stream={camera} video={life.video} className="r-self" />}
+          <SelfView stream={camera} name={info.setup.name} video={life.video} className="r-self" />
           <Button kind="danger" size="sm" onClick={() => setAsking(true)}>End</Button>
         </>
       )}

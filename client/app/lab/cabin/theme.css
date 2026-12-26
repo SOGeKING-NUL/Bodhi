@@ -2,7 +2,7 @@
    Classes other files may use:
    type    .c-display .c-title .c-heading .c-lead .c-body .c-small .c-plate-type .c-time .c-muted .c-faint .c-hindi
    layout  .c-stage (1200px) .c-col (centred column, width from --w) .c-measure (62ch) .c-panel .c-panel-lamp .c-rule .c-pool .c-link .c-sr
-   lists   .c-rows (SessionRow)        motion  .c-hops (the pegs inside hop once on hover or focus)
+   lists   .c-rows (SessionRow)        motion  .c-hops (the figures inside hop once on hover or focus)
    Space is Tailwind's scale (1 2 3 4 6 8 12 16 24 32 = 4 to 128px). Colours: text-(--text-2), bg-(--panel), border-(--edge) and so on. */
 
 /* Registered so that they can be a transition: the two edges of anything that glides (each edge has its own time, so it stretches),
@@ -28,7 +28,7 @@ html:has(.t-cabin) body { background: none; }
   /* one corner language, slightly eased and never a pill. Panels and what floats at dialog size; buttons, fields, cards and small menus; anything inside one of those. No other number is written anywhere. */
   --r-panel: 10px; --r-control: 6px; --r-chip: 4px;
   --float: 0 24px 60px -20px rgb(var(--b-shade) / .5);
-  --display: var(--font-display), var(--font-display-hi), var(--font-hindi), system-ui, sans-serif; /* always set semi-expanded: see the font shorthands */
+  --display: var(--font-display), "Red Hat Display", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
   --body: var(--font-text), "Red Hat Text", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
   --mono: var(--font-mono), "Red Hat Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
@@ -46,9 +46,9 @@ html:has(.t-cabin) body { background: none; }
   code, kbd, pre { font-family: var(--mono); }
 
   /* ---------- type ---------- */
-  .c-display { font: 740 semi-expanded clamp(3rem, 6.6vw, 7rem)/.96 var(--display); letter-spacing: -.03em; text-wrap: balance; }
-  .c-title { font: 740 semi-expanded 2.75rem/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; }
-  .c-heading { font: 680 semi-expanded 1.5rem/1.25 var(--display); letter-spacing: -.01em; text-wrap: balance; }
+  .c-display { font: 800 clamp(3rem, 6.6vw, 7rem)/.96 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+  .c-title { font: 800 2.75rem/1.05 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+  .c-heading { font: 700 1.5rem/1.25 var(--display); letter-spacing: -.01em; text-wrap: balance; }
   .c-lead { font-size: 1.25rem; line-height: 1.55; color: var(--text-2); text-wrap: pretty; }
   .c-body { font-size: 1rem; line-height: 1.6; }
   .c-small { font-size: .875rem; line-height: 1.45; }
@@ -76,7 +76,7 @@ html:has(.t-cabin) body { background: none; }
   .c-pool { position: absolute; pointer-events: none; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp) var(--b-pool), transparent), color-mix(in srgb, var(--lamp) calc(var(--b-pool) * .45), transparent) 55%, transparent); transition: opacity var(--t-slow) var(--ease), transform var(--t-slow) var(--ease); }
 
   /* ---------- wordmark ---------- */
-  .c-wordmark { display: inline-flex; align-items: center; gap: 8px; font: 740 semi-expanded 1.375rem/1 var(--display); letter-spacing: -.02em; color: var(--text); border-radius: var(--r-chip); }
+  .c-wordmark { display: inline-flex; align-items: center; gap: 8px; font: 800 1.375rem/1 var(--display); letter-spacing: -.02em; color: var(--text); border-radius: var(--r-chip); }
   .c-wordmark svg { flex: none; }
 
   /* ---------- button ---------- */
@@ -263,14 +263,13 @@ html:has(.t-cabin) body { background: none; }
   .c-peg-hop { transform-box: fill-box; transform-origin: 50% 100%; }
   .c-peg-hop[data-hop] { animation: cabin-hop 460ms var(--ease); }
   .c-hops:hover .c-peg-hop, .c-hops:focus-visible .c-peg-hop { animation: cabin-hop 460ms var(--ease); }
-  .c-peg-head, .c-peg-eyes { transition: transform var(--t-slow) var(--ease); }
+  .c-peg-head { transition: transform var(--t-slow) var(--ease); }
   .c-peg-arcs { opacity: 0; transition: opacity var(--t); }
   .c-peg-art[data-state="speaking"] .c-peg-bob { animation: cabin-bob 900ms ease-in-out infinite; }
   .c-peg-art[data-state="speaking"] .c-peg-arcs { opacity: 1; }
   .c-peg-art[data-state="speaking"] .c-peg-arcs path { animation: cabin-arc 900ms ease-in-out infinite; }
   .c-peg-art[data-state="listening"] .c-peg-head { transform: rotate(6deg); }
   .c-peg-art[data-state="thinking"] .c-peg-head { transform: rotate(-3deg); }
-  .c-peg-art[data-state="thinking"] .c-peg-eyes { transform: translate(.7px, -2px); }
 
   .c-plate { position: relative; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; padding: 7px calc(10px - .14em) 5px 10px; background: var(--control); border-radius: var(--r-chip); color: var(--text-2); font: 600 .6875rem/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; transition: color var(--t), background-color var(--t); }
   .c-plate::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--lamp); opacity: .55; transition: opacity var(--t); }
@@ -357,7 +356,7 @@ html:has(.t-cabin) body { background: none; }
   .c-shelf-play:active span { transform: scale(.94); }
   .c-shelf-play[aria-pressed="true"] span { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
   .c-shelf-about { min-height: 5.6em; text-align: center; }
-  .c-shelf-name { font: 680 semi-expanded 1.125rem/1.4 var(--display); }
+  .c-shelf-name { font: 700 1.125rem/1.4 var(--display); }
   @media (max-width: 480px) { .c-shelf .c-plate { padding-inline: 6px calc(6px - .05em); letter-spacing: .05em; } .c-shelf-peg { padding-inline: 4px; } }
 
   /* ---------- frame ---------- */
@@ -455,6 +454,7 @@ html:has(.t-cabin) body { background: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .t-cabin *, .t-cabin ::before, .t-cabin ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  .t-cabin .c-menu-list[data-open] { transition-duration: 0s !important; } /* the first item takes the focus at once, and a hidden one cannot */
   .t-cabin .c-magnet .c-btn, .t-cabin .c-magnet .c-btn-label { translate: none; }
   .t-cabin .c-caption-words > span { animation-delay: 0s !important; }
 }

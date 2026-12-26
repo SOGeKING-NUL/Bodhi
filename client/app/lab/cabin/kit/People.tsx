@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { PERSONAS } from "@/lib/data";
 import { DISCUSSION_SETUP } from "../_data";
@@ -15,7 +16,7 @@ const FLOOR = [{ value: "moderator", label: "Moderator" }, { value: "meera", lab
 
 export function People() {
   return (
-    <Chapter id="people" title="People" note="Four interviewers, a moderator and six other candidates, as small painted figures. They are made things on purpose: the voices are AI, and the people should not pretend otherwise.">
+    <Chapter id="people" title="People" note={<>Four interviewers, a moderator and six other candidates: eleven clay figures, sculpted from one kind of head and one kind of body, then painted. What you see here are pictures taken of the sculpts. They are made things on purpose, because the voices are AI. <Link className="c-link" href="/lab/cabin/people">Turn one round</Link>.</>}>
       <ul className="pk-cast">
         {INTERVIEWERS.map((id, i) => (
           <li key={id} className="c-hops">
@@ -31,7 +32,7 @@ export function People() {
           <li key={id} className="c-hops"><div className="pk-stand"><Peg who={id} size={120} /></div><Nameplate name={PEOPLE[id].first} /></li>
         ))}
       </ul>
-      <Block wide title="Four states each" note="At rest, speaking, listening and thinking. Under reduced motion they hold still, and you can still tell which is which.">
+      <Block wide title="Four states each" note="Speaking bobs and carries two arcs. Listening tilts the head towards you, thinking tilts it a little away. Under reduced motion they hold still in the same poses.">
         <div className="pk-states">
           <div className="pk-states-names" aria-hidden><span />{STATES.map((s) => <span key={s.value}>{s.label}</span>)}</div>
           {EVERYONE.map((id) => (

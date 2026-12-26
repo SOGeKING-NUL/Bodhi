@@ -6,7 +6,7 @@ import { Button, TextArea } from "@/app/lab/cabin/_ui";
 /** Longer than the server keeps is not worth typing (MAX_TYPED in backend/src/interview.py). */
 const MAX = 4000;
 /** How often the server is told that you are still at it, so it does not think you have gone quiet. */
-const TELL_MS = 2000;
+const TELL_MS = 5000;
 
 export interface TypedAnswerProps {
   /** Why there is a field at all. Empty once they can hear you again and you are only finishing. */

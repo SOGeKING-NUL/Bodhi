@@ -60,3 +60,5 @@ npm run dev                   # http://localhost:3000
 The backend is a Docker image made for Hugging Face Spaces. Set the variables from `backend/.env.example` as secrets, including a `REDIS_URL` the Space can reach; without Redis, live sessions are lost whenever it restarts. Run a single worker: a live session lives in one process.
 
 The client and the backend depend on each other's latest API, so deploy them together.
+
+Step-by-step instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).

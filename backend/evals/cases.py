@@ -288,7 +288,8 @@ def problem_grade(want):
 
 def called_back(call) -> str:
     n = sum("Going back to" in e["text"] for e in call.said())
-    return "" if n == 1 else f"{n} questions about an earlier claim"
+    quick = call.session["setup"]["quick"]       # too short to be sure of a chance
+    return "" if n == 1 or (quick and not n) else f"{n} questions about an earlier claim"
 
 
 def kinds_seen(*want):

@@ -22,7 +22,7 @@
 
   .g-words { display: grid; align-content: start; justify-items: center; width: 100%; min-height: 128px; }
   .g-words .c-caption { max-width: 62ch; font-size: 1.1875rem; line-height: 1.45; }
-  .g-line { display: grid; justify-items: center; gap: 10px; text-align: center; font: 680 semi-expanded 1.5rem/1.25 var(--display); letter-spacing: -.01em; }
+  .g-line { display: grid; justify-items: center; gap: 10px; text-align: center; font: 700 1.5rem/1.25 var(--display); letter-spacing: -.01em; }
   .g-under { font: 400 1rem/1.6 var(--body); letter-spacing: 0; color: var(--text-2); }
   .g-key { margin-top: auto; padding-top: 12px; }
   .g-end { display: grid; justify-items: center; gap: 12px; text-align: center; }

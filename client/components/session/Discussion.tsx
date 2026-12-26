@@ -47,7 +47,7 @@ export function Discussion({ info, call, camera }: RoomProps) {
       left={room && <div className="g-where"><Clock room={room} running={link === "live"} /><span className="c-small c-muted">of {room.minutes} min</span></div>}
       right={life.ended ? <span /> : (
         <>
-          {camera && <SelfView stream={camera} video={life.video} className="g-self" />}
+          <SelfView stream={camera} name={info.setup.name} video={life.video} className="g-self" />
           <Button kind="danger" size="sm" onClick={() => setAsking(true)}>Leave</Button>
         </>
       )}

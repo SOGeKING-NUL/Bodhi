@@ -38,7 +38,7 @@
   .pp-treats > div { padding-top: 14px; border-top: 2px solid var(--edge); }
   .pp-treats > div[data-on] { border-top-color: var(--lamp); }
   .pp-treats p { max-width: 34ch; font-size: .9375rem; line-height: 1.5; color: var(--text-2); }
-  .pp-treats .pp-letter { display: flex; align-items: baseline; gap: 10px; max-width: none; margin-bottom: 6px; font: 680 semi-expanded 1.5rem/1.2 var(--display); color: var(--text); }
+  .pp-treats .pp-letter { display: flex; align-items: baseline; gap: 10px; max-width: none; margin-bottom: 6px; font: 700 1.5rem/1.2 var(--display); color: var(--text); }
   .pp-letter span { font: 500 .875rem/1.4 var(--body, inherit); color: var(--text-2); }
   .pp-aside { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 32px; align-items: end; }
   .pp-small { justify-self: center; width: min(100%, 260px); aspect-ratio: 1.2 / 1; }
@@ -47,7 +47,7 @@
   .pp-cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 36px 28px; }
   .pp-cast li { display: grid; justify-items: start; align-content: start; }
   .pp-cast .c-peg { margin-bottom: 10px; }
-  .pp-name { font: 680 semi-expanded 1.0625rem/1.35 var(--display); }
+  .pp-name { font: 700 1.0625rem/1.35 var(--display); }
   .pp-cast .c-small { max-width: 30ch; margin-top: 2px; }
 
 

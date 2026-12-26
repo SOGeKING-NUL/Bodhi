@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
-import { ButtonLink, HoldKey, Skeleton, SkeletonBar } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, HoldKey, Skeleton, SkeletonBar } from "@/app/lab/cabin/_ui";
 import { Frame } from "@/components/Frame";
 import { AtDesk, Words } from "@/components/report/AtDesk";
 import { morph } from "@/components/screen";
@@ -74,16 +74,28 @@ export default function SessionPage({ params }: { params: Promise<{ id: string }
   const { id } = use(params);
   const router = useRouter();
   const [info, setInfo] = useState<SessionInfo | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ text: string; /** It may work in a moment. */ passing?: boolean } | null>(null);
+  const [round, setRound] = useState(0); // bumped to ask again
 
   useEffect(() => {
     getSession(id).then((s) => {
       if (s.status === "ended") router.replace(`/report/${id}`);
-      else if (s.status === "expired") setError("It was left more than two hours ago, so it can't be resumed.");
+      else if (s.status === "expired") setError({ text: "It was left more than two hours ago, so it can't be resumed." });
       else setInfo(s);
-    }, (e) => setError(e.status === 404 ? "We can't find this session." : e.message));
-  }, [id, router]);
+    }, (e) => setError(e.status === 404 ? { text: "We can't find this session." } : { text: e.message, passing: true }));
+  }, [id, router, round]);
 
-  if (error) return <Frame><AtDesk><Words role="alert" title="You can't join this one" text={error}><ButtonLink href="/home" kind="secondary">Back to home</ButtonLink></Words></AtDesk></Frame>;
+  if (error) {
+    return (
+      <Frame>
+        <AtDesk>
+          <Words role="alert" title={error.passing ? "We couldn't open this session" : "You can't join this one"} text={error.text}>
+            {error.passing && <Button onClick={() => { setError(null); setRound((n) => n + 1); }}>Try again</Button>}
+            <ButtonLink href="/home" kind="secondary">Back to home</ButtonLink>
+          </Words>
+        </AtDesk>
+      </Frame>
+    );
+  }
   return info ? <Session key={info.id} info={info} /> : <Frame><Waiting /></Frame>;
 }

@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { Report } from "@/lib/api";
 import { Marks, Stamp } from "@/app/lab/cabin/_paper/pen";
 import { Leaders, Paper, Particular, Particulars, SectionBar, Sheet } from "@/app/lab/cabin/_paper/sheet";

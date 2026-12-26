@@ -18,7 +18,7 @@
   .cl-order { padding: 8px 0; overflow: hidden; }
   .cl-order li { position: relative; display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: baseline; gap: 2px 16px; padding: 17px 28px 17px 60px; transition: background-color var(--t); }
   .cl-order li[data-here] { background: var(--lamp-wash); }
-  .cl-order h3 { font: 680 semi-expanded 1.125rem/1.4 var(--display); text-decoration: line-through 1px transparent; transition: color var(--t), text-decoration-color var(--t); }
+  .cl-order h3 { font: 700 1.125rem/1.4 var(--display); text-decoration: line-through 1px transparent; transition: color var(--t), text-decoration-color var(--t); }
   .cl-order p { color: var(--text-2); transition: color var(--t); }
   .cl-order li::before { content: ""; position: absolute; left: 33px; top: 0; bottom: 0; width: 2px; background: var(--edge); }
   .cl-order li:first-child::before { top: 29px; }
@@ -79,7 +79,7 @@
   .cl-plaque dl > div:first-child { padding-top: 10px; }
   .cl-plaque dl > div:last-child { padding-bottom: 0; }
   .cl-plaque dl > div + div { border-top: 1px solid var(--edge); }
-  .cl-plaque dt { font: 680 semi-expanded 1.125rem/1.4 var(--display); }
+  .cl-plaque dt { font: 700 1.125rem/1.4 var(--display); }
   .cl-plaque dd { color: var(--text-2); text-wrap: balance; }
 
   /* 6. the close: the lamp on the front desk */

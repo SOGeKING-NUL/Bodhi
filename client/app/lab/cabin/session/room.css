@@ -25,7 +25,7 @@
   .r-room[data-coding] .r-words, .r-room[data-coding] .r-status { justify-items: start; justify-content: start; }
   .r-code { display: flex; flex-direction: column; min-width: 0; height: calc(100dvh - 104px); min-height: 440px; overflow: hidden; view-transition-name: cabin-editor; }
   .r-problem { padding: 16px 16px 16px 24px; border-bottom: 1px solid var(--edge); }
-  .r-problem-title { font: 680 semi-expanded 1.125rem/1.4 var(--display); }
+  .r-problem-title { font: 700 1.125rem/1.4 var(--display); }
   /* As .s-fold in interview/setup.css: the editor slides, and this uncovers or closes with it. */
   .r-problem { position: relative; }
   .r-fold { position: absolute; inset-inline: 24px 16px; visibility: hidden; clip-path: inset(0 0 100%); transition: clip-path var(--t-slow) var(--ease-glide), visibility 0s var(--t-slow); }

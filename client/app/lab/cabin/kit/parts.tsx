@@ -5,7 +5,7 @@ import type { Theme } from "../../_theme/useTheme";
 import { setOf } from "../_ui";
 
 /** One chapter: its name and what to know about it, then the specimens. */
-export function Chapter({ id, title, note, children }: { id: string; title: string; note: string; children: ReactNode }) {
+export function Chapter({ id, title, note, children }: { id: string; title: string; note: ReactNode; children: ReactNode }) {
   return (
     <section id={id} className="pk-chapter" aria-labelledby={`${id}-h`}>
       <header className="pk-head">

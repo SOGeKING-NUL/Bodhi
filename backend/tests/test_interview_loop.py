@@ -2,6 +2,7 @@
 database or .env. Run: python -m tests.test_interview_loop"""
 
 import asyncio
+import os
 from unittest.mock import patch
 
 from evals import harness
@@ -144,6 +145,28 @@ def test_history_is_what_was_voiced():
     call = call_with(Script(GOOD[0]), lambda m: next(lines, "Okay. Tell me about the last bug you fixed."), limit=30, session=make_session(Script()))
     said = [text_of(m.content) for m in call.room.state["messages"] if m.type == "ai"]
     assert said[0] == "Why Redis?" == call.said()[0]["text"]
+
+
+def test_a_tool_call_written_as_text_and_the_sentence_check_together():
+    """The model client takes the written call out and makes it; the check then sees ordinary sentences."""
+    from langchain_openai import ChatOpenAI
+    from src.services.llm import create_llm
+
+    def brain(messages):
+        if messages[-1].content.startswith("Sessions"):
+            return "Right, that part is clear. next_round() Great answer! When did you last disagree with a teammate? And who won?"
+        return "So, why did you pick Redis?"
+
+    scripted = ScriptedModel(brain=brain)
+    with patch.dict(os.environ, OPENROUTER_API_KEY="not-a-key"), \
+            patch.object(ChatOpenAI, "_astream", lambda self, messages, *a, **kw: scripted._astream(messages)):
+        call = run_call(Script(GOOD[1]), create_llm(), session=technical(Script()), limit=35)
+    (turn,) = call.said("answer")
+    assert turn["text"] == "Right, that part is clear. When did you last disagree with a teammate?"
+    state = call.room.state
+    assert state["round"] == "behavioral" and scripted.calls == 2       # moved on for real, and asked nothing twice
+    reply = [m for m in state["messages"] if m.type == "ai"][-1]
+    assert reply.content == turn["text"] and [c["name"] for c in reply.tool_calls] == ["next_round"]
 
 
 def test_a_repeated_question_is_written_again():
