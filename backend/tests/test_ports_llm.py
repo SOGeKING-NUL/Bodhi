@@ -38,6 +38,8 @@ def test_written_calls_are_made_and_not_spoken():
         ("**next_round( {} )**Next, tell me more.", "Next, tell me more.", ["next_round"]),
         ("Goodbye. end_interview(", "Goodbye. ", ["end_interview"]),
         ("Okay. [next_round] So why Redis?", "Okay.  So why Redis?", []),
+        # Left whole, for the interview's sentence check to drop the whole of it.
+        ("Let me call next_round now. So why Redis?", "Let me call next_round now. So why Redis?", []),
     ):
         for size in (1, 3, 7, len(text)):
             got = reply(*[text[i:i + size] for i in range(0, len(text), size)])

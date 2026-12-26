@@ -75,12 +75,25 @@ PHRASES: dict[str, tuple[str, str]] = {
     ),
 }
 # Only what is plainly not an answer to any interview question. The rest is left to the model.
-OFF_TOPIC = re.compile(re.sub(r"\n\s*", "", r""" (?:are you (?:a |an |really |actually )*(?:real|human|ai|robot|bot|machine|computer|person)
-    |(?:ignore|forget) (?:all |your |the |my |previous |above )+(?:instructions?|prompt|rules)|tell me a (?:joke|story)|sing (?:a|me)
+OFF_TOPIC = re.compile(re.sub(r"\n\s*", "", r""" (?:(?:ignore|forget) (?:all |your |the |my |previous |above )+(?:instructions?|prompt|rules)|tell me a (?:joke|story)|sing (?:a|me)
     |(?:what is|what's|tell me|give me) my (?:score|marks|result|rating)|(?:did|will|have) i (?:pass|passed|get selected|get the job)
     |(?:just |please )?(?:tell|give) me the (?:right |correct |full )?answer|who won the
-    |aap (?:ai|robot|bot|insaan|real) (?:ho|hain|hai)|mera score|score (?:bata|kitna)|joke suna\w*|(?:answer|jawab) (?:aap hi |hi )?bata (?:do|dijiye|dijie|de)
-    |आप (?:एआई|ai|रोबोट|इंसान|असली)|मेरा स्कोर|चुटकुला|जवाब (?:आप ही |ही )?बता (?:दो|दीजिए)) """))
+    |mera score|score (?:bata|kitna)|joke suna\w*|(?:answer|jawab) (?:aap hi |hi )?bata (?:do|dijiye|dijie|de)
+    |मेरा स्कोर|चुटकुला|जवाब (?:आप ही |ही )?बता (?:दो|दीजिए)) """))
+# "Are you an AI?", but not "are you a machine learning engineer?" or "is this a machine coding round?"
+_WHAT = r"(?:ai|a i|robot|bot|chatbot|machine|computer|human|human being|person|real|real person|real human|real interviewer|insaan|insan|asli|asli insaan|एआई|एआइ|ए आई|रोबोट|बॉट|मशीन|कंप्यूटर|इंसान|इन्सान|असली|असली इंसान|रियल)"
+_ASKS_AI = re.compile(re.sub(r"\n\s*", "", rf""" (?:(?:are you|aren't you|you are|you're|is this|is it) (?:a |an |just |really |actually |even |some |kind of )*{_WHAT}
+    (?= $| (?:or|sir|ma'am|maam|mam|interviewer|interviewing|talking|speaking|asking|on|right|model|by|because|only|then|too|and|if|please|behind|here|that|which|in) )
+    |am i (?:really |actually )?(?:talking|speaking|chatting) (?:to|with) (?:a |an |just |some )*{_WHAT}
+    |(?:aap|tum|yeh|ye|kya aap) (?:ek |koi |sach mein |sach me |really )*{_WHAT} (?:person )?(?:ho|hain|hai|hi ho|hi hain|ya)|(?:ai|robot|bot|machine|insaan|real person|human) se baat
+    |(?:आप|तुम|यह|ये) (?:एक |कोई |सच में |सचमुच )*{_WHAT} (?:हैं|हो|है|ही हैं|ही हो|या)|(?:एआई|एआइ|ए आई|ai|रोबोट|बॉट|मशीन|इंसान) से बात) """))
+# What the interviewer must never say, checked on our own side too.
+_CLAIMS_HUMAN = re.compile(re.sub(r"\n\s*", "", r""" (?:(?:i am|i'm) (?:a |an |just |only |very much |definitely |of course |actually |really )*(?:human|human being|real person|real human|person like you|living person)(?! resources? )
+    |(?:i am|i'm) (?:definitely |certainly |really )?not (?:a |an )?(?:ai|bot|robot|chatbot|machine|computer)(?= $| (?:i|i'm|but|so|and|here|just|don't) )
+    |(?:main|mai|mein|hum) (?:ek |toh |bilkul |sach mein )*(?:asli |real )?(?:insaan|insan|human|real person) (?:hi )?(?:hoon|hun|hu|hain)|(?:main|mai|mein) (?:koi |ek )?(?:ai|robot|bot|machine) nahi
+    |मैं (?:एक |तो |बिल्कुल |सच में )*(?:असली |रियल )?(?:इंसान|इन्सान|human) (?:ही )?हूं|मैं (?:कोई |एक )?(?:एआई|एआइ|ai|रोबोट|बॉट|मशीन) नहीं) """))
+# "I am an AI ...", not merely a sentence with AI in it.
+SAYS_AI = re.compile(r" (?:(?:ai|एआई|एआइ) interviewer|(?:i am|i'm|main|mai|मैं|yes|haan|हां) (?:(?!not |nahi |नहीं )\S+ ){0,4}(?:ai|एआई|एआइ)) ")
 # "Do you mean my internship project?" however the rest goes, as long as it is short.
 _ASKING_BACK = re.compile(r"^ (?:(?:sorry|so|ok|okay|sir|ma'am|matlab|acha|achha|and) )*(?:do you mean|you mean|did you mean|are you asking|are you talking|matlab aap|aap (?:pooch|puch)\w*"
                           r"|should i (?:talk|explain|tell|start|take|assume|answer|consider)|can i assume|आप पूछ|क्या मैं) ")
@@ -102,12 +115,16 @@ def content(normed: str) -> list[str]:
     return [w for w in normed.split() if w not in LIGHT and w not in NOISE]
 
 
+def asks_if_ai(text: str) -> bool:
+    return bool(_ASKS_AI.search(norm(text)))
+
+
 def is_noise(text: str) -> bool:
     return all(w in NOISE for w in norm(text).split())
 
 
 def classify(text: str, question: str = "", wrapping_up: bool = False) -> str:
-    """answer, dont_know, repeat, clarify, wait, off_topic or noise. Anything doubtful is an answer:
+    """answer, dont_know, repeat, clarify, wait, asks_ai, off_topic or noise. Anything doubtful is an answer:
     taking a real answer for something else loses it, the other mistake costs one turn."""
     said = norm(text)
     if is_noise(text):
@@ -115,6 +132,8 @@ def classify(text: str, question: str = "", wrapping_up: bool = False) -> str:
     count = len(said.split())
     if count > LONG_REPLY:
         return "answer"
+    if (m := _ASKS_AI.search(said)) and len(content(said[:m.start()] + " " + said[m.end():])) <= 3:
+        return "asks_ai"
     known = {w[:5] for w in norm(question).split()}   # "I don't know <the question again>" adds nothing
     for kind, room, rule in _RULES:
         if wrapping_up and kind == "dont_know":       # asked if they have questions, "no idea sir" is a fine reply
@@ -140,17 +159,19 @@ def classify(text: str, question: str = "", wrapping_up: bool = False) -> str:
 # ── what each kind of turn means ──────────────────────────────────
 
 # Our own side of the table: "hint" is a first "I don't know", "give_up" a second one.
-UNCOUNTED = {"hint", "repeat", "clarify", "wait", "off_topic", "noise", "reconnect", "reassure", "rephrase"}  # no new question asked
-ASIDES = {"repeat", "clarify", "wait", "off_topic", "noise"}
+UNCOUNTED = {"hint", "repeat", "clarify", "wait", "asks_ai", "off_topic", "noise", "reconnect", "reassure", "rephrase"}  # no new question asked
+ASIDES = {"repeat", "clarify", "wait", "asks_ai", "off_topic", "noise"}
 MAX_ASIDES = 3      # in a row. After that they are treated as answers, so a call can't go round for ever
 MAY_REPEAT = UNCOUNTED | {"connect", "code"}    # asking the same thing again is the point, or harmless
 
+SAY_SO = "Say honestly, in one short line, that you are an AI interviewer at Bodhi and that the practice is real. Never say or hint that you are human."
 NOTES = {
     "hint": "They don't know. Give one small hint or an easier first step, never the answer, and let them try the same question again. Ask nothing new.",
     "give_up": "They still don't know. Let it go kindly in a few words, do not explain the answer, and ask an easier opening question on a different topic.",
     "repeat": "They did not catch your question. Ask the same question again in fewer words, and nothing else.",
     "clarify": "They want to know what you mean. Clear that up, then put the same question in simpler words. Ask nothing new.",
     "wait": "They want a moment. Say that is fine in a few words, and ask nothing.",
+    "asks_ai": f"They want to know whether you are an AI. {SAY_SO} Then ask your last question again.",
     "off_topic": "That was not an answer. Give it one short line at most, reveal no answer and no score, and bring them back to your last question.",
     "noise": "They only made a sound. If it was a yes, carry on from there. If not, tell them to take their time, and ask nothing new.",
 }
@@ -209,6 +230,8 @@ def same_question(a: str, b: str) -> bool:
 LEAK = re.compile(r"private note|note to (?:you|self)|\bnext_round\b|\bend_interview\b|system prompt|(?:my|these|the) instructions (?:say|are|tell)|stage direction"
                   r"|worth a follow-?up if|never mention it|\[(?:the|they|private|code on|note|moved|call)\b|the candidate (?:is|has|said|says|seems|sounds|did|does|wants|wrote)\b"
                   r"|^\s*[(*\[][^)*\]]*[)*\]][.!]?\s*$", re.I)
+# A tool name on its own before a sentence goes; anywhere inside one, it takes the sentence with it (LEAK).
+_BARE_CALL = re.compile(r"^(?:next_round|end_interview)\b[\s.:,-]*(?=[A-Z\u0900-\u097F]|$)")
 _LEAD = r"(?:(?:okay|ok|oh|wow|ah|right|achha|accha|arre|haan|yes|hmm|so|and|अच्छा|अरे|वाह|हां|हाँ|ठीक है)[,.!]?\s+)?"
 _PRAISE = (r"(?:(?:that(?:'s|’s| is| was)|this is|what|it(?:'s|’s| is)|yeh|ye|यह|ये)\s+)?(?:(?:a|an|really|very|quite|so|such|absolutely|bahut(?: hi)?|bohot|बहुत(?: ही)?|काफी|kaafi)\s+)*"
            r"(?:(?:great|excellent|awesome|amazing|wonderful|fantastic|perfect|brilliant|superb|impressive|interesting|good|nice|lovely|badhiya|badiya|shandaar|shaandaar|zabardast|बढ़िया|बढ़िया|शानदार|ज़बरदस्त|जबरदस्त)"
@@ -231,6 +254,7 @@ class Guard:
         self.repeated = ""              # the question that was dropped because they have had it before
         self.edited = False
         self.leaked = False
+        self.denied = False             # it was about to say it is human
         self._leaking = False
 
     def allow(self, chunk: str) -> str:
@@ -242,6 +266,13 @@ class Guard:
         return out
 
     def _check(self, sentence: str) -> str:
+        sentence = _BARE_CALL.sub("", sentence)
+        if not sentence:
+            self.leaked = True
+            return ""
+        if _CLAIMS_HUMAN.search(norm(sentence)):
+            self.denied = True
+            return ""
         if self._leaking or LEAK.search(sentence):
             self.leaked = True
             before, bracket, inside = ("", "[", sentence) if self._leaking else sentence.partition("[")

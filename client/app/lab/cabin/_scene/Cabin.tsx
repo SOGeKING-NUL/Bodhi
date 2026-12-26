@@ -7,7 +7,7 @@ import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
 import { build, footprints, pictures, tint } from "./build";
 import { effects } from "./quality";
-import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
+import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
 import { artTexture, blobTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
 import { frameAt, mix } from "./timeline";
 
@@ -19,11 +19,10 @@ type Room = ReturnType<typeof setOf>;
    So the room is drawn by three: every lit surface has a sheet and colours in its corners (plain paint has a white sheet),
    and everything unlit, see-through or not, is drawn as see-through with a sheet (a white one where it has no pattern). */
 const FX = effects();
-/** How polished each kind of surface is: how much of the window, the tube light and the bright room it mirrors. */
-const POLISH: Record<Kind, number> = { paint: 0.07, wood: 0.24, cloth: 0, steel: 0.55, floor: 0.3, glass: 1 };
 const ROOM_LIGHT = { uSky: { value: new Color() }, uGround: { value: new Color() }, uGlow: { value: new Color() }, uGlowFrom: { value: new Vector3(...GLOW_FROM).normalize() } };
 /** Lambert's shader with a sheen added. There is no map of reflections to look up, so the surface mirrors what a room is: bright above, darker below,
-    and brightest towards the window. The sheet doubles as the roughness map: its dark marks (the grain, the scuffs) are the rough places and mirror less. */
+    and brightest towards the window. The sheet doubles as the roughness map: its dark marks (the grain, the scuffs) are the rough places and mirror less,
+    its light ones more, and on average a surface mirrors as much as POLISH says (the material's colour is the sheet's gain, so sheet times colour is 1 on average). */
 function sheen(this: MeshLambertMaterial, shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }) {
   Object.assign(shader.uniforms, ROOM_LIGHT, { uPolish: { value: this.userData.polish } });
   shader.fragmentShader = shader.fragmentShader
@@ -31,10 +30,10 @@ function sheen(this: MeshLambertMaterial, shader: { uniforms: Record<string, { v
     .replace("#include <envmap_fragment>", `{
       vec3 eye = normalize( vViewPosition );
       vec3 back = ( vec4( reflect( -eye, normal ), 0.0 ) * viewMatrix ).xyz;
-      float polish = uPolish * smoothstep( 0.5, 1.0, sampledDiffuseColor.g );
+      float polish = uPolish * clamp( 1.0 + 4.0 * ( sampledDiffuseColor.g * diffuse.g - 1.0 ), 0.0, 1.6 );
       float graze = pow( 1.0 - max( dot( eye, normal ), 0.0 ), 3.0 );
       vec3 seen = mix( uGround, uSky, smoothstep( -0.15, 0.5, back.y ) );
-      float lobe = pow( max( dot( back, uGlowFrom ), 0.0 ), 3.0 + 40.0 * polish );
+      float lobe = pow( max( dot( back, uGlowFrom ), 0.0 ), 15.0 );
       outgoingLight += polish * ( ( 0.04 + 0.55 * graze ) * seen + lobe * uGlow );
     }`);
 }

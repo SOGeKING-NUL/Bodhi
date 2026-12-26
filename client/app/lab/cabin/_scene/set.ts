@@ -66,6 +66,8 @@ const tube: More = { shape: "tube" }, FACING: V3 = [Math.PI / 2, 0, 0]; // a tub
    `lit` how far the desk lamp is already on when the scene opens (at dusk somebody has just switched it on),
    and `glow` how bright the window, or at night the tube light, shows in whatever is polished. */
 export const KEY_FROM: V3 = [-3.4, 8, 4.8];
+/** How polished each kind of surface is: how much of the window, the tube light and the bright room it mirrors. */
+export const POLISH: Record<Kind, number> = { paint: 0.06, wood: 0.2, cloth: 0, steel: 0.5, floor: 0.22, glass: 0.5 };
 /** The way to the window and the tube light from the middle of the room: what a polished surface mirrors. */
 export const GLOW_FROM: V3 = [-0.9, 0.36, -0.24];
 export const LIGHT = {

@@ -1,4 +1,4 @@
-"""An interview someone walks away from still ends in a report. Fakes only: no database, no .env.
+"""A session someone walks away from still ends in a report. Fakes only: no database, no .env.
 Run: python -m tests.test_abandoned"""
 
 import asyncio
@@ -34,8 +34,11 @@ class Room:
 
     async def run(self):
         sessions.ACTIVE[self.session["id"]] = self
-        said = [HumanMessage(CONNECTED), AIMessage("Could you introduce yourself?")] + [HumanMessage("I am Asha.")] * Room.spoke
-        self.session["state"]["messages"] = messages_to_dict(said)
+        if self.session["kind"] == "gd":
+            self.session["turns"] = [{"who": "moderator", "text": "Anyone may begin."}] + [{"who": "you", "text": "I agree."}] * Room.spoke
+        else:
+            said = [HumanMessage(CONNECTED), AIMessage("Could you introduce yourself?")] + [HumanMessage("I am Asha.")] * Room.spoke
+            self.session["state"]["messages"] = messages_to_dict(said)
         self.session["ended"] = Room.finished
         await self.store.save(self.session)
         await asyncio.sleep(Room.stay)
@@ -52,18 +55,20 @@ class Socket:
         self.closed = code
 
 
-def scenario(steps, after=0.05, **room):
+def scenario(steps, after=0.05, kind="interview", **room):
     """Run `steps(join, app)` with a delay of `after` seconds, wait it out, and return the storage."""
     async def who(ws):
         return "u1"
 
     async def built(session):
+        assert session["kind"] == kind      # each kind gets its own report
         return {"overall_score": 50, "summary": "s"}
 
     async def main():
         app = SimpleNamespace(store=cache.SessionStore(None), storage=Storage(), sarvam_key="", graph=None)
         state = {k: v for k, v in new_state(SETUP).items() if k != "setup"}
-        await app.store.save({"id": "s1", "kind": "interview", "user_id": "u1", "setup": SETUP, "state": state, "elapsed": 0.0})
+        own = {"state": state} if kind == "interview" else {"turns": []}
+        await app.store.save({"id": "s1", "kind": kind, "user_id": "u1", "setup": SETUP, "elapsed": 0.0, **own})
 
         async def join():
             ws = Socket(app)
@@ -75,7 +80,8 @@ def scenario(steps, after=0.05, **room):
         return app.storage
 
     with patch.multiple(Room, **{"spoke": True, "stay": 0.0, "finished": False, **room}), \
-            patch.multiple(sessions, authenticate_websocket=who, InterviewSession=Room, ABANDONED_AFTER_SEC=after), \
+            patch.multiple(sessions, authenticate_websocket=who, InterviewSession=Room, GDSession=Room, ABANDONED_AFTER_SEC=after,
+                           **({"build_gd_report": built} if kind == "gd" else {})), \
             patch.object(sessions.report, "build_interview_report", built):
         return asyncio.run(main())
 
@@ -109,6 +115,15 @@ def test_nothing_to_report():
         await join()
     assert not scenario(leave, spoke=False).ended       # they never said a word
     assert not scenario(leave, finished=True).ended     # it ended by itself, and has its report already
+
+
+def test_an_abandoned_discussion_is_treated_the_same():
+    async def leave(join, app):
+        await join()
+        assert not app.storage.ended
+    got = scenario(leave, kind="gd")
+    assert got.ended == ["s1"] and got.reports == ["s1"]
+    assert not scenario(leave, kind="gd", spoke=False).ended and not scenario(leave, kind="gd", finished=True).ended
 
 
 def test_the_wait_is_shorter_than_the_session_is_kept():

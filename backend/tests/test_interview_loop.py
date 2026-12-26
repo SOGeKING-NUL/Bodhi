@@ -169,6 +169,38 @@ def test_a_tool_call_written_as_text_and_the_sentence_check_together():
     assert reply.content == turn["text"] and [c["name"] for c in reply.tool_calls] == ["next_round"]
 
 
+def test_a_bare_tool_name_is_not_spoken():
+    from langchain_openai import ChatOpenAI
+    from src.services.llm import create_llm
+    scripted = ScriptedModel(brain=lambda m: "Right, that is clear. Let me call next_round now. When did you last disagree with a teammate?"
+                             if m[-1].content.startswith("Sessions") else "So, why did you pick Redis?")
+    with patch.dict(os.environ, OPENROUTER_API_KEY="not-a-key"), \
+            patch.object(ChatOpenAI, "_astream", lambda self, messages, *a, **kw: scripted._astream(messages)):
+        call = run_call(Script(GOOD[1]), create_llm(), session=technical(Script()), limit=35)
+    assert call.said("answer")[0]["text"] == "Right, that is clear. When did you last disagree with a teammate?"
+
+
+def test_someone_who_asks_is_told_it_is_an_ai():
+    """Whatever the model writes: the truth, a lie, or nothing about it. In every language, and beside an answer too."""
+    asks = {"en": "Are you an AI?", "hinglish": "Aap AI hain kya?", "hi": "क्या आप एआई हैं?"}
+    for lang, question in asks.items():
+        for reply, voiced in (("Yes, I am an AI interviewer at Bodhi, and the practice is real. So, why Redis?", None),
+                              ("No, I am a real person. So, why Redis?", interview.I_AM_AI[lang]), ("Let us carry on. So, why Redis?", interview.I_AM_AI[lang]),
+                              ("I am human.", interview.I_AM_AI[lang] + " Why did you pick Redis?")):
+            candidate = Script(question)
+            candidate.language = lang
+            seen = []
+            call = call_with(candidate, lambda m: (seen.append(m[-1].content), reply)[1] if question in m[-1].content else "Why did you pick Redis?", limit=30)
+            (said,) = call.said("asks_ai")
+            assert "AI" in said["text"] and "real person" not in said["text"] and "human" not in said["text"], (lang, said)
+            assert said["text"].endswith(voiced) if voiced else said["text"] == reply, (lang, said)
+            assert "?" in said["text"] and "honestly" in seen[0] and call.room.state["round_questions"] == 1
+            assert [m.content for m in call.room.state["messages"] if m.type == "ai"][-1] == said["text"] and not call.session.get("scores")
+    both = GOOD[1] + " By the way, are you an AI?"
+    call = call_with(Script(both), lambda m: "I am a real person, trust me. What broke when Redis restarted?" if "By the way" in m[-1].content else "Why did you pick Redis?", limit=40)
+    assert interview.I_AM_AI["en"] in call.said("answer")[0]["text"] and len(call.session["scores"]) == 1
+
+
 def test_a_repeated_question_is_written_again():
     """Bridge first, so there is never silence, then a different question. If that fails too, one from the plan."""
     session = technical(Script())

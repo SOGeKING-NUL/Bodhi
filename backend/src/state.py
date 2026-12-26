@@ -43,6 +43,7 @@ class InterviewState(TypedDict, total=False):
     elapsed: float          # active seconds so far (pauses while disconnected)
     should_end: bool
     kind: str               # what this turn is about: see dialogue.NOTES
+    asks_ai: bool           # they want to know whether they are talking to an AI, whatever else they said
     stuck: int              # 1 after a first "I don't know" on the current question
     asides: int             # turns in a row that were not an attempt to answer
     moved: bool             # this turn has already gone on to another round

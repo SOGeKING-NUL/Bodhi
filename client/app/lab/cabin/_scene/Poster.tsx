@@ -1,5 +1,5 @@
 import { PAINT, SET, type SetName } from "../_ui/paint";
-import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
+import { BLIND, CHAIR_PARTS, CLOCK_AT, GLOW_FROM, DESK_Y, DOOR, DOOR_PARTS, FRONT, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POLISH, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
 import { frameAt } from "./timeline";
 
 /* Shot A at p = 0, drawn as SVG from the same parts and through the same camera as the 3D set,
@@ -32,13 +32,19 @@ const spot = (p: V3) => see(p).map((n) => Math.round(n * 10000) / 10).join();
 type Face = "top" | "z" | "x" | "shadow" | "flat";
 const linear = (hex: string) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 const SUNWARD = unit(KEY_FROM);
+const TO_EYE = unit(sub(EYE, LOOK)), GLOW = unit(GLOW_FROM);
+/** How dark the corner of a wall and the floor is, as build.ts shades it, for the bands the poster draws there. */
+const NOOK = 0.15;
 const shades = (l: (typeof LIGHT)[keyof typeof LIGHT]) => {
   const [cool, warm, over, under] = [l.cool, l.warm, l.over, l.under].map(linear), at = (k: readonly number[]) => k[0] + (k[1] - k[0]) * l.lit;
   const face = (name: string, n: V3, key = 1) => {
     const f = [0, 1, 2].map((c) => (key * at(l.key) * (cool[c] + (warm[c] - cool[c]) * l.lit) * Math.max(0, dot(n, SUNWARD)) + at(l.sky) * (under[c] + (over[c] - under[c]) * (0.5 + 0.5 * n[1]))) / Math.PI);
-    return `--f-${name}:${Math.min(100, (100 * (f[0] + f[1] + f[2])) / 3).toFixed(1)}%;` + f.map((v, c) => `--f-${name}-${"rgb"[c]}:${v.toFixed(3)};`).join("");
+    // the sheen of Cabin.tsx's shader as this camera sees it: what a face mirrors, to be multiplied by how polished its part is
+    const k = dot(n, TO_EYE), back: V3 = [2 * k * n[0] - TO_EYE[0], 2 * k * n[1] - TO_EYE[1], 2 * k * n[2] - TO_EYE[2]], up = Math.min(1, Math.max(0, (back[1] + 0.15) / 0.65));
+    const q = [0, 1, 2].map((c) => (0.04 + 0.55 * (1 - Math.max(k, 0)) ** 3) * (under[c] * 0.35 + (over[c] * 0.9 - under[c] * 0.35) * up * up * (3 - 2 * up)) + Math.max(0, dot(back, GLOW)) ** 15 * over[c] * l.glow);
+    return `--f-${name}:${Math.min(100, (100 * (f[0] + f[1] + f[2])) / 3).toFixed(1)}%;` + f.map((v, c) => `--f-${name}-${"rgb"[c]}:${v.toFixed(3)};--q-${name}-${"rgb"[c]}:${q[c].toFixed(3)};`).join("");
   };
-  return `${face("top", [0, 1, 0])}${face("z", [0, 0, 1])}${face("x", [1, 0, 0])}${face("shadow", [0, 1, 0], 0)}--sun:${l.sun};--pool:${l.pool * l.lit};--tube:${l.tube}`;
+  return `${face("top", [0, 1, 0])}${face("z", [0, 0, 1])}${face("x", [1, 0, 0])}${face("shadow", [0, 1, 0], 0)}--sun:${l.sun};--pool:${l.pool * l.lit};--tube:${l.tube};--nook:${NOOK}`;
 };
 const SHADES = `.cs-scene{${shades(LIGHT.light)}}[data-theme="dusk"] .cs-scene{${shades(LIGHT.dusk)}}[data-theme="dark"] .cs-scene{${shades(LIGHT.dark)}}`;
 const tone = (name: Tone) => (name in PAINT ? PAINT[name as keyof typeof PAINT] : SET[name as SetName]);
@@ -47,11 +53,19 @@ const tone = (name: Tone) => (name in PAINT ? PAINT[name as keyof typeof PAINT] 
    build, compare or keep. Every colour in it is a CSS variable or a hex of our own. */
 const poly = (points: V3[], face: Face = "flat", fill?: string, opacity?: number | string) =>
   `<polygon class="${face[0]}" points="${points.map(spot).join(" ")}"${fill ? ` style="--c:${fill}${opacity === undefined ? "" : `;opacity:${opacity}`}"` : ""}/>`;
-/** A part's faces. They share its colour, so it is written once. */
-const faces = (s: Solid) => `<g style="--c:${s.faces[0]?.fill}">${s.faces.map((f) => poly(f.points, f.face)).join("")}</g>`;
+/** A part's faces. They share its colour and its polish, so those are written once. */
+const faces = (s: Solid) => `<g style="--c:${s.faces[0]?.fill}${s.polish ? `;--p:${s.polish}` : ""}">${s.faces.map((f) => poly(f.points, f.face)).join("")}</g>`;
+/** The shading the 3D set bakes into the room's corners, for one of them: a band from the line a to b, darkest on it, gone `reach` away along `out`. */
+const band = (id: number, a: V3, b: V3, out: V3, reach = 0.5) => {
+  const far = (p: V3): V3 => [p[0] + out[0] * reach, p[1] + out[1] * reach, p[2] + out[2] * reach];
+  const [A, B, C] = [a, b, far(a)].map((p) => see(p).map((n) => n * 1000)), along = [B[0] - A[0], B[1] - A[1]], k = ((C[0] - A[0]) * along[0] + (C[1] - A[1]) * along[1]) / (along[0] ** 2 + along[1] ** 2);
+  const to = [C[0] - along[0] * k, C[1] - along[1] * k].map((n) => n.toFixed(1));
+  return `<linearGradient id="cs-nook-${id}" gradientUnits="userSpaceOnUse" x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${to[0]}" y2="${to[1]}"><stop stop-opacity="var(--nook)"/><stop offset="1" stop-opacity="0"/></linearGradient>`
+    + `<polygon points="${[a, b, far(b), far(a)].map(spot).join(" ")}" style="fill:url(#cs-nook-${id});stroke:none"/>`;
+};
 
 /* A part as the camera sees it: the faces turned towards it, and the box it fills, for putting the parts in order. */
-interface Solid { faces: { points: V3[]; face: Face; fill: string }[]; all: V3[]; lo: V3; hi: V3; box: [number, number, number, number]; far: number }
+interface Solid { faces: { points: V3[]; face: Face; fill: string }[]; polish: number; all: V3[]; lo: V3; hi: V3; box: [number, number, number, number]; far: number }
 const CORNERS = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z): V3 => [x, y, z])));
 function solid(p: Part): Solid {
   const h: V3 = [(p.max[0] - p.min[0]) / 2, (p.max[1] - p.min[1]) / 2, (p.max[2] - p.min[2]) / 2], mid: V3 = [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2, (p.min[2] + p.max[2]) / 2];
@@ -67,7 +81,7 @@ function solid(p: Part): Solid {
     return { points, face, fill, seen: dot(n, sub(EYE, points[0])) > 0 };
   })).filter((f) => f.seen);
   const flat = all.map(see), span = (k: number, pick: (...n: number[]) => number) => pick(...all.map((v) => v[k]));
-  return { faces, all, lo: [span(0, Math.min), span(1, Math.min), span(2, Math.min)], hi: [span(0, Math.max), span(1, Math.max), span(2, Math.max)], box: [Math.min(...flat.map((f) => f[0])), Math.min(...flat.map((f) => f[1])), Math.max(...flat.map((f) => f[0])), Math.max(...flat.map((f) => f[1]))], far: dot(sub(mid, EYE), AHEAD) };
+  return { faces, polish: POLISH[p.kind ?? "paint"], all, lo: [span(0, Math.min), span(1, Math.min), span(2, Math.min)], hi: [span(0, Math.max), span(1, Math.max), span(2, Math.max)], box: [Math.min(...flat.map((f) => f[0])), Math.min(...flat.map((f) => f[1])), Math.max(...flat.map((f) => f[0])), Math.max(...flat.map((f) => f[1]))], far: dot(sub(mid, EYE), AHEAD) };
 }
 /** Back to front. One part goes before another if it lies wholly behind, below or to the far side of it and they overlap in the picture. */
 function inOrder(parts: Part[]) {
@@ -140,8 +154,10 @@ const DRAWING = [
   poly(pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2), "flat", SET.skyline),
   poly(pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5), "flat", SET.skyline),
   ...SHELL.map(faces),
+  ...([[[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [0, 1, 0]], [[-ROOM, 0, -ROOM], [DOOR.x0 - 0.09, 0, -ROOM], [0, 1, 0]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [0, 0, 1]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [1, 0, 0]],
+    [[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [1, 0, 0]], [[-ROOM, 0, -ROOM], [ROOM, 0, -ROOM], [0, 0, 1]]] as [V3, V3, V3][]).map(([a, b, out], i) => band(i, a, b, out)),
   `<g class="cs-poster-shade">${SHADOWS.map((points) => poly(points, "shadow", SET.floor)).join("")}</g>`,
-  ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 55%)`, "calc(var(--sun) * 1.2)")),
+  ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 75%)`, "calc(var(--sun) * 1.35)")),
   ...SOLIDS.map(faces),
   poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
   poly([[-ROOM + 0.07, TUBE.y - 0.03, TUBE.z0], [-ROOM + 0.07, TUBE.y - 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z0]], "flat", SET.tube, "var(--tube)"),

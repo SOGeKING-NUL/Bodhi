@@ -5,6 +5,7 @@ import base64
 import json
 import logging
 import os
+import time
 from typing import AsyncIterator
 from urllib.parse import urlencode
 
@@ -17,6 +18,10 @@ SAMPLE_RATE = 16000
 # How long a pause ends the candidate's turn. Kept short because the session
 # starts answering speculatively and takes it back if they carry on talking.
 SILENCE_MS = int(os.getenv("STT_SILENCE_MS", "550"))
+
+FAILURES = 4
+HEALTHY_SEC = 20          # a connection that lasted this long is replaced at once
+LONGEST_PAUSE_SEC = 5
 
 # interview language -> (language_code, transcript style)
 LANGUAGE = {
@@ -45,13 +50,15 @@ class SarvamSTT:
         self._closed = False
 
     async def events(self) -> AsyncIterator[dict]:
-        """Yield server events, reconnecting on drops. Raises if it cannot stay connected."""
-        failures = 0
+        """Yield server events, reconnecting on drops. Raises when FAILURES connections in a row
+        gave us nothing, however politely they were closed."""
+        failures = drops = 0       # connections in a row without one event, and without a healthy stretch
         while not self._closed:
-            keepalive = None
+            keepalive, opened, error = None, None, None
             try:
                 async with websockets.connect(self._url, additional_headers=self._headers) as ws:
-                    self._ws = ws
+                    self._ws, opened = ws, time.monotonic()
+                    failures += 1
                     keepalive = asyncio.create_task(self._keepalive())
                     async for raw in ws:
                         event = json.loads(raw)
@@ -67,15 +74,23 @@ class SarvamSTT:
             except PermissionError as exc:
                 raise ConnectionError(str(exc)) from exc
             except (OSError, websockets.exceptions.WebSocketException) as exc:
-                failures += 1
-                log.warning("STT connection lost (%d): %s", failures, exc)
-                if failures >= 4:
-                    raise ConnectionError("speech recognition is unavailable") from exc
-                await asyncio.sleep(0.3 * failures)
+                failures += opened is None
+                error = exc
             finally:
                 self._ws = None
                 if keepalive:
                     keepalive.cancel()
+            if self._closed:
+                return
+            healthy = opened is not None and time.monotonic() - opened >= HEALTHY_SEC
+            if healthy:
+                failures = 0           # it may simply have had nothing to say
+            log.warning("STT connection lost (%d without a word): %s", failures, error or "closed by the service")
+            if failures >= FAILURES:
+                raise ConnectionError("speech recognition is unavailable") from error
+            drops = 0 if healthy else drops + 1
+            if drops:
+                await asyncio.sleep(min(LONGEST_PAUSE_SEC, 0.3 * 2 ** (drops - 1)))
 
     async def _keepalive(self) -> None:
         while True:  # 60 s without a message closes the socket, e.g. while muted

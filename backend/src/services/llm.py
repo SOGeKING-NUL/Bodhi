@@ -26,7 +26,7 @@ class _WrittenCalls:
         whole = "|".join(map(re.escape, names))
         begun = "|".join(re.escape(n[:i]) for n in names for i in range(1, len(n)))
         opening, closing, args = r"[`*\[(]*", r"[`*\])]*", r"\s*\([^()]{0,200}"
-        self._call = re.compile(rf"{opening}\b({whole})\b({args}(?:\)|$))?{closing}")
+        self._call = re.compile(rf"({opening})\b({whole})\b({args}(?:\)|$))?{closing}")
         self._unfinished = re.compile(rf"{opening}(?:\b(?:{begun})|\b(?:{whole})\s*(?:{args}(?:\){closing})?)?)?$")
         self._held = ""
         self.found: list[str] = []      # names written with brackets, which are meant as calls
@@ -43,8 +43,13 @@ class _WrittenCalls:
         return self._clean(text)
 
     def _clean(self, text: str) -> str:
-        self.found += [m[1] for m in self._call.finditer(text) if m[2]]
-        return self._call.sub("", text)
+        def take(m: re.Match) -> str:
+            if m[3]:
+                self.found.append(m[2])
+            # A bare name inside a sentence stays: the sentence makes no sense without it, so
+            # dialogue.Guard, which sees whole sentences, drops all of it.
+            return "" if m[3] or m[1] else m[0]
+        return self._call.sub(take, text)
 
 
 class _ChatModel(ChatOpenAI):

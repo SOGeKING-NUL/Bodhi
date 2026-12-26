@@ -26,7 +26,7 @@ export function AdmitCard({ name, paper, medium, duration, panel, figure, admitt
         <Sheet perforated="bottom" className="card" aria-label="Admit card">
           <header className="card__head">
             <div><h3 className="sheet-title">Admit card</h3><p className="sheet-title-hi mt-1.5" lang="hi">प्रवेश पत्र</p></div>
-            <div className="text-right"><span className="barcode" aria-hidden>PRACTICE</span><Label>Not an examination</Label></div>
+            <div><span className="barcode" aria-hidden>PRACTICE</span><Label>Not an examination</Label></div>
           </header>
           <SectionBar as="div" aside="Practice" className="mt-4">{paper}</SectionBar>
           <div className="card__body">

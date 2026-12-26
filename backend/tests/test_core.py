@@ -94,6 +94,15 @@ def test_prompt_has_every_language_and_level():
             assert "Asha" in text and "{" not in text
 
 
+def test_the_interviewer_may_say_it_is_an_ai():
+    from src.prompts import build_note
+    text = build_system_prompt(new_state(SETUP))
+    assert "Never claim to be human" in text and "AI interviewer at Bodhi" in text and "or that you are an AI" not in text
+    for kind in ("asks_ai", "answer", "connect"):
+        assert "Say honestly" in build_note({**new_state(SETUP), "kind": kind, "asks_ai": True}, False), kind
+    assert "honestly" not in build_note({**new_state(SETUP), "kind": "answer"}, False)
+
+
 def test_the_interviewer_knows_the_problem_on_screen():
     """In every round, because it can move itself into the coding part at any time."""
     setup = {**SETUP, "problem": {"title": "T", "statement": "Find the odd one.", "example": "Input: x = 1"}}

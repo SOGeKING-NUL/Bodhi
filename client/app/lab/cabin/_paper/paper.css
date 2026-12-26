@@ -22,8 +22,8 @@
     --pen: var(--b-green); --marker: var(--b-green); --stamp: var(--b-green);
     --paper: var(--sheet);
     /* type */
-    --font-print: var(--f-archivo), var(--f-deva), "Nirmala UI", system-ui, sans-serif;
-    --font-typed: var(--f-courier), "Courier New", var(--f-deva), monospace;
+    --font-print: var(--f-archivo), var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
+    --font-typed: var(--f-courier), "Courier New", var(--font-hindi), monospace;
     --font-hand: var(--f-kalam), "Segoe Print", cursive;
     --font-barcode: var(--f-barcode), monospace;
     /* the type scale; every size in this file is one of these */
@@ -190,8 +190,10 @@
     /* ---------- a slip or an annexure that unfolds from the line that names it ---------- */
     /* The layout changes once and Fold.tsx slides what is below; the edge of this uncovers it at the same speed. */
     .fold { position: relative; }
-    .fold__body { position: absolute; inset-inline: 0; visibility: hidden; clip-path: inset(0 0 100%); transition: clip-path var(--t-slow) var(--ease-glide), visibility 0s var(--t-slow); }
-    .fold[data-open] .fold__body { position: static; visibility: visible; clip-path: inset(0); transition-delay: 0s; }
+    /* Shut, it is out of the flow while it closes and gone from the page once it has: a clipped box would still make the page as long as itself. */
+    .fold__body { display: none; position: absolute; inset-inline: 0; clip-path: inset(0 0 100%); transition: clip-path var(--t-slow) var(--ease-glide), display var(--t-slow) allow-discrete; }
+    .fold[data-open] .fold__body { display: block; position: static; clip-path: inset(0); }
+    @starting-style { .fold[data-open] .fold__body { clip-path: inset(0 0 100%); } }
     .fold__head { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; min-height: 44px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .fold__cue { flex: none; color: var(--pen); font-size: var(--fs-small); font-weight: 600; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--t); }
     .fold__head:is(:hover, :focus-visible) .fold__cue { text-decoration-color: currentColor; }
@@ -201,6 +203,7 @@
     .card__head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 8px 24px; }
     .card__head .sheet-title { font-size: clamp(2.25rem, 8cqw, 4.5rem); }
     .card__head .barcode { font-size: 3.25rem; }
+    .card__head > :last-child { text-align: right; }
     .card__body { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; margin-top: 16px; }
     .card__fields { border: 1px solid var(--form); }
     .card__row { display: grid; grid-template-columns: 10rem minmax(0, 1fr); border-top: 1px solid var(--form-rule); }
@@ -225,6 +228,7 @@
       .card__body { grid-template-columns: minmax(0, 1fr); }
       .card__row { grid-template-columns: 7rem minmax(0, 1fr); }
       .card__photo { display: none; }
+      .card__head > :last-child { text-align: left; }
     }
   }
 }
@@ -240,5 +244,5 @@
   .t-paper .fold__cue { display: none; }
   .t-paper .set > .sheet { max-width: none; border: 0; box-shadow: none; padding: 6mm 0; }
   .t-paper li { break-inside: avoid; }
-  .t-paper .fold .fold__body { position: static; visibility: visible; clip-path: none; }
+  .t-paper .fold .fold__body { display: block; position: static; clip-path: none; }
 }

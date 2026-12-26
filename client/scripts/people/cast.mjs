@@ -26,7 +26,7 @@ export const PEOPLE = {
   },
   arjun: {
     head: makeHead("arjun-head", { ...MEN, hair: "quiff", near: true, jaw: 1.02, chin: 1.06, brow: 0.8, nose: 1.05 }),
-    ...body("arjun", { build: { ...MAN, waist: 0.138, ribs: 0.158 }, top: "hoodie", legs: "trousers", wear: ["phones"], near: true, arms: { standing: ["pouch", "pouch"], seated: ["desk", "desk"] } }),
+    ...body("arjun", { build: { ...MAN, shoulder: 0.204, waist: 0.136, ribs: 0.154 }, top: "hoodie", legs: "trousers", wear: ["phones"], near: true, arms: { standing: ["pouch", "pouch"], seated: ["desk", "desk"] } }),
   },
   meenakshi: {
     head: makeHead("meenakshi-head", { ...WOMEN, hair: "braid", glasses: "round", near: true, age: 0.3, jaw: 0.9, nose: 0.88, cheek: 1.2 }),

@@ -46,6 +46,8 @@ LOST_LINE = {
 # Spoken by code, when a check has taken away what the model was going to say.
 BRIDGE = {"en": "Okay, one more thing.", "hinglish": "Achha, ek aur cheez.", "hi": "अच्छा, एक और बात।"}
 GO_ON = {"en": "Okay, go on.", "hinglish": "Achha, aage boliye.", "hi": "अच्छा, आगे बोलिए।"}
+I_AM_AI = {"en": "To be clear, I am an AI interviewer at Bodhi, and the practice is real.", "hinglish": "Main Bodhi se ek AI interviewer hoon, aur yeh practice bilkul real hai.",
+           "hi": "मैं Bodhi से एक AI interviewer हूँ, और यह practice असली है।"}
 BYE = {"en": "That is all from my side. Thank you, and all the best.", "hinglish": "Meri taraf se bas itna hi. Thank you, all the best.",
        "hi": "मेरी तरफ़ से बस इतना ही। धन्यवाद, all the best."}
 NEXT_TOPIC = {"en": "Let us take something else: {topic}. What can you tell me about it?",
@@ -240,6 +242,7 @@ class InterviewSession(LiveSession):
         elif kind in ("answer", "code", "let_go"):
             state["stuck"] = 0
         state["kind"] = kind
+        state["asks_ai"] = dialogue.asks_if_ai(theirs)
         state["level"] = dialogue.level(self._marks())
         if kind == "answer":
             # Good for the very next answer only: a follow-up offered later than that is about something long gone.
@@ -322,6 +325,13 @@ class InterviewSession(LiveSession):
                 topics = dialogue.topics(start["ledger"], rnd, "planned")
                 sentences.put_nowait(NEXT_TOPIC[self.lang].format(topic=topics[0]) if topics else
                                      (YOUR_QUESTIONS if rnd == "wrapup" else SOMETHING_ELSE)[self.lang])
+        elif (start["asks_ai"] or guard.denied) and not dialogue.SAYS_AI.search(dialogue.norm(" ".join(guard.said))):
+            # Nobody who asks is left thinking they spoke to a person, whatever the model wrote.
+            turn.edited = True
+            sentences.put_nowait(I_AM_AI[self.lang])
+            before = [s for s in dialogue.split(last_question(start["messages"])) if dialogue.asks_something(s)]
+            if not guard.asked_now and not over:
+                sentences.put_nowait(before[-1] if before else GO_ON[self.lang])
         elif not guard.said or (guard.leaked and not guard.asked_now):   # nothing left that they could answer
             turn.edited = True
             sentences.put_nowait((BYE if over else GO_ON)[self.lang])

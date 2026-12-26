@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api", tags=["sessions"])
 PLANS: dict[str, asyncio.Task] = {}
 REPORTS: dict[str, asyncio.Task] = {}
 FAILED: set[str] = set()
-# Interviews someone walked away from, waiting to be closed for them. ponytail: lost on a restart, as
+# Sessions someone walked away from, waiting to be closed for them. ponytail: lost on a restart, as
 # PLANS is; a sweep over the store would survive that.
 ABANDONED: dict[str, asyncio.Task] = {}
 ABANDONED_AFTER_SEC = TTL_SEC / 2      # an hour: long enough to come back from a power cut, and the session is still stored
@@ -141,26 +141,32 @@ async def join(ws: WebSocket, session_id: str):
     try:
         await room.run()
     finally:
-        if session["kind"] == "interview" and not session.get("ended"):
+        if not session.get("ended"):
             if timer := ABANDONED.pop(session_id, None):
                 timer.cancel()
             ABANDONED[session_id] = asyncio.create_task(_finish_if_abandoned(session_id, app))
 
 
+def _spoke(session: dict) -> bool:
+    if session["kind"] == "gd":
+        return any(t["who"] == "you" for t in session["turns"])
+    return any(line["who"] != "interviewer" for line in report.transcript(session["state"]["messages"]))
+
+
 async def _finish_if_abandoned(session_id: str, app) -> None:
-    """Close an interview nobody came back to, so that what they did say still gets a report."""
+    """Close a session nobody came back to, so that what they did say still gets a report."""
     await asyncio.sleep(ABANDONED_AFTER_SEC)
     try:
         session = await app.store.load(session_id)
         if session_id in ACTIVE or not session or session.get("ended"):
             return
-        if any(line["who"] != "interviewer" for line in report.transcript(session["state"]["messages"])):
+        if _spoke(session):
             session["ended"] = True
             await app.store.save(session)
             await _finish(session, app)
             log.info("[%s] left unfinished, report started", session_id)
     except Exception:  # noqa: BLE001
-        log.exception("[%s] could not close an abandoned interview", session_id)
+        log.exception("[%s] could not close an abandoned session", session_id)
     finally:
         if ABANDONED.get(session_id) is asyncio.current_task():
             del ABANDONED[session_id]
