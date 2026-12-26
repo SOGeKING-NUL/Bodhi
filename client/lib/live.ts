@@ -30,6 +30,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   const [caption, setCaption] = useState<{ speaker: string; text: string } | null>(null);
   const [speaking, setSpeaking] = useState(false);          // someone on their side is audible
   const [mine, setMine] = useState("");                     // the candidate's words as they are recognised
+  const [answered, setAnswered] = useState(false);          // the last thing recognised was a finished sentence of theirs
   const [muted, setMutedState] = useState(false);
   const [holding, setHolding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -68,7 +69,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
         case "say": texts.current.set(`${m.turn}:${m.seq}`, { speaker: m.speaker, text: m.text }); p.sentence(m.turn, m.seq, m.text); break;
         case "say_end": p.end(m.turn); break;
         case "stop": p.stop(m.turn); setSpeaking(false); break;
-        case "partial": case "final": setMine(m.text); break;
+        case "partial": case "final": setMine(m.text); setAnswered(m.type === "final"); setNotice(""); break;
         case "not_heard": setNotice("We couldn't hear that. Move closer to the microphone and try again."); break;
         case "floor_taken": held.current = open.current = false; setHolding(false); break;
         case "idle": closing.current = true; setLink("paused"); break;
@@ -102,6 +103,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
         const said = texts.current.get(`${turn}:${seq}`);
         if (said) setCaption(said);
         setSpeaking(true);
+        setAnswered(false);
         setMine("");
         send({ type: "playing", turn, seq });
       };
@@ -132,7 +134,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   }, []);
   useEffect(() => leave, [leave]);
 
-  const level = useCallback(() => player.current?.level() ?? 0, []);
+  const hearing = useCallback(() => mic.current?.level ?? 0, []);
   const setMuted = useCallback((off: boolean) => { open.current = !off; setMutedState(off); }, []);
 
   const hold = useCallback((down: boolean) => {
@@ -151,5 +153,5 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
     }
   }, [send]);
 
-  return { link, room, caption, speaking, mine, muted, holding, notice, join, leave, send, setMuted, hold, level };
+  return { link, room, caption, speaking, mine, answered, muted, holding, notice, join, leave, send, setMuted, hold, hearing };
 }

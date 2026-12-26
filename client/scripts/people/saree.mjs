@@ -2,7 +2,7 @@
 // on her right arm; Meenakshi's has her braid over her right shoulder. The anatomy is body.mjs's.
 
 import { armsOf, core, fromTorso, sleeveEnd, toTorso, upper, WOMAN } from "./body.mjs";
-import { box, carve, clamp, ellipsoid, len, mix, noise, roundCone, smax, smin, smooth, sphere, turn } from "./sdf.mjs";
+import { box, carve, clamp, ellipsoid, len, mix, noise, smax, smin, smooth, sphere, turn } from "./sdf.mjs";
 import { HEAD_AT } from "./head.mjs";
 
 const { abs, atan2, cos, sin, min, PI } = Math;

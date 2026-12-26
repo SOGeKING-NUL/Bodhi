@@ -1,132 +1,104 @@
 "use client";
 
-import { FileText, Square, Volume2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Button, Choice, Field, inputClass, Page, PersonOrb, Problem } from "@/components/ui";
-import { useSample } from "@/components/VoiceSample";
-import { createInterview, deleteResume, getMe, updateMe, uploadResume, type Experience, type Language, type Me } from "@/lib/api";
-import { COMPANIES, EXPERIENCE, LANGUAGES, PERSONAS, ROLES } from "@/lib/data";
+import { Plus } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Combobox, FileDrop, Nameplate, PEOPLE, Segmented, Shelf, TextArea, TextField, type InterviewerId } from "@/app/lab/cabin/_ui";
+import { Frame } from "@/components/Frame";
+import { End, Group, Panel, Part, useSetup } from "@/components/setup/parts";
+import { useResume } from "@/components/setup/useResume";
+import { createInterview, getMe, updateMe, type Experience, type Language, type Me } from "@/lib/api";
+import { COMPANIES, EXPERIENCE, LANGUAGES, ROLES, ROUNDS, SPOKEN } from "@/lib/data";
 
-export default function InterviewSetup() {
-  const router = useRouter();
+const LENGTHS = [{ value: "quick", label: "Quick, about 6 minutes" }, { value: "full", label: "Full, about 45 minutes" }] as const;
+
+function SetupForm() {
   const [me, setMe] = useState<Me | null>(null);
-  const [name, setName] = useState("");
   const [company, setCompany] = useState("");
   const [role, setRole] = useState("");
+  const [name, setName] = useState("");
   const [experience, setExperience] = useState<Experience>("fresher");
-  const [language, setLanguage] = useState<Language>("en");
-  const [persona, setPersona] = useState<string>("priya");
-  const [quick, setQuick] = useState<"quick" | "full">("quick");
   const [jd, setJd] = useState("");
-  const [uploading, setUploading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const file = useRef<HTMLInputElement>(null);
-  const { playing, toggle } = useSample();
+  const [jdOpen, setJdOpen] = useState(false);
+  const [language, setLanguage] = useState<Language>("en");
+  const [persona, setPersona] = useState<InterviewerId>("priya");
+  const [length, setLength] = useState<"quick" | "full">("quick");
+  const [checked, setChecked] = useState(false);
 
-  useEffect(() => {
-    getMe().then((m) => {
-      setMe(m);
-      setName((n) => n || m.full_name);
-      setRole((r) => r || m.resume?.suggested_role || "");
-      if (m.experience) setExperience(m.experience);
-    }, () => {}); // the form works without it
+  /** What we know about them fills the form in, and never overwrites a name or a role that was typed. */
+  const know = useCallback((m: Me) => {
+    setMe(m);
+    setName((n) => n || m.full_name);
+    setRole((r) => r || m.resume?.suggested_role || "");
+    if (m.experience) setExperience(m.experience);
   }, []);
+  useEffect(() => { getMe().then(know, () => {}); }, [know]); // the form works without it
+  const { use: withResume, ...resume } = useResume(me, know);
 
-  const upload = async (f?: File) => {
-    if (!f) return;
-    setUploading(true);
-    setError("");
-    try {
-      const m = await uploadResume(f);
-      setMe(m);
-      setName((n) => n || m.full_name);
-      setRole((r) => r || m.resume?.suggested_role || "");
-      if (m.experience) setExperience(m.experience);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setUploading(false);
-    if (file.current) file.current.value = "";
-  };
-
-  const start = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const { id } = await createInterview({ name, company, role, experience, language, persona, jd, quick: quick === "quick", use_resume: true });
-      updateMe({ full_name: name, experience }).catch(() => {}); // remembered for next time, not worth waiting for
-      router.push(`/session/${id}`);
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  };
+  const missing = { company: !company.trim(), role: !role.trim(), name: !name.trim() };
+  const quick = length === "quick";
+  const run = useSetup(
+    () => { setChecked(true); return !Object.values(missing).some(Boolean); },
+    async () => {
+      const made = await createInterview({ name: name.trim(), company: company.trim(), role: role.trim(), experience, language, persona, jd, quick, use_resume: withResume });
+      updateMe({ full_name: name.trim(), experience }).catch(() => {}); // remembered for next time, not worth waiting for
+      return made;
+    },
+  );
 
   return (
-    <Page wide>
-      <h1 className="mt-6 font-serif text-5xl tracking-[-0.02em]">Set up your interview</h1>
-      <form onSubmit={start} className="mt-9 grid gap-x-14 gap-y-10 lg:grid-cols-2">
-        <div className="space-y-7">
-          <div className="grid gap-7 sm:grid-cols-2">
-            <Field label="Company">{(id) => <><input id={id} className={inputClass} list="companies" required maxLength={80} autoComplete="off" placeholder="e.g. Infosys" value={company} onChange={(e) => setCompany(e.target.value)} /><datalist id="companies">{COMPANIES.map((c) => <option key={c} value={c} />)}</datalist></>}</Field>
-            <Field label="Role">{(id) => <><input id={id} className={inputClass} list="roles" required maxLength={80} autoComplete="off" placeholder="e.g. Backend Engineer" value={role} onChange={(e) => setRole(e.target.value)} /><datalist id="roles">{ROLES.map((r) => <option key={r} value={r} />)}</datalist></>}</Field>
-          </div>
-          <Field label="Your name">{(id) => <input id={id} className={inputClass} required maxLength={60} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <Choice label="Experience" value={experience} options={EXPERIENCE} onChange={setExperience} />
-
-          <div>
-            <p className="mb-1.5 font-medium">Resume <span className="font-normal text-bodhi-muted">optional, so they can ask about your own work</span></p>
-            <input ref={file} type="file" accept=".pdf,.docx" className="sr-only" id="resume" onChange={(e) => upload(e.target.files?.[0])} disabled={uploading} />
-            {me?.resume ? (
-              <div className="flex min-h-12 items-center gap-3 rounded-xl border border-bodhi-line bg-bodhi-surface py-1 pl-4 pr-1.5">
-                <FileText className="size-5 shrink-0 text-bodhi-muted" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{uploading ? "Reading your resume" : me.resume.file_name}</span>
-                <label htmlFor="resume" className="cursor-pointer rounded-full px-3 py-1.5 text-bodhi-muted hover:bg-bodhi-sunk hover:text-bodhi-ink">Replace</label>
-                <button type="button" className="rounded-full px-3 py-1.5 text-bodhi-muted hover:bg-bodhi-sunk hover:text-bodhi-ink" onClick={() => deleteResume().then(setMe, (e) => setError(e.message))}>Remove</button>
-              </div>
-            ) : (
-              <label htmlFor="resume" className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-bodhi-muted/50 px-4 text-bodhi-muted transition-colors hover:border-bodhi-clay-strong hover:text-bodhi-ink">
-                <FileText className="size-5" aria-hidden />{uploading ? "Reading your resume, about 10 seconds" : "Choose a PDF or DOCX"}
-              </label>
-            )}
-          </div>
-
-          <details className="group">
-            <summary className="w-fit rounded font-medium text-bodhi-clay-strong">Add the job description</summary>
-            <textarea aria-label="Job description" className={`${inputClass} mt-3 min-h-32 py-3`} maxLength={20000} placeholder="Paste it here and the questions will follow it." value={jd} onChange={(e) => setJd(e.target.value)} />
-          </details>
+    <Panel onSubmit={run.submit}>
+      <Part title="The role">
+        <div className="s-pair">
+          <Combobox label="Company" options={COMPANIES} maxLength={80} placeholder="Infosys" value={company} onChange={(e) => setCompany(e.target.value)} error={checked && missing.company ? "Type the company you are preparing for." : undefined} />
+          <Combobox label="Role" options={ROLES} maxLength={80} placeholder="Backend Engineer" value={role} onChange={(e) => setRole(e.target.value)} error={checked && missing.role ? "Type the role you are applying for." : undefined} />
         </div>
+      </Part>
 
-        <div className="space-y-7">
-          <Choice label="Language" value={language} options={LANGUAGES} onChange={setLanguage} />
-          <fieldset>
-            <legend className="mb-1.5 font-medium">Interviewer</legend>
-            <div className="divide-y divide-bodhi-line overflow-hidden rounded-2xl border border-bodhi-line bg-bodhi-surface">
-              {PERSONAS.map((p) => (
-                <div key={p.id} className={`flex items-center gap-2 pr-3 transition-colors ${persona === p.id ? "bg-bodhi-clay-soft" : "hover:bg-bodhi-sunk/50"}`}>
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 py-3 pl-4 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-bodhi-clay-strong">
-                    <input type="radio" name="persona" className="sr-only" checked={persona === p.id} onChange={() => setPersona(p.id)} />
-                    <PersonOrb hue={p.hue} speaking={playing === p.id} className="size-11" />
-                    <span className="min-w-0">
-                      <span className="block font-medium">{p.name} <span className="font-normal text-bodhi-muted max-sm:block">{p.title}</span></span>
-                      <span className="block text-bodhi-muted">{p.style}</span>
-                    </span>
-                  </label>
-                  <button type="button" onClick={() => toggle(p.id, language)} aria-label={playing === p.id ? "Stop" : `Hear ${p.name}`} className="grid size-11 shrink-0 place-items-center rounded-full text-bodhi-clay-strong hover:bg-bodhi-surface">
-                    {playing === p.id ? <Square className="size-4 fill-current" /> : <Volume2 className="size-5" />}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </fieldset>
-          <Choice label="Length" value={quick} options={[{ value: "quick", label: "Quick, about 6 minutes" }, { value: "full", label: "Full, about 45 minutes" }]} onChange={setQuick} />
-          {error && <Problem>{error}</Problem>}
-          <Button type="submit" busy={busy || uploading} className="min-h-13 w-full text-lg">{busy ? "Preparing your questions" : "Continue"}</Button>
+      <Part title="You">
+        <TextField label="Your name" maxLength={60} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} error={checked && missing.name ? "Type your name, so your interviewer can use it." : undefined} />
+        <Group label="Experience"><Segmented full className="w-full" label="Experience" options={EXPERIENCE} value={experience} onChange={setExperience} /></Group>
+        <FileDrop label="Resume" note="optional, so they can ask about it" {...resume} />
+        <div className="relative">
+          <button type="button" className="s-more" aria-expanded={jdOpen} aria-controls="jd" onClick={() => setJdOpen(!jdOpen)}>
+            <Plus aria-hidden />{jdOpen ? "Hide the job description" : jd ? "Show the job description" : "Add the job description"}
+          </button>
+          <div id="jd" className="s-fold" data-open={jdOpen ? "" : undefined}>
+            <div><TextArea label="Job description" note="optional" maxLength={20000} placeholder="Paste it here and the questions will follow it." value={jd} onChange={(e) => setJd(e.target.value)} /></div>
+          </div>
         </div>
-      </form>
-    </Page>
+      </Part>
+
+      <Part title="The interview">
+        <Group label="Language"><Segmented label="Language" options={LANGUAGES} value={language} onChange={setLanguage} /></Group>
+        <div className="grid gap-1.5">
+          <p className="s-label" aria-hidden>Interviewer</p>
+          <Shelf value={persona} onChange={setPersona} language={language} />
+        </div>
+        <Group label="Length">
+          <Segmented full className="w-full" label="Length" options={LENGTHS} value={length} onChange={setLength} />
+          <ol className="s-rounds" aria-label="Rounds, in order">
+            {ROUNDS.map((r) => <li key={r.id} data-off={quick && !r.quick ? "" : undefined}><Nameplate name={r.label} /></li>)}
+          </ol>
+          <p className="c-small c-faint">{quick ? "No coding round in a quick interview." : "DSA is a live coding round. It only comes up for coding roles."}</p>
+        </Group>
+      </Part>
+
+      <End run={run} busyLabel="Preparing your questions" blocked={resume.reading}>
+        <span><strong>{PEOPLE[persona].name}</strong>, {SPOKEN[language]}, about {quick ? 6 : 45} minutes. <span className="s-next">Next, a quick check of your microphone.</span></span>
+      </End>
+    </Panel>
+  );
+}
+
+export default function InterviewSetup() {
+  return (
+    <Frame>
+      <div className="c-stage">
+        <div className="c-col">
+          <h1 className="c-title mt-8 sm:mt-12">Set up your interview</h1>
+          <SetupForm />
+        </div>
+      </div>
+    </Frame>
   );
 }

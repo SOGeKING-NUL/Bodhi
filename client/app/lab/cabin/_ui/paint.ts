@@ -2,7 +2,7 @@ import OPTIONS from "../../_theme/palettes.json";
 
 /* Every colour that is drawn, in one place, so the SVG scenes and the 3D set stay the same room.
    People keep their clothes in both variants. The room changes with the light: a green-walled office by day,
-   the same office at dusk, and at golden hour with the walls gone grey. */
+   the same office at dusk, and at night with the walls gone grey, the window dark and the tube light on. */
 
 /** The people. Seven cloths of one lightness and strength, so nobody shouts. */
 export const PAINT = {
@@ -21,7 +21,7 @@ const DAY = {
   plate: "#FBFEFA", plateBase: "#B7C9B4", plateLine: "#46574C",
   lamp: "#F6B84D", lampHot: "#FFE3A3", shade: "#2E7A4E", shadeDark: "#1F5A38", metal: "#C2954A", metalDark: "#9A7333",
   // the room's furniture: the steel cupboard's enamel, stainless steel, the desk's glass, the plant, sunlight on the floor
-  almirah: "#A3AEA2", almirahShade: "#84907F", tin: "#D9DDD9", glass: "#BFE3D0", plant: "#4C8055", plantLight: "#8DB56E", sun: "#FFF0BF",
+  almirah: "#A3AEA2", almirahShade: "#84907F", tin: "#D9DDD9", glass: "#BFE3D0", plant: "#4C8055", plantLight: "#8DB56E", sun: "#FFF0BF", tube: "#F1F3EF",
 };
 /* Dusk: the sun has gone and the lamp is not yet needed. Softer walls, a mauve sky with the last peach at the roofline. */
 const DUSK: typeof DAY = {
@@ -36,14 +36,14 @@ const DUSK: typeof DAY = {
 };
 const EVENING: typeof DAY = {
   wall: "#5A5F5C", wallLow: "#4B504D", rail: "#6B716D", frame: "#2A2E2B", floor: "#515552",
-  skyHigh: "#8E7A5E", skyLow: "#C8965C", skyEdge: "#F0BE74", skyline: "#4B4A42", lightWarm: "#FFD98A", lightCool: "#FFF1CF",
+  skyHigh: "#22252A", skyLow: "#2E3136", skyEdge: "#4A453F", skyline: "#17191B", lightWarm: "#FFD98A", lightCool: "#FFF1CF",
   desk: "#A87547", deskLip: "#BE8B5C", deskLeg: "#7C5433",
   chair: "#5F8170", chairShade: "#4C6A5B",
   laptop: "#C9D0CA", laptopShade: "#AFB8B1", laptopBase: "#98A29B", keys: "#4C5650", screen: "#242725", codeLine: "#8E9A92",
   paper: "#E9E6DA", paperLine: "#B5B5A3", chai: "#A85B2A",
   plate: "#424744", plateBase: "#1F2321", plateLine: "#B8C0BA",
   lamp: "#F1C272", lampHot: "#FFE6B0", shade: "#3E8A5E", shadeDark: "#2F6D49", metal: "#B8914F", metalDark: "#8A6C3A",
-  almirah: "#757C77", almirahShade: "#5F6661", tin: "#C2C7C3", glass: "#8FB3A1", plant: "#3F6B49", plantLight: "#6F9A5E", sun: "#FFE9C6",
+  almirah: "#757C77", almirahShade: "#5F6661", tin: "#C2C7C3", glass: "#8FB3A1", plant: "#3F6B49", plantLight: "#6F9A5E", sun: "#FFE9C6", tube: "#F2F6F8",
 };
 
 export type SetName = keyof typeof DAY;

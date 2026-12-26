@@ -1,61 +1,13 @@
 @import "tailwindcss";
 
-:root {
-  --bg: #faf6f0;
-  --surface: #fffdfb;
-  --sunk: #f3ece2;
-  --ink: #2b2622;
-  --muted: #6f645b;      /* 5.4:1 on --bg */
-  --line: #e4dacd;
-  --clay: #d97757;       /* the orb, marks and rings */
-  --clay-strong: #ad4e2b; /* anything with words on it: 5.6:1 under white */
-  --clay-soft: #f8e6db;
-}
-
-@theme inline {
-  --color-bodhi-bg: var(--bg);
-  --color-bodhi-surface: var(--surface);
-  --color-bodhi-sunk: var(--sunk);
-  --color-bodhi-ink: var(--ink);
-  --color-bodhi-muted: var(--muted);
-  --color-bodhi-line: var(--line);
-  --color-bodhi-clay: var(--clay);
-  --color-bodhi-clay-strong: var(--clay-strong);
-  --color-bodhi-clay-soft: var(--clay-soft);
-  --font-sans: var(--font-anek), "Nirmala UI", system-ui, sans-serif;
-  --font-serif: var(--font-instrument), Georgia, serif;
-  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
+/* The look lives with the pages: app/(site)/layout.tsx brings the palette and the theme. Only what every page needs is here. */
 @layer base {
   html { -webkit-text-size-adjust: 100%; }
-  body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); line-height: 1.5; }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
   button:not(:disabled), [role="button"], summary, select { cursor: pointer; }
-  :focus-visible { outline: 2px solid var(--clay-strong); outline-offset: 2px; border-radius: 6px; }
-  ::selection { background: var(--clay-soft); }
-  dialog::backdrop { background: rgb(43 38 34 / 0.35); }
+  :focus-visible { border-radius: 6px; }
 }
-
-/* A person's orb when WebGL is not worth it: seats, pickers, the landing page. */
-.orb { border-radius: 9999px; background: radial-gradient(circle at 34% 28%, var(--b) 0%, var(--a) 62%, color-mix(in oklab, var(--a) 82%, black) 100%); }
-
-/* The interviewer: the same orb with light drifting slowly inside. Interview.tsx sets its scale from their voice. */
-.orb-live { position: relative; overflow: hidden; box-shadow: 0 18px 50px -18px color-mix(in oklab, var(--a) 55%, transparent); }
-.orb-live::before, .orb-live::after { content: ""; position: absolute; border-radius: 9999px; filter: blur(22px); }
-.orb-live::before { inset: -12% 30% 38% -8%; background: color-mix(in oklab, var(--b) 75%, white); opacity: 0.85; animation: drift 13s ease-in-out infinite alternate; }
-.orb-live::after { inset: 46% -10% -14% 34%; background: color-mix(in oklab, var(--a) 78%, black); opacity: 0.5; animation: drift 17s ease-in-out infinite alternate-reverse; }
-@keyframes drift { from { transform: translate(0, 0) scale(1); } to { transform: translate(26%, 18%) scale(1.18); } }
-
-/* The one moving thing in a room: whoever is speaking. */
-@keyframes speaking { 0%, 100% { transform: scale(1); } 35% { transform: scale(1.06); } 70% { transform: scale(1.02); } }
-.is-speaking { animation: speaking 1.5s ease-in-out infinite; }
-
-@keyframes settle { from { opacity: 0.35; filter: blur(3px); } to { opacity: 1; filter: none; } }
-.settle { animation: settle 0.35s var(--ease-out-soft); }
-
-@keyframes wait { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

@@ -20,6 +20,15 @@ export const LANGUAGES: { value: Language; label: string }[] = [
   { value: "en", label: "English" }, { value: "hinglish", label: "Hinglish" }, { value: "hi", label: "हिन्दी" },
 ];
 
+/** For a sentence: "about 6 minutes, in Hinglish". */
+export const SPOKEN: Record<Language, string> = { en: "in English", hinglish: "in Hinglish", hi: "in हिन्दी" };
+
+/** The rounds of an interview, in order. Ids and labels match backend/src/state.py. */
+export const ROUNDS = [
+  { id: "intro", label: "Intro", quick: true }, { id: "technical", label: "Technical", quick: true }, { id: "behavioral", label: "Behavioural", quick: true },
+  { id: "dsa", label: "DSA", quick: false }, { id: "project", label: "Project", quick: false }, { id: "wrapup", label: "Wrap-up", quick: true },
+] as const;
+
 export const EXPERIENCE: { value: Experience; label: string }[] = [
   { value: "fresher", label: "Fresher" }, { value: "1-3", label: "1 to 3 years" }, { value: "3-6", label: "3 to 6 years" }, { value: "6+", label: "6+ years" },
 ];

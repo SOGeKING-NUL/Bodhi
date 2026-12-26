@@ -62,12 +62,13 @@ const tube: More = { shape: "tube" }, FACING: V3 = [Math.PI / 2, 0, 0]; // a tub
 
 /* The light. The key stands high at the left front in all three times of day: the side the window and the tube light are on.
    `key` and `sky` are strengths before and after the desk lamp comes on. By day the lamp adds little; at night it lifts the room.
-   `sun` is the patch of sunlight on the floor, `tube` the tube light on the wall, `glow` how much of the wall it lights. */
+   `sun` is the patch of sunlight on the floor, `tube` the tube light on the wall, `blob` the soft shadow under what stands on the floor,
+   and `lit` how far the desk lamp is already on when the scene opens: at dusk somebody has just switched it on. */
 export const KEY_FROM: V3 = [-3.4, 8, 4.8];
 export const LIGHT = {
-  light: { cool: "#FFFAF0", warm: "#FFF7E8", key: [1.7, 2.0], sky: [1.5, 1.7], over: "#F4FAF6", under: "#DDE3D6", pool: 0.5, wedge: 0.5, sun: 0.62, tube: 0, blob: 0.2 },
-  dusk: { cool: "#E9E6F0", warm: "#FFEBCB", key: [1.0, 1.75], sky: [2.0, 2.2], over: "#EFEAF2", under: "#D8D5D2", pool: 0.72, wedge: 0.6, sun: 0, tube: 0, blob: 0.26 },
-  dark: { cool: "#EEF2EE", warm: "#FFE9C6", key: [1.5, 2.2], sky: [1.55, 2.3], over: "#EDEFEC", under: "#CFCCC4", pool: 0.85, wedge: 0.5, sun: 0, tube: 1, blob: 0.3 },
+  light: { cool: "#FFFAF0", warm: "#FFF7E8", key: [1.7, 2.0], sky: [1.5, 1.7], over: "#F4FAF6", under: "#DDE3D6", pool: 0.5, wedge: 0.5, sun: 0.62, tube: 0, blob: 0.2, lit: 0 },
+  dusk: { cool: "#E9E6F0", warm: "#FFEBCB", key: [1.0, 1.75], sky: [2.0, 2.2], over: "#EFEAF2", under: "#D8D5D2", pool: 0.72, wedge: 0.6, sun: 0, tube: 0, blob: 0.26, lit: 0.4 },
+  dark: { cool: "#EEF2EE", warm: "#FFE9C6", key: [1.5, 2.2], sky: [1.55, 2.3], over: "#EDEFEC", under: "#CFCCC4", pool: 0.85, wedge: 0.5, sun: 0, tube: 1, blob: 0.3, lit: 0 },
 } as const;
 
 /* The brief asks for an 8 m floor and 4.2 m walls. That much empty floor pushed the figures down to a few pixels
@@ -155,7 +156,7 @@ const WALLS: Part[] = [
   box([0.86, 1.2, B], [1.08, 1.44, B + 0.03], "bone"),
   ...[0, 1, 2].map((k) => box([0.885 + 0.05 * k, 1.34, B + 0.03], [0.915 + 0.05 * k, 1.4, B + 0.038], "paper", tiny)),
   at([1.03, 1.27, B + 0.042], [0.06, 0.024, 0.06], "gadget", { ...tube, turn: FACING, fine: true }),
-  box([0.957, 1.44, B], [0.983, WALL_H, B + 0.012], "bone", { ease: 0.003, fine: true }),
+  box([0.957, 1.44, B], [0.983, WALL_H, B + 0.012], "rail", { ease: 0.003, fine: true }),
   // door frame, and the clock over it
   box([DOOR.x0 - 0.09, 0, B], [DOOR.x0, DOOR.h + 0.09, B + 0.03], "deskLeg", wood),
   box([DOOR.x1, 0, B], [DOOR.x1 + 0.09, DOOR.h + 0.09, B + 0.03], "deskLeg", wood),
@@ -187,13 +188,15 @@ const FURNITURE: Part[] = [
   at([L + 0.26, 0.85, -0.72], [0.15, 0.22, 0.15], "tin", { ...tube, kind: "steel", taper: 0.8 }),
   at([L + 0.26, 0.972, -0.72], [0.115, 0.025, 0.115], "tin", { shape: "dome", kind: "steel", fine: true }),
   at([L + 0.3, 0.785, -0.5], [0.07, 0.09, 0.07], "tin", { ...tube, kind: "steel", taper: 1.2, fine: true }),
-  // the steel cupboard in the corner: two doors with pressed panels, a handle, and what gets kept on top of one
+  // the steel cupboard in the corner: two doors, each with two pressed panels (a dark line round a raised field), a handle, and what gets kept on top of one
   box([AL.x0 + 0.03, 0, AL.z0 + 0.03], [AL.x1 - 0.03, 0.08, AL.z1 - 0.03], "almirahShade", steel),
   box([AL.x0, 0.08, AL.z0], [AL.x1, AL.h, AL.z1], "almirah", { kind: "steel", ease: 0.012 }),
   ...[AL.x0 + 0.02, (AL.x0 + AL.x1) / 2 + 0.006].flatMap((x): Part[] => [
     box([x, 0.12, AL.z1], [x + 0.424, AL.h - 0.04, AL.z1 + 0.012], "almirah", steel),
-    box([x + 0.06, 1.02, AL.z1 + 0.012], [x + 0.364, AL.h - 0.12, AL.z1 + 0.015], "almirahShade", { kind: "steel", ease: 0.002, fine: true }),
-    box([x + 0.06, 0.2, AL.z1 + 0.012], [x + 0.364, 0.9, AL.z1 + 0.015], "almirahShade", { kind: "steel", ease: 0.002, fine: true }),
+    ...[[0.2, 0.9], [1.02, AL.h - 0.12]].flatMap(([y0, y1]): Part[] => [
+      box([x + 0.06, y0, AL.z1 + 0.012], [x + 0.364, y1, AL.z1 + 0.014], "almirahShade", { ease: 0, fine: true }),
+      box([x + 0.068, y0 + 0.008, AL.z1 + 0.014], [x + 0.356, y1 - 0.008, AL.z1 + 0.017], "almirah", { kind: "steel", ease: 0.003, fine: true }),
+    ]),
   ]),
   box([-2.69, 0.92, AL.z1 + 0.012], [-2.655, 1.0, AL.z1 + 0.02], "tin", { kind: "steel", fine: true }),
   box([-2.69, 0.95, AL.z1 + 0.02], [-2.58, 0.972, AL.z1 + 0.036], "tin", { kind: "steel", fine: true }),

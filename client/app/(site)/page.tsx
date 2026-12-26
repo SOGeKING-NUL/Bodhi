@@ -21,7 +21,7 @@ const RULES = [
 export default function Landing() {
   return (
     <>
-      <Header home={START} href="/" />
+      <Header home={START} />
       <main>
         <div id="scene"><Hero start={START} /></div>
         <div className="cl-rest">

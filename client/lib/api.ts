@@ -67,7 +67,7 @@ export interface SessionInfo {
   title: string;
   status: "live" | "ended" | "expired";
   started: boolean;
-  setup: { name?: string; company?: string; role?: string; persona?: string; language?: Language; topic?: string; minutes?: number };
+  setup: { name?: string; company?: string; role?: string; persona?: string; quick?: boolean; language?: Language; topic?: string; minutes?: number };
 }
 
 type Point = { point: string; detail: string };

@@ -1,38 +1,89 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
-import { Discussion } from "@/components/Discussion";
-import { Interview } from "@/components/Interview";
-import { PreFlight } from "@/components/PreFlight";
-import { buttonClass, Page, Problem } from "@/components/ui";
+import { ButtonLink, HoldKey, Skeleton, SkeletonBar } from "@/app/lab/cabin/_ui";
+import { Frame } from "@/components/Frame";
+import { AtDesk, Words } from "@/components/report/AtDesk";
+import { morph } from "@/components/screen";
+import { Check } from "@/components/session/Check";
+import { Discussion } from "@/components/session/Discussion";
+import { Interview } from "@/components/session/Interview";
+import { useCall } from "@/components/session/useCall";
+import type { Ready } from "@/components/session/useDevices";
 import { getSession, type SessionInfo } from "@/lib/api";
-import { useRoom } from "@/lib/live";
+import { personaOf, SPOKEN } from "@/lib/data";
 
-/** Checks first, then the room. Nothing is recorded or sent until they press join. */
-export default function Session({ params }: { params: Promise<{ id: string }> }) {
+/** The one control of a discussion, to try before it counts. */
+function TryKey() {
+  const [holding, setHolding] = useState(false);
+  return (
+    <div className="k-hold">
+      <div className="grid gap-1">
+        <h2 className="k-name"><span className="c-fine">Hold the space bar to speak</span><span className="c-coarse">Hold the button to speak</span></h2>
+        <p className="c-muted">Let go when you are done. If someone else is talking you cut them off, so choose your moment. When the moderator opens the floor, you have a few seconds to go first. Try it here.</p>
+      </div>
+      <HoldKey holding={holding} onHold={setHolding} />
+    </div>
+  );
+}
+
+/** What they are about to join, in one line. */
+function about({ kind, title, started, setup: s }: SessionInfo) {
+  const spoken = s.language ? `, ${SPOKEN[s.language]}` : "";
+  if (kind === "gd") return `“${title}” ${s.minutes ? `${s.minutes} minutes` : "A discussion"}${spoken}, with three other candidates and a moderator.`;
+  return `${title}, with ${personaOf(s.persona).name}${spoken}.${started ? " You carry on where you stopped." : s.quick == null ? "" : ` About ${s.quick ? 6 : 45} minutes.`}`;
+}
+
+/** The check first, then the room. */
+function Session({ info }: { info: SessionInfo }) {
+  const call = useCall(info);
+  const [camera, setCamera] = useState<MediaStream | null>(null);
+  const [inside, setInside] = useState(false);
+  useEffect(() => () => camera?.getTracks().forEach((t) => t.stop()), [camera]);
+
+  const gd = info.kind === "gd";
+  if (inside) return gd ? <Discussion info={info} call={call} camera={camera} /> : <Interview info={info} call={call} camera={camera} />;
+  const enter = ({ mic, camera: stream }: Ready) => {
+    call.join(mic); // inside the click, or the browser keeps the sound off
+    morph(() => { setCamera(stream); setInside(true); scrollTo(0, 0); });
+  };
+  return (
+    <Frame>
+      <Check title={info.started ? "Ready to carry on?" : "Quick check before you join"} about={about(info)} join={info.started ? "Rejoin" : gd ? "Join the discussion" : "Start the interview"} onJoin={enter}>
+        {gd && <TryKey />}
+      </Check>
+    </Frame>
+  );
+}
+
+const Waiting = () => (
+  <div className="c-stage" role="status" aria-label="Loading">
+    <div className="mx-auto grid max-w-[560px] gap-8 pt-8 sm:pt-12">
+      <Skeleton loading skeleton={
+        <div className="grid gap-8">
+          <div className="grid gap-4"><SkeletonBar w="80%" h={40} /><SkeletonBar w="60%" h={16} /></div>
+          <div className="c-panel grid gap-6 p-6"><SkeletonBar h={116} /><SkeletonBar w="70%" h={16} /><SkeletonBar h={56} /></div>
+        </div>
+      } />
+    </div>
+  </div>
+);
+
+export default function SessionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
   const [info, setInfo] = useState<SessionInfo | null>(null);
   const [error, setError] = useState("");
-  const [inside, setInside] = useState(false);
-  const [camera, setCamera] = useState<MediaStream | null>(null);
-  const live = useRoom(id, { holdToTalk: info?.kind === "gd" });
 
   useEffect(() => {
     getSession(id).then((s) => {
       if (s.status === "ended") router.replace(`/report/${id}`);
-      else if (s.status === "expired") setError("This session was left more than two hours ago, so it can't be resumed.");
+      else if (s.status === "expired") setError("It was left more than two hours ago, so it can't be resumed.");
       else setInfo(s);
     }, (e) => setError(e.status === 404 ? "We can't find this session." : e.message));
   }, [id, router]);
-  useEffect(() => () => camera?.getTracks().forEach((t) => t.stop()), [camera]);
 
-  if (error) return <Page><div className="mt-16 space-y-5"><Problem>{error}</Problem><Link href="/home" className={buttonClass("quiet")}>Back to home</Link></div></Page>;
-  if (!info) return <Page><div className="mt-16 h-64 animate-pulse rounded-2xl bg-bodhi-sunk" aria-label="Loading" /></Page>;
-  // Joining happens inside the click, or the browser keeps the sound off.
-  if (!inside) return <PreFlight info={info} onReady={(r) => { setCamera(r.camera); setInside(true); void live.join(r.mic); }} />;
-  const Live = info.kind === "gd" ? Discussion : Interview;
-  return <Live info={info} live={live} camera={camera} />;
+  if (error) return <Frame><AtDesk><Words role="alert" title="You can't join this one" text={error}><ButtonLink href="/home" kind="secondary">Back to home</ButtonLink></Words></AtDesk></Frame>;
+  return info ? <Session key={info.id} info={info} /> : <Frame><Waiting /></Frame>;
 }

@@ -28,7 +28,7 @@
   .pp-part > header { display: grid; gap: 8px; max-width: 62ch; margin-bottom: 24px; }
   .pp-figure + .pp-figure { margin-top: 40px; }
   .pp-sheet { aspect-ratio: 2 / 1; }
-  .pp-faces { aspect-ratio: 2.4 / 1; }
+  .pp-faces { aspect-ratio: 3 / 1; }
   /* The names stand under the figures: the stage sets them a fixed share of its width apart. */
   .pp-names { display: grid; margin: 8px auto 0; text-align: center; font-size: .875rem; line-height: 1.4; color: var(--text-2); }
   .pp-names[data-n="4"] { width: 90.9%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -41,7 +41,6 @@
   .pp-treats .pp-letter { display: flex; align-items: baseline; gap: 10px; max-width: none; margin-bottom: 6px; font: 680 semi-expanded 1.5rem/1.2 var(--display); color: var(--text); }
   .pp-letter span { font: 500 .875rem/1.4 var(--body, inherit); color: var(--text-2); }
   .pp-aside { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); column-gap: 32px; align-items: end; }
-  .pp-aside .pp-faces { aspect-ratio: 2.4 / 1; }
   .pp-small { justify-self: center; width: min(100%, 260px); aspect-ratio: 1.2 / 1; }
   .pp-aside figcaption { grid-column: 1 / -1; margin-top: 8px; }
 

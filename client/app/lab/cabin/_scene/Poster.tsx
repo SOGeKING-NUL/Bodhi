@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { PAINT, SET, type SetName } from "../_ui/paint";
-import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, GLASS, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, ROOM, ROOM_PARTS, STANDING, SUN, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
+import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, GLASS, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
 import { frameAt } from "./timeline";
 
 /* Shot A at p = 0, drawn as SVG from the same parts and through the same camera as the 3D set,
@@ -33,14 +33,19 @@ type Face = "top" | "z" | "x" | "shadow" | "flat";
 const linear = (hex: string) => [1, 3, 5].reduce((sum, i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return sum + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) / 3; }, 0);
 const SUNWARD = unit(KEY_FROM);
 const shades = (l: (typeof LIGHT)[keyof typeof LIGHT]) => {
-  const face = (n: V3, key = 1) => Math.min(100, (100 * (key * l.key[0] * linear(l.cool) * Math.max(0, dot(n, SUNWARD)) + l.sky[0] * (linear(l.under) + (linear(l.over) - linear(l.under)) * (0.5 + 0.5 * n[1])))) / Math.PI).toFixed(1);
-  return `--f-top:${face([0, 1, 0])}%;--f-z:${face([0, 0, 1])}%;--f-x:${face([1, 0, 0])}%;--f-shadow:${face([0, 1, 0], 0)}%;--sun:${l.sun}`;
+  const at = (k: readonly number[]) => k[0] + (k[1] - k[0]) * l.lit, tint = linear(l.cool) + (linear(l.warm) - linear(l.cool)) * l.lit;
+  const face = (n: V3, key = 1) => Math.min(100, (100 * (key * at(l.key) * tint * Math.max(0, dot(n, SUNWARD)) + at(l.sky) * (linear(l.under) + (linear(l.over) - linear(l.under)) * (0.5 + 0.5 * n[1])))) / Math.PI).toFixed(1);
+  return `--f-top:${face([0, 1, 0])}%;--f-z:${face([0, 0, 1])}%;--f-x:${face([1, 0, 0])}%;--f-shadow:${face([0, 1, 0], 0)}%;--sun:${l.sun};--pool:${l.pool * l.lit}`;
 };
 const SHADES = `.cs-scene{${shades(LIGHT.light)}}[data-theme="dusk"] .cs-scene{${shades(LIGHT.dusk)}}[data-theme="dark"] .cs-scene{${shades(LIGHT.dark)}}`;
 const tone = (name: Tone) => (name in PAINT ? PAINT[name as keyof typeof PAINT] : SET[name as SetName]);
 
 function Poly({ points, fill, face = "flat", opacity }: { points: V3[]; fill: string; face?: Face; opacity?: number | string }) {
   return <polygon className={face[0]} points={points.map(spot).join(" ")} style={{ "--c": fill, opacity } as CSSProperties} />;
+}
+/** A part's faces. They share its colour, so it is written once. */
+function Faces({ of }: { of: Solid }) {
+  return <g style={{ "--c": of.faces[0]?.fill } as CSSProperties}>{of.faces.map((f, k) => <polygon key={k} className={f.face[0]} points={f.points.map(spot).join(" ")} />)}</g>;
 }
 
 /* A part as the camera sees it: the faces turned towards it, and the box it fills, for putting the parts in order. */
@@ -118,7 +123,9 @@ const OPENING: Part[] = [
   ...place([...LAPTOP_BASE, { min: [-LAPTOP.w / 2, LAPTOP.base, -LAPTOP.d / 2], max: [LAPTOP.w / 2, LAPTOP.base + LAPTOP.lid, LAPTOP.d / 2], color: "laptop" }], [LAPTOP.x, DESK_Y, LAPTOP.z0]),
   ...place(DOOR_PARTS, [DOOR.x0, 0, DOOR.z + DOOR.thick / 2]),
 ].filter(drawn);
-const SOLIDS = inOrder(OPENING);
+// what would be a few pixels across is left to the 3D set
+const SOLIDS = inOrder(OPENING).filter((s) => s.faces.length === 1 || s.box[2] - s.box[0] > 0.0035 || s.box[3] - s.box[1] > 0.0035);
+const SHELL = ROOM_PARTS.map(solid);
 // only what is big enough to throw a shadow you would miss
 const SHADOWS = SOLIDS.filter((s) => s.hi[1] > 0.3 && s.hi[0] - s.lo[0] > 0.1 && s.hi[2] - s.lo[2] > 0.1).map((s) => shadowOf(s.all));
 
@@ -132,11 +139,13 @@ export function Poster({ gone }: { gone?: boolean }) {
         <Poly fill={SET.skyLow} points={pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y0 + 0.55)} />
         <Poly fill={SET.skyline} points={pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2)} />
         <Poly fill={SET.skyline} points={pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5)} />
-        {ROOM_PARTS.flatMap((part, i) => solid(part).faces.map((f, k) => <Poly key={`${i}-${k}`} {...f} />))}
+        {SHELL.map((s, i) => <Faces key={i} of={s} />)}
         <g className="cs-poster-shade">{SHADOWS.map((points, i) => <Poly key={i} fill={SET.floor} face="shadow" points={points} />)}</g>
         {[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => <Poly key={a} fill={SET.sun} opacity="calc(var(--sun) * .7)" points={[fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)]} />)}
-        {SOLIDS.flatMap((s, i) => s.faces.map((f, k) => <Poly key={`${i}-${k}`} {...f} />))}
+        {SOLIDS.map((s, i) => <Faces key={i} of={s} />)}
         <Poly fill={SET.glass} face="top" opacity={0.34} points={[[GLASS.min[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.max[2]], [GLASS.min[0], DESK_Y, GLASS.max[2]]]} />
+
+        <Poly fill={SET.lamp} opacity="calc(var(--pool) * .55)" points={ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1])} />
 
         <Poly fill={PAINT.frames} face="z" points={ring([CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045], 0.165, [1, 0, 0], [0, 1, 0])} />
         <Poly fill={SET.paper} face="z" points={ring([CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045], 0.145, [1, 0, 0], [0, 1, 0])} />

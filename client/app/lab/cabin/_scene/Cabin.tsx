@@ -80,14 +80,16 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
   useEffect(() => {
     let made: CanvasTexture[] = [];
     let gone = false;
-    pageFonts().then((f) => {
+    // The room is whole without what is written in it, and the laptop opens late: so this waits until the browser has a moment after the first frame.
+    const draw = (f: Awaited<ReturnType<typeof pageFonts>>) => {
       if (gone) return;
       const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock");
       const next = { sheet: artTexture("Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock) : null };
       made = Object.values(next).filter((t) => t !== null);
       setArt(next);
       invalidate();
-    });
+    };
+    pageFonts().then((f) => ("requestIdleCallback" in window ? requestIdleCallback(() => draw(f), { timeout: 1500 }) : setTimeout(() => draw(f), 250)));
     return () => { gone = true; made.forEach((t) => t.dispose()); };
   }, [invalidate, theme, SET, canvas, width]); // the screen copies the mock, so it is drawn again when the layout changes
   const soft = useMemo(() => ({ pool: poolTexture(), blob: blobTexture(), sun: sunTexture() }), []);
@@ -114,10 +116,11 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
     const p = progress.current, f = frameAt(p);
     const t = still ? 0 : clock.elapsedTime;
     if (!key.current || !sky.current || !door.current || !priya.current || !sway.current || !weight.current || !herShade.current || !herChair.current || !yourChair.current || !laptop.current || !lid.current) return;
-    key.current.color.lerpColors(cool, warm, f.lamp);
-    key.current.intensity = mix(light.key[0], light.key[1], f.lamp);
-    sky.current.intensity = mix(light.sky[0], light.sky[1], f.lamp);
-    shade.current?.emissive.set(SET.shade).multiplyScalar(0.45 * f.lamp);
+    const lamp = mix(light.lit, 1, f.lamp);
+    key.current.color.lerpColors(cool, warm, lamp);
+    key.current.intensity = mix(light.key[0], light.key[1], lamp);
+    sky.current.intensity = mix(light.sky[0], light.sky[1], lamp);
+    shade.current?.emissive.set(SET.shade).multiplyScalar(0.45 * lamp);
     door.current.rotation.y = f.door;
     if (wedge.current) wedge.current.opacity = light.wedge * Math.min(1, -f.door / 1.2);
     // Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does.
@@ -142,8 +145,8 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
     laptop.current.rotation.y = f.laptopTurn;
     lid.current.rotation.x = -f.lid;
     screen.current?.color.setScalar(mix(0.1, 1, f.screen));
-    if (pool.current) pool.current.opacity = light.pool * f.lamp;
-    bulb.current?.color.lerpColors(bulbOff, bulbOn, f.lamp);
+    if (pool.current) pool.current.opacity = light.pool * lamp;
+    bulb.current?.color.lerpColors(bulbOff, bulbOn, Math.min(1, lamp * 1.6));
     if (lit.current?.visible) {
       LIT.forEach((l, i) => lit.current?.setColorAt(i, glint.lerpColors(dim, l.warm ? litWarm : litCool, 0.62 + 0.38 * Math.sin(t * (0.45 + (i % 5) * 0.11) + i * 2.1))));
       if (lit.current.instanceColor) lit.current.instanceColor.needsUpdate = true;
@@ -171,12 +174,12 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
       {/* the tube light, and at night its glow on the wall */}
       <mesh position={[-ROOM + 0.066, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.019, 0.019, TUBE.z1 - TUBE.z0, 10]} />
-        <meshLambertMaterial color={SET.paper} emissive={SET.lightCool} emissiveIntensity={light.tube} />
+        <meshLambertMaterial color={SET.tube} emissive={SET.tube} emissiveIntensity={light.tube} />
       </mesh>
       {light.tube > 0 && (
         <mesh position={[-ROOM + 0.05, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[0, Math.PI / 2, 0]} renderOrder={5}>
           <planeGeometry args={[(TUBE.z1 - TUBE.z0) * 1.7, 1]} />
-          <meshBasicMaterial map={soft.pool} color={SET.lightCool} transparent opacity={0.4 * light.tube} depthWrite={false} blending={AdditiveBlending} />
+          <meshBasicMaterial map={soft.pool} color={SET.tube} transparent opacity={0.4 * light.tube} depthWrite={false} blending={AdditiveBlending} />
         </mesh>
       )}
 

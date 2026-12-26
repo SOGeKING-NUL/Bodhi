@@ -33,6 +33,8 @@ export function loudness(pcm: ArrayBuffer): number {
 
 export class Mic {
   onChunk: (pcm: ArrayBuffer) => void = () => {};
+  /** 0..1 loudness of the last tenth of a second. */
+  level = 0;
   private ctx?: AudioContext;
   private stream?: MediaStream;
 
@@ -45,7 +47,7 @@ export class Mic {
     await ctx.audioWorklet.addModule(url);
     URL.revokeObjectURL(url);
     const node = new AudioWorkletNode(ctx, "mic", { numberOfOutputs: 0 });
-    node.port.onmessage = (e) => this.onChunk(e.data as ArrayBuffer);
+    node.port.onmessage = (e) => { const pcm = e.data as ArrayBuffer; this.level = loudness(pcm); this.onChunk(pcm); };
     ctx.createMediaStreamSource(this.stream).connect(node);
     await ctx.resume();
   }

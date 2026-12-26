@@ -1,0 +1,39 @@
+/* The report: the evaluation sheet, with the person who marked it beside it and the two things to do next. */
+.t-cabin {
+  .ev-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; padding-top: 8px; reading-flow: grid-order; }
+  .ev-rail { display: contents; }
+  .ev-by { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 16px; }
+  .ev-by .c-heading { font-size: 1.25rem; }
+  .ev-by .c-small { margin-top: 2px; }
+  .ev-figure { view-transition-name: cabin-scene; }
+  .ev-figure .c-scene { border-radius: var(--r-control); }
+  .ev-sheets { min-width: 0; }
+  .ev-sheets .sheet { max-width: none; }
+  .ev-sheets .sheet--slip { max-width: none; }
+  .ev-sheets .ev-cover { view-transition-name: cabin-sheet; }
+  .ev-go { order: 1; display: grid; gap: 14px; margin-top: 12px; }
+
+  @media (min-width: 1140px) {
+    .ev-page { grid-template-columns: minmax(0, 1fr) 272px; align-items: start; gap: 40px; }
+    .ev-rail { grid-area: 1 / 2; position: sticky; top: 24px; display: grid; gap: 24px; }
+    .ev-by { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .ev-by .c-heading { font-size: 1.5rem; }
+    .ev-sheets { grid-area: 1 / 1; }
+    .ev-go { order: 0; margin-top: 0; }
+  }
+
+  /* Only when it was just handed over: the rest of the set comes up under the sheet that lifted. */
+  .ev-page[data-handed] :is(.ev-sheets .set > :not(.ev-cover), .ev-by > :last-child, .ev-go) { animation: cabin-fade 320ms 260ms var(--ease) backwards; }
+  @media (prefers-reduced-motion: reduce) {
+    .ev-page[data-handed] :is(.ev-sheets .set > :not(.ev-cover), .ev-by > :last-child, .ev-go) { animation: none; }
+    .ev-page[data-handed] { animation: cabin-fade 180ms linear; }
+  }
+
+  /* Save as PDF: the sheets alone, in ink on white. the paper's own print rules do the rest. */
+  @media print {
+    .c-shell-bar, .ev-rail { display: none; }
+    .c-shell-main { padding: 0; }
+    .ev-page { display: block; padding: 0; max-width: none; }
+    .ev-cover { padding-top: 0 !important; }
+  }
+}

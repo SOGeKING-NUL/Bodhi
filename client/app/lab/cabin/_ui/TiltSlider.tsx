@@ -33,8 +33,8 @@ export function TiltSlider({ label, value, onChange, onSlide, min = 0, max = 100
   const nearest = (at: number) => min + Math.round((within(at) * (max - min)) / step) * step;
 
   const f = useMotionValue(place(value));
-  const x = useTransform(f, (at) => `${within(at) * 100}%`);
-  const fill = useTransform(f, (at) => `${(within(at) - 1) * 100}%`);
+  // The fill and the run that carries the thumb both hang back from the far end, so nothing ever sticks out past it.
+  const x = useTransform(f, (at) => `${(within(at) - 1) * 100}%`);
   const rotate = useSpring(useTransform(useVelocity(f), [-1.6, 0, 1.6], [-14, 0, 14]), SETTLE);
 
   // Where the pointer is along the track, and how far the thumb is from it: the grip if it was taken by the thumb, or a gap that closes.
@@ -87,7 +87,7 @@ export function TiltSlider({ label, value, onChange, onSlide, min = 0, max = 100
       <label htmlFor={id}>{label}</label>
       <div className="c-slider-track" onPointerDown={take} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop}>
         <input ref={input} id={id} type="range" min={min} max={max} step={step} defaultValue={value} aria-valuetext={format(value)} onChange={(e) => go(Number(e.target.value), CATCH)} />
-        <span className="c-slider-rail"><motion.span style={{ x: fill }} /></span>
+        <span className="c-slider-rail"><motion.span style={{ x }} /></span>
         <motion.span className="c-slider-run" style={{ x }} aria-hidden>
           <span className="c-slider-thumb" />
           <motion.span ref={tag} className="c-slider-tag" style={{ rotate: still ? 0 : rotate, minWidth: `${Math.max(format(min).length, format(max).length)}ch` }}>{format(value)}</motion.span>
