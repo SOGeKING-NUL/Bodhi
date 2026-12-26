@@ -60,7 +60,7 @@ async def build_gd_report(session: dict) -> dict:
         "summarised": bool(session.get("summarised")),
     }
     base = {
-        "kind": "gd", "name": setup["name"], "topic": setup["topic"], "minutes": round(session.get("elapsed", 0) / 60),
+        "kind": "gd", "name": setup.get("full_name") or setup["name"], "topic": setup["topic"], "minutes": round(session.get("elapsed", 0) / 60),
         "with": ", ".join(PEERS[k]["name"] for k in setup["peers"]), "stats": stats, "speaking": speaking(mine),
         "attention": attention(session.get("events", [])),
         "transcript": [{"who": "you" if t["who"] == "you" else names[t["who"]], "text": t["text"]} for t in turns],

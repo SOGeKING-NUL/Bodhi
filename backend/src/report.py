@@ -139,7 +139,7 @@ async def build_interview_report(session: dict) -> dict:
     )
     who = persona(setup["persona"])
     return {
-        "kind": "interview", "name": setup["name"], "company": setup["company"], "role": setup["role"],
+        "kind": "interview", "name": setup.get("full_name") or setup["name"], "company": setup["company"], "role": setup["role"],
         "with": f"{who['name']}, {who['title']}", "minutes": round(session.get("elapsed", 0) / 60),
         "overall_score": overall, "band": band(overall), **narrative.model_dump(),
         "rounds": rounds, "questions": questions, "speaking": delivery,

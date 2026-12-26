@@ -65,7 +65,7 @@ async def create_interview(body: InterviewSetup, user_id: UserId, storage: Stora
         raise HTTPException(422, "Unknown interviewer")
     profile = await asyncio.to_thread(storage.get_profile, user_id)
     setup = {
-        **body.model_dump(exclude={"use_resume"}), "name": body.name.split()[0],
+        **body.model_dump(exclude={"use_resume"}), "name": body.name.split()[0], "full_name": " ".join(body.name.split()),  # spoken to by first name; the sheet carries the whole name
         "resume": profile["professional_summary"] if body.use_resume and profile["has_resume"] else {},
     }
     state = new_state(setup)
@@ -84,7 +84,7 @@ async def create_interview(body: InterviewSetup, user_id: UserId, storage: Stora
 
 @router.post("/discussions", status_code=201)
 async def create_discussion(body: DiscussionSetup, user_id: UserId, storage: Storage, store: Store):
-    setup = {**body.model_dump(), "name": body.name.split()[0], "peers": pick_peers()}
+    setup = {**body.model_dump(), "name": body.name.split()[0], "full_name": " ".join(body.name.split()), "peers": pick_peers()}
     session = {"id": new_id(), "kind": "gd", "user_id": user_id, "setup": setup, "turns": [], "elapsed": 0.0}
     await asyncio.to_thread(
         storage.create_session, session["id"], kind="gd", title=body.topic,

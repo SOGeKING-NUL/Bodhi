@@ -1,5 +1,7 @@
 """Draws the page background: a mosaic (terrazzo) floor, the kind in every college corridor.
-One seamless SVG tile per variant, into public/tex/. Run: python scripts/mosaic.py"""
+One seamless SVG tile per variant, into public/tex/. Run: python scripts/mosaic.py
+All chips of one colour are one path. The browser draws the whole tile again for every piece of the page it paints, and 894 paths
+of their own took it 10 ms and more each time; four take less than one. They are the same picture, because chips never touch."""
 import math, random
 
 SIZE = 720
@@ -23,7 +25,7 @@ def chip(rng, r):
 
 def tile(variant):
     rng = random.Random(7)  # the same floor in both variants
-    placed, out = [], []
+    placed, paths = [], {}  # paths: for each colour, the outlines of its chips
     fills = [f'fill="{f}" fill-opacity="{o}"' for f, o, share in CHIPS[variant] for _ in range(round(share * 100))]
     for _ in range(6000):
         r = rng.choice([3, 3, 4, 4, 5, 6, 7, 9, 13]) * rng.uniform(.85, 1.15)
@@ -35,8 +37,8 @@ def tile(variant):
         for dx in (-SIZE, 0, SIZE):
             for dy in (-SIZE, 0, SIZE):
                 if -r * 1.2 <= x + dx <= SIZE + r * 1.2 and -r * 1.2 <= y + dy <= SIZE + r * 1.2:
-                    out.append(f'<path {fill} d="M' + "L".join(f"{x + dx + px:.1f} {y + dy + py:.1f}" for px, py in pts) + 'Z"/>')
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">' + "".join(out) + "</svg>"
+                    paths[fill] = paths.get(fill, "") + "M" + "L".join(f"{x + dx + px:.1f} {y + dy + py:.1f}" for px, py in pts) + "Z"
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">' + "".join(f'<path {fill} d="{d}"/>' for fill, d in paths.items()) + "</svg>"
     open(f"public/tex/mosaic-{variant}.svg", "w", encoding="utf8", newline="\n").write(svg)
     print(variant, len(placed), "chips,", len(svg) // 1024, "KB")
 
