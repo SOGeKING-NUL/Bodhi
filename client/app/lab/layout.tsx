@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { notFound } from "next/navigation";
 import { PalettePicker } from "./_theme/PalettePicker";
 import "./_theme/palette.css";
 import "./_theme/palettes.css";
@@ -13,6 +14,8 @@ var p=new URLSearchParams(location.search).get("palette");if(!p){try{p=localStor
 if(!p)p="kajal";if(/^[a-z]+$/.test(p)&&p!=="green")r.dataset.palette=p})()`;
 
 export default function LabLayout({ children }: { children: ReactNode }) {
+  // The lab shows made-up people and scores, so a production build leaves it out unless NEXT_PUBLIC_LAB=1 (the local review copy sets it).
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_LAB !== "1") notFound();
   return (
     <div data-lab="" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: FIRST }} />
