@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { INTERVIEW_REPORT as R, INTERVIEW_REPORT_DATE } from "../_data";
 import { Label, Paper, Sheet } from "../_paper/sheet";
-import { ButtonLink, Nameplate, Peg } from "../_ui";
+import { ButtonLink, Nameplate, Peg, PicturesReady, useNear } from "../_ui";
 import { Cover } from "../report/_parts/EvaluationSheet";
 import { Press } from "../report/_parts/Press";
 
@@ -12,7 +12,8 @@ const ASKED = R.questions?.find((q) => q.topic === "Your part");
 
 /** Section 4: Priya across the desk, and the first sheet of a report, which she stamps when you get to it. `example` is the whole of that report. */
 export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
-  const desk = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLElement>(null), desk = useRef<HTMLDivElement>(null);
+  const near = useNear(root);
   const [stamped, setStamped] = useState(false);
   useEffect(() => {
     const mark = desk.current?.querySelector(".ev-score");
@@ -22,13 +23,13 @@ export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
     return () => watch.disconnect();
   }, []);
   return (
-    <section className="cl-notes" aria-labelledby="cl-notes">
+    <section ref={root} className="cl-notes" aria-labelledby="cl-notes">
       <div className="c-stage">
         <h2 id="cl-notes" className="c-title">Then she stamps your sheet.</h2>
         <p className="c-lead">After every session your grade arrives as a stamp on your evaluation sheet, with what to change first and a stronger version of each answer.</p>
       </div>
 
-      <div className="cl-marker"><Peg who="priya" size={120} state={stamped ? "idle" : "thinking"} /></div>
+      <div className="cl-marker"><PicturesReady value={near}><Peg who="priya" size={120} state={stamped ? "idle" : "thinking"} /></PicturesReady></div>
       <div ref={desk} className="cl-desk">
         <div className="c-stage">
           <Nameplate name="Priya Sharma" />
@@ -54,7 +55,7 @@ export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
               </Paper>
             </Press>
           </div>
-          <ButtonLink href={example} kind="secondary">Read the whole example</ButtonLink>
+          <ButtonLink href={example} prefetch={false} kind="secondary">Read the whole example</ButtonLink>
         </div>
       </div>
     </section>

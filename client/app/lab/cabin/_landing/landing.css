@@ -8,6 +8,9 @@
 
   /* ---------- the sections after the scene ---------- */
   .cl-rest { --bleed: calc(50% - 50vw); --wood: var(--s-desk); --wood-lip: var(--s-deskLip); --wood-leg: var(--s-deskLeg); display: grid; grid-template-columns: minmax(0, 1fr); gap: 144px; padding-top: 72px; overflow-x: clip; }
+  /* A section is only laid out when it comes near: until then it keeps a place as tall as it will be (measured at 1440 and at 390, without its own padding). It cuts what sticks out of it, so every section is as wide as the window or keeps to itself. */
+  .cl-rest > section { content-visibility: auto; contain-intrinsic-block-size: auto var(--tall, 377px); }
+  .cl-rounds { --tall: 566px; } .cl-across { --tall: 640px; } .cl-table { --tall: 675px; } .cl-notes { --tall: 1517px; } .cl-close { --tall: 615px; }
   .cl-rest .c-title + .c-lead { margin-top: 16px; }
   .cl-pad-lines dd, .cl-order p { text-wrap: pretty; }
 
@@ -30,7 +33,8 @@
   .cl-order-note { max-width: 62ch; margin-top: 16px; padding-left: 28px; }
 
   /* 2. the shelf: the same picker as on the setup screen, larger, on a board as wide as the room */
-  .cl-across { display: grid; justify-items: center; text-align: center; }
+  /* as wide as the window, for the board */
+  .cl-across { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; padding-inline: 24px; text-align: center; }
   .cl-across .c-seg { margin-top: 32px; }
   .cl-across .c-shelf { --foot: 218px; width: 100%; gap: 20px; margin-top: 40px; }
   .cl-across .c-shelf-line { max-width: 880px; }
@@ -52,6 +56,7 @@
   .cl-table-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-rows: 1fr auto auto 1fr; column-gap: 80px; }
   .cl-table-scene { grid-row: 1 / -1; display: grid; justify-items: center; text-align: center; }
   .cl-table-scene .c-scene { max-width: 490px; margin-top: 20px; }
+  .cl-table-place { aspect-ratio: 516 / 536; }
   .cl-table-said { display: grid; align-content: start; width: 100%; min-height: 6.25rem; margin-top: 16px; }
   .cl-table-words { grid-area: 2 / 2; }
   .cl-table-key { grid-area: 3 / 2; margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--edge); }
@@ -110,6 +115,7 @@
     .cl-header-row { height: 56px; }
     .cl-signin { display: none; }
     .cl-rest { gap: 96px; padding-top: 56px; }
+    .cl-rest > section { --tall: 529px; } .cl-rest > .cl-rounds { --tall: 1088px; } .cl-rest > .cl-across { --tall: 596px; } .cl-rest > .cl-table { --tall: 958px; } .cl-rest > .cl-notes { --tall: 1876px; } .cl-rest > .cl-close { --tall: 546px; }
     .cl-order li { grid-template-columns: minmax(0, 1fr) auto; padding: 14px 16px 14px 48px; }
     .cl-order li > p { grid-area: 2 / 1 / auto / -1; }
     .cl-order li::before { left: 23px; }
@@ -117,6 +123,7 @@
     .cl-order li:first-child::before { top: 26px; }
     .cl-order li:last-child::before { bottom: calc(100% - 26px); }
     .cl-order-note { padding-left: 0; }
+    .cl-across { padding-inline: 16px; }
     .cl-across .c-shelf { --foot: 141px; margin-top: 24px; }
     .cl-across .c-shelf-peg { padding: 8px 0 0; }
     .cl-across .c-shelf-peg .c-peg { width: 86px; height: 140px; }

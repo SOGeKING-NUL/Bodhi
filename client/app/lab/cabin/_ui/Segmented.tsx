@@ -30,10 +30,15 @@ export function Segmented<T extends string>({ label, options, value, onChange, f
       pill.style.setProperty("--cabin-l", `${b.left - box.left}px`);
       pill.style.setProperty("--cabin-r", `${box.right - b.right}px`);
     };
-    if (last.current >= 0 && last.current !== at) el.dataset.dir = at > last.current ? "right" : "left"; // no glide on first paint or on resize
+    // The first time, the observer places it: it reports before the paint, and not at all while the bar is in a part of the page that is not laid out yet.
+    // Measuring here would lay that part out just for this.
+    let width = -1;
+    if (last.current >= 0) {
+      if (last.current !== at) el.dataset.dir = at > last.current ? "right" : "left"; // no glide on first paint or on resize
+      place();
+      width = el.clientWidth;
+    }
     last.current = at;
-    place();
-    let width = el.clientWidth;
     const watch = new ResizeObserver(() => {
       if (el.clientWidth === width) return; // it also reports once on observe, which would cut the glide short
       width = el.clientWidth;

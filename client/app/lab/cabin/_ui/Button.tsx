@@ -27,10 +27,10 @@ export function Button({ kind = "primary", size = "md", wide, className, childre
   );
 }
 
-/** The same block as a link, for moving between screens. */
-export function ButtonLink({ href, kind = "primary", size = "md", wide, className, children }: Look & { href: string }) {
+/** The same block as a link, for moving between screens. `prefetch={false}` on a page that is busy starting something: the next page is then not fetched just because the link is in view. */
+export function ButtonLink({ href, prefetch, kind = "primary", size = "md", wide, className, children }: Look & { href: string; prefetch?: false }) {
   return (
-    <Link href={href} className={`c-btn ${className ?? ""}`} data-kind={kind} data-size={size} data-wide={wide ? "" : undefined}>
+    <Link href={href} prefetch={prefetch} className={`c-btn ${className ?? ""}`} data-kind={kind} data-size={size} data-wide={wide ? "" : undefined}>
       <span className="c-btn-label">{children}</span>
     </Link>
   );

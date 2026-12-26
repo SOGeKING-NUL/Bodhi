@@ -5,6 +5,8 @@
   .cs-scene { position: relative; }
   .cs-pin { height: 600vh; }
   .cs-stage { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
+  /* Pinned, the stage is as tall as the screen with a phone's address bar folded away, so it does not change size, and the canvas with it, when the bar folds in the middle of a scroll. */
+  .cs-pin .cs-stage { height: 100lvh; }
   .cs-view { position: absolute; inset: 0; }
   /* The box the model stands in at the start: from the end of the words to the edge of the page. The 3D camera measures it. */
   .cs-poster { --words: calc(max(24px, 50% - 576px) + min(31rem, 42vw)); position: absolute; inset: 76px 28px 24px var(--words); z-index: 1; pointer-events: none; transition: opacity var(--t-slow) var(--ease); }
@@ -34,8 +36,11 @@
 
   .cs-col[data-w="aloud"] { top: 116px; translate: 0 calc((1 - var(--k, 1)) * var(--d, 1) * 18px); } /* on the bare wall over the desk */
 
-  .cs-hint { position: absolute; z-index: 2; left: max(24px, 50% - 576px); bottom: 32px; display: flex; align-items: center; gap: 12px; color: var(--text-3); }
-  .cs-hint::before { content: ""; width: 1px; height: 28px; background: linear-gradient(var(--lamp), var(--lamp)) 0 0 / 1px 10px no-repeat, var(--edge-2); animation: cs-drop 1.8s var(--ease) infinite; }
+  .cs-hint { position: absolute; z-index: 2; left: max(24px, 50% - 576px); bottom: 32px; display: flex; align-items: center; gap: 12px; overflow: hidden; color: var(--text-3); }
+  .cs-hint::before { content: ""; width: 1px; height: 28px; background: var(--edge-2); }
+  /* the drop that runs down the line: moved, not repainted, and only while the hint is on stage, so it does not keep the page busy for the rest of the scroll */
+  .cs-hint::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 10px; background: var(--lamp); translate: 0 -10px; }
+  .cs-hint[data-on]::after { animation: cs-drop 1.8s var(--ease) infinite; }
 
   /* what she says: a card that stands beside her head (--ax, --ay come from the 3D camera) */
   .cs-said { position: absolute; z-index: 2; left: min(calc(var(--ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--k, 1)) * 10px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
@@ -77,6 +82,10 @@
     .cs-col .c-lead { margin-top: 12px; max-width: none; }
     .cs-cta { margin-top: 24px; }
     .cs-hint { left: 16px; bottom: 346px; }
+    /* On the pinned stage everything is placed from the top, by the height of the screen with the address bar showing: nothing moves when the bar folds. */
+    .cs-pin .cs-view { bottom: auto; height: calc(100svh - 330px); }
+    .cs-pin .cs-col, .cs-pin .cs-said { top: calc(100svh - 310px); bottom: auto; }
+    .cs-pin .cs-hint { bottom: auto; top: calc(100svh - 374px); }
     .cs-pin .cs-mock { inset: 72px 16px auto; translate: none; width: auto; aspect-ratio: auto; }
     .cs-mock-top { padding-inline: 16px; }
     .cs-mock-top > .c-plate-type, .cs-mock-editor { display: none; }
@@ -90,5 +99,5 @@
   }
 }
 
-@keyframes cs-drop { from { background-position: 0 -10px, 0 0; } 60%, to { background-position: 0 28px, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .t-cabin .cs-hint::before { animation: none; } }
+@keyframes cs-drop { from { translate: 0 -10px; } 60%, to { translate: 0 28px; } }
+@media (prefers-reduced-motion: reduce) { .t-cabin .cs-hint::after { animation: none; } }

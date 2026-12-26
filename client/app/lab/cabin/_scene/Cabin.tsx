@@ -158,7 +158,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
       if (gone) return;
       const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock");
       // a backdrop has no name on its plate: the scene writes in whoever is sitting there
-      const next = { sheet: artTexture(picture ? "" : "Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock) : picture === "yours" ? codeTexture(SET) : null };
+      const next = { sheet: artTexture(picture ? "" : "Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock, width < 900) : picture === "yours" ? codeTexture(SET) : null };
       made = Object.values(next).filter((t) => t !== null);
       setArt(next);
       invalidate();
@@ -211,7 +211,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
     if (wedge.current) wedge.current.opacity = light.wedge * Math.min(1, -f.door / 1.2);
     // Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does.
     const here = weight.current.children.length > 0 && warmed.current < 2;
-    if (here) warmed.current++;
+    if (here) { warmed.current++; invalidate(); } // the scene may be at rest, and these frames must still be drawn
     priya.current.visible = !picture && (here || p > 0.095);
     priya.current.position.set(f.priya.x, f.priya.y, f.priya.z);
     priya.current.rotation.y = f.priya.yaw;
@@ -246,7 +246,8 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
       <group ref={room}>
         <Parts parts={STILL} shadows={shadows} set={SET} shaded />
         <Shade geometry={SHADE.room} map={soft.blob} opacity={light.blob} />
-        {art && <mesh geometry={PICTURES} renderOrder={4} receiveShadow={shadows}><meshLambertMaterial map={art.sheet} transparent depthWrite={false} /></mesh>}
+        {/* what is written in the room. It is there from the first frame, unseen, on a blank sheet, so that its shader is built behind the poster and not in a frame of the scroll */}
+        <mesh geometry={PICTURES} renderOrder={4} receiveShadow={shadows}><meshLambertMaterial map={art?.sheet ?? plain} transparent opacity={art ? 1 : 0} depthWrite={false} /></mesh>
 
         {/* outside the window, and the windows over there that are lit once the sun has gone */}
         <group position={[-ROOM - 0.23, (VIEW.y0 + VIEW.y1) / 2, (VIEW.z0 + VIEW.z1) / 2]} rotation={[0, Math.PI / 2, 0]}>

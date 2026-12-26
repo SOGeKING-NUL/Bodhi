@@ -5,8 +5,9 @@ import { Header } from "@/app/lab/cabin/_landing/Header";
 import { Notes } from "@/app/lab/cabin/_landing/Notes";
 import { Rounds } from "@/app/lab/cabin/_landing/Rounds";
 import { RoundTable } from "@/app/lab/cabin/_landing/RoundTable";
+import { landingFonts } from "@/app/lab/cabin/_landing/hindi";
 import Hero from "@/app/lab/cabin/_scene/Hero";
-import { Wordmark } from "@/app/lab/cabin/_ui";
+import { Wordmark } from "@/app/lab/cabin/_ui/Wordmark"; // not from the pack: a server page that imports the pack ships all of it
 import "@/app/lab/cabin/_landing/landing.css";
 
 /** Where every "Start practising" leads. Anyone who is not signed in is asked to sign in there first (middleware.ts). */
@@ -20,7 +21,7 @@ const RULES = [
 
 export default function Landing() {
   return (
-    <>
+    <div className={landingFonts}>
       <Header home={START} />
       <main>
         <div id="scene"><Hero start={START} /></div>
@@ -55,6 +56,6 @@ export default function Landing() {
           <p className="c-small c-faint">Interviewers and voices are AI.</p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

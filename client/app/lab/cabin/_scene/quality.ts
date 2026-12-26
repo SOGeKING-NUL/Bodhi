@@ -22,12 +22,12 @@ export function effects(): Record<Fx, boolean> {
 export function startTier(phone: boolean): { tier: Tier; fixed: boolean } {
   const asked = new URLSearchParams(location.search).get("tier");
   if (asked === "high" || asked === "mid" || asked === "low") return { tier: asked, fixed: true };
-  return { tier: phone ? "low" : (navigator.hardwareConcurrency ?? 4) >= 8 ? "high" : "mid", fixed: false };
+  // many cores say little about the graphics card: a tablet has eight too, so a finger for a pointer counts against the top tier
+  return { tier: phone ? "low" : (navigator.hardwareConcurrency ?? 4) >= 8 && !matchMedia("(pointer: coarse)").matches ? "high" : "mid", fixed: false };
 }
-/** What a device that runs slow is given in place of its tier, a step at a time: fewer pixels, and a smaller shadow map if it has one.
-    The shadow map is never switched off or on while the page runs: that rebuilds every lit shader, and the frame that does it takes a second. */
+/** What a device that scrolls slowly is given in place of its tier, a step at a time: fewer pixels for each CSS pixel, and for the top tier a smaller shadow map.
+    Whether there is a shadow map at all never changes while the page runs: that rebuilds every lit shader, and the frame that does it takes a second. */
 export function ladder(tier: Tier, phone: boolean) {
-  const top = { ...TIERS[tier], dpr: phone && tier === "low" ? 1.5 : TIERS[tier].dpr }, small = Math.min(top.shadow, 512);
-  const steps = [top, ...(tier === "high" ? [TIERS.mid] : []), { dpr: 1.25, shadow: small, soft: 1.5 }, { dpr: 1, shadow: small, soft: 1.5 }];
-  return steps.filter((s, i) => i === 0 || s.dpr < top.dpr);
+  const top = { ...TIERS[tier], dpr: phone && tier === "low" ? 1.5 : TIERS[tier].dpr }, rest = tier === "high" ? TIERS.mid : top;
+  return [top, ...[1.5, 1.25, 1].filter((dpr) => dpr < top.dpr).map((dpr) => ({ ...rest, dpr }))];
 }

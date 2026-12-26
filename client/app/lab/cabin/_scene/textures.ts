@@ -307,7 +307,7 @@ export const codeTexture = (set: Room) => paint(320, 200, (c, w, h) => {
 
 /** The laptop screen: the DOM mock that takes over from it, copied word by word from where the browser has put it.
     So the two lie exactly on top of each other when one fades into the other, at any width. A tall mock (phones) is cut off at the bottom. */
-export const screenTexture = (mock: Element) => paint(1600, 1000, (c, w, h) => {
+export const screenTexture = (mock: Element, small = false) => paint(small ? 800 : 1600, small ? 500 : 1000, (c, w, h) => { // a phone's screen needs a quarter of the pixels
   const box = mock.getBoundingClientRect(), k = w / box.width;
   c.fillStyle = getComputedStyle(mock).backgroundColor;
   c.fillRect(0, 0, w, h);

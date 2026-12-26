@@ -1,4 +1,8 @@
+"use client";
+
+import { use } from "react";
 import "./people.css";
+import { PicturesReady } from "./Near";
 import { picture, type PegId, type PegState } from "./people";
 
 /* A person is a picture of their clay figurine, in the box the old peg stood in: 64 by 104, feet on y = 100, centred
@@ -9,14 +13,15 @@ const NECK = { x: 32, y: 29.4 };
 
 /** The figure as an SVG group, for placing inside a scene. */
 export function PegArt({ who, state = "idle", hop }: { who: PegId; state?: PegState; hop?: number }) {
+  const ready = use(PicturesReady);
   return (
     <g className="c-peg-art" data-state={state}>
       {/* A new key restarts the hop. */}
       <g key={hop} className="c-peg-hop" data-hop={hop ? "" : undefined}>
         <g className="c-peg-bob c-fig">
-          <image href={picture(who, "stand-body")} width="64" height="104" />
+          {ready && <image href={picture(who, "stand-body")} width="64" height="104" />}
           <g transform={`translate(${NECK.x} ${NECK.y})`}>
-            <g className="c-peg-head"><image href={picture(who, "stand-head")} x={-NECK.x} y={-NECK.y} width="64" height="104" /></g>
+            <g className="c-peg-head">{ready && <image href={picture(who, "stand-head")} x={-NECK.x} y={-NECK.y} width="64" height="104" />}</g>
           </g>
         </g>
         <g className="c-peg-arcs" fill="none" stroke="var(--lamp-mark)" strokeWidth="1.8" strokeLinecap="round">

@@ -101,8 +101,9 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       el.style.setProperty(name, value);
     };
     const paint = (p: number) => {
+      // once the picture has given way to the editor there is nothing left to draw: only the step across that line wakes the scene
+      if (p < 0.985 || progress.current < 0.985) wake.current();
       progress.current = p;
-      wake.current();
       const now = new Set<string>();
       blocks.forEach((block, i) => {
         const id = block.dataset.w as WordId, k = shown(p, id);
@@ -125,7 +126,8 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       frame = there ? 0 : requestAnimationFrame(tick);
     };
     const read = () => {
-      target = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight - innerHeight)));
+      // the stage is as tall as the largest screen, and that, not the window, is how far it travels while pinned
+      target = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight - st.offsetHeight)));
       if (first) { first = false; paint(target); }
       else if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     };
@@ -147,7 +149,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     const el = section.current;
     if (!id || !el || is(id)) return;
     const at = id === "intro" ? 0 : (WORDS[id][0] + Math.min(1, WORDS[id][1])) / 2;
-    scrollTo({ top: el.getBoundingClientRect().top + scrollY + at * (el.offsetHeight - innerHeight) });
+    scrollTo({ top: el.getBoundingClientRect().top + scrollY + at * (el.offsetHeight - (stage.current?.offsetHeight ?? innerHeight)) });
   };
 
   return (
@@ -162,7 +164,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
         <Said id="hi" on={is("hi")} sample {...HI} />
         <Words id="aloud" on={is("aloud")} {...ALOUD} />
         <Said id="editor" on={is("editor")} {...EDITOR} />
-        <p className="cs-hint c-plate-type" data-w="intro" aria-hidden>Scroll to watch</p>
+        <p className="cs-hint c-plate-type" data-w="intro" data-on={is("intro") ? "" : undefined} aria-hidden>Scroll to watch</p>
         <Mock ref={mock} data-w="mock" data-on={is("mock") ? "" : undefined} />
       </div>
     </section>
@@ -170,13 +172,23 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
 }
 
 /** One frame of the scene, drawn once. */
-function Still({ p }: { p: number }) {
+function Still({ p, phone }: { p: number; phone: boolean }) {
   const [progress] = useState(() => ({ current: p }));
-  return <div className="cs-frame"><Quiet><Stage progress={progress} still /></Quiet></div>;
+  // a canvas is started only when its frame comes near the screen: three at once is a long wait on a phone
+  const frame = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = frame.current;
+    if (!el) return;
+    const watch = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); watch.disconnect(); } }, { rootMargin: "300px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return <div ref={frame} className="cs-frame">{near && <Quiet><Stage progress={progress} still phone={phone} /></Quiet>}</div>;
 }
 
 /** Reduced motion: nothing is pinned or scrubbed. The opening picture, then three stills beside their words, then the editor. */
-function Stills({ start }: { start: string }) {
+function Stills({ start, phone }: { start: string; phone: boolean }) {
   return (
     <section className="cs-scene" aria-label="The cabin">
       <div className="cs-stage cs-still-stage">
@@ -184,10 +196,10 @@ function Stills({ start }: { start: string }) {
         <Intro on start={start} />
       </div>
       <div className="c-stage cs-rows">
-        <div className="cs-row"><Still p={0.4} /><Words {...SOMEONE} /></div>
-        <div className="cs-row"><Still p={0.5} /><Said sample {...HI} /></div>
+        <div className="cs-row"><Still p={0.4} phone={phone} /><Words {...SOMEONE} /></div>
+        <div className="cs-row"><Still p={0.5} phone={phone} /><Said sample {...HI} /></div>
         <div className="cs-row">
-          <Still p={0.76} />
+          <Still p={0.76} phone={phone} />
           <div><Words {...ALOUD} /><Said {...EDITOR} /></div>
         </div>
         <Mock />
@@ -200,5 +212,5 @@ function Stills({ start }: { start: string }) {
 export default function Hero({ start = "/lab/cabin/home" }: { start?: string }) {
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 899px)");
-  return reduced ? <Stills start={start} /> : <Pinned phone={phone} start={start} />;
+  return reduced ? <Stills start={start} phone={phone} /> : <Pinned phone={phone} start={start} />;
 }

@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
-import { MeshBasicMaterial, type Group, type Mesh } from "three";
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial } from "three";
 import { FACE_CELL, faceTexture, TREATMENT, type Face, type Treatment } from "./face";
 import { loadPart, type Part, type Pose } from "./load";
 import { bodyMaterial, headMaterial } from "./material";
@@ -33,7 +33,7 @@ const UNSEEN = new MeshBasicMaterial({ colorWrite: false });
 
 /** A painted clay figurine, standing on y = 0 or sitting on it, facing +z. Nothing is drawn until its meshes arrive. */
 export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0, turn = 0, tilt = 0, face = "calm", treatment = TREATMENT, poses = BOTH, layer, onReady }: Props) {
-  const invalidate = useThree((s) => s.invalidate);
+  const invalidate = useThree((s) => s.invalidate), gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera);
   const alt = treatment === "painted" ? "painted" : undefined, key = `${who}/${alt ?? ""}/`;
   const [got, setGot] = useState<Record<string, Part>>({});
   const held = useRef<Held>({ pose, nod, turn, tilt, face });
@@ -55,6 +55,21 @@ export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0
 
   const paint = useMemo(() => ({ body: bodyMaterial(CAST[who]), head: headMaterial(CAST[who], faceTexture(CAST[who], treatment)) }), [who, treatment]);
   useEffect(() => () => { paint.body.dispose(); paint.head.dispose(); }, [paint]);
+  /* Her two shaders are the dearest in the scene to build: half a second and more on a phone, and if the first frame that draws her has to
+     wait for them the page stops. So they are built ahead, on one small triangle, two frames after the stage starts (the room's own come first);
+     where the browser can, that happens off the main thread. She is shown when they are ready, or after four seconds whatever happens. */
+  const [built, setBuilt] = useState<object | null>(null);
+  useEffect(() => {
+    let live = true;
+    const speck = new BufferGeometry(), probe = new Group();
+    speck.setAttribute("position", new BufferAttribute(new Float32Array(9), 3));
+    speck.setAttribute("normal", new BufferAttribute(new Float32Array(9), 3));
+    probe.add(new Mesh(speck, paint.body), new Mesh(speck, paint.head));
+    const done = () => { if (live) { setBuilt(paint); invalidate(); } };
+    const late = setTimeout(done, 4000);
+    const soon = requestAnimationFrame(() => requestAnimationFrame(() => { gl.compileAsync(probe, camera, scene).then(done, done); }));
+    return () => { live = false; clearTimeout(late); cancelAnimationFrame(soon); speck.dispose(); };
+  }, [paint, gl, scene, camera, invalidate]);
 
   const standing = got[key + "standing"], seated = got[key + "seated"], any = standing ?? seated;
   const bodies = useRef<Partial<Record<Pose, Mesh | null>>>({}), neck = useRef<Group>(null);
@@ -80,7 +95,7 @@ export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0
   // the scene only redraws its shadows when it has moved on; a figure that has just arrived or changed asks for them
   useFrame(({ gl }) => { if (moved.current) { gl.shadowMap.needsUpdate = true; moved.current = false; } });
 
-  if (!any) return null;
+  if (!any || built !== paint) return null;
   const cloth = layer === "head" ? UNSEEN : paint.body, cast = shadows && layer !== "head";
   return (
     <group>

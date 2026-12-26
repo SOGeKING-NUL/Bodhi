@@ -173,13 +173,21 @@ const DRAWING = [
   poly(wideRim, "z", SET.shade),
 ].join("");
 
-/** Once it has faded out it is taken off the page altogether: four hundred shapes that would otherwise be restyled with everything else. */
+/* One object for the life of the page: React sets the markup again whenever it is given a new one, and the scene's words change ten times a scroll. */
+const HTML = { __html: DRAWING };
+
+/** Once it has faded out, its drawing is taken off the page: four hundred shapes that would otherwise be restyled with everything else.
+    The box itself stays, laid out, because the 3D camera measures it whenever the stage changes size. */
 export function Poster({ gone }: { gone?: boolean }) {
   const [away, setAway] = useState(false);
   return (
-    <div className="cs-poster" data-gone={gone ? "" : undefined} hidden={away} onTransitionEnd={gone ? () => setAway(true) : undefined}>
-      <style>{SHADES}</style>
-      <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden dangerouslySetInnerHTML={{ __html: DRAWING }} />
+    <div className="cs-poster" data-gone={gone ? "" : undefined} onTransitionEnd={gone ? () => setAway(true) : undefined}>
+      {!away && (
+        <>
+          <style>{SHADES}</style>
+          <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden dangerouslySetInnerHTML={HTML} />
+        </>
+      )}
     </div>
   );
 }

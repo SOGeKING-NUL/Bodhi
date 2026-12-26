@@ -1,8 +1,6 @@
 /* The Cabin pack. Screens import from here and nowhere else in _ui/.
    Type and layout classes (.c-display, .c-title, .c-panel, .c-stage, .c-col ...) are listed at the top of ../theme.css. */
 
-import "./pack.css";
-
 // frame
 export { AppShell, type AppShellProps } from "./AppShell";
 export { LabStates, useLabState } from "./LabStates";
@@ -39,6 +37,7 @@ export { EmptyState } from "./EmptyState";
 export { INTERVIEWERS, PEERS, PEOPLE, type InterviewerId, type PegId, type PegState } from "./people";
 export { PAINT, SET, setOf } from "./paint"; // the drawn colours, for the 3D scene too
 export { Peg, PegArt, type PegProps } from "./Peg";
+export { PicturesReady, useNear } from "./Near";
 export { Nameplate } from "./Nameplate";
 export { Caption, type CaptionProps } from "./Caption";
 export { LevelDots } from "./LevelDots";

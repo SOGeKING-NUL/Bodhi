@@ -8,7 +8,7 @@ import { useTheme } from "../../_theme/useTheme";
 import { MODEL, REACH, see } from "./Poster";
 import { effects, ladder, startTier } from "./quality";
 import { LAPTOP, SCREEN_AT, SCREEN_FACES } from "./set";
-import { frameAt, mix } from "./timeline";
+import { frameAt, mix, shown } from "./timeline";
 
 export interface StageProps {
   /** Scroll progress, 0 to 1. Read every frame, never copied into state. */
@@ -30,14 +30,16 @@ const pos = new Vector3(), look = new Vector3(), to = new Vector3(), head = new 
 /** Between two sizes, so that a zoom feels even all the way. */
 const grow = (a: number, b: number, t: number) => a * (b / a) ** t;
 
-function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: StageProps & { onSlow?: (average: number) => void }) {
+function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow, lively }: StageProps & { onSlow?: (gap: number) => void; lively: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
   const onScreen = useRef(true);
   const drawn = useRef(false);
-  const last = useRef({ p: -1, cast: NaN, ax: -1, ay: -1, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
+  const last = useRef({ p: -1, moved: false, cast: NaN, ax: -1, ay: -1, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
   const cards = useRef<HTMLElement[] | null>(null);
-  const pace = useRef({ frames: 0, spent: 0 });
+  const pace = useRef<number[]>([]);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(idle.current), []);
 
   useEffect(() => {
     if (wake) wake.current = () => invalidate();
@@ -52,14 +54,16 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
     const f = frameAt(progress.current);
     const was = last.current;
 
-    // Too slow? Forty frames are timed (after a dozen that build shaders, and never across a pause); under thirty a second, the scene is asked to spend less.
-    if (onSlow && !still && delta < 0.25 && ++pace.current.frames > 12) {
-      pace.current.spent += delta;
-      if (pace.current.frames === 52) {
-        if (pace.current.spent / 40 > 1 / 30) onSlow(pace.current.spent / 40);
-        pace.current = { frames: 0, spent: 0 };
-      }
+    clearTimeout(idle.current);
+    /* Too slow? Only the frames of a scroll are timed: this one and the one before it both moved the scene, so a frame drawn after a rest
+       (a blink, the windows twinkling) is never counted. Forty at a time; if the middle one took longer than a twenty-sixth of a second, the scene is asked to spend less. */
+    const moved = was.p !== progress.current;
+    if (onSlow && !still && moved && was.moved && delta < 0.25 && pace.current.push(delta) === 40) {
+      const gap = pace.current.sort((a, b) => a - b)[20];
+      pace.current = [];
+      if (gap > 1 / 26) onSlow(gap);
     }
+    was.moved = moved;
 
     if (was.w !== width || was.h !== height) {
       // the poster's own box, so that the 3D picture opens exactly where the drawing is
@@ -112,9 +116,9 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
     camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
     camera.updateMatrixWorld();
 
-    /* Tell the cards that stand beside her where her head is. Only those two cards, and only when it has moved a pixel:
+    /* Tell the cards that stand beside her where her head is. Only those two cards, only while one of them shows, and only when it has moved a pixel:
        set on the stage, the properties are inherited, and every element in it is restyled on every frame. */
-    if (!phone && !still) {
+    if (!phone && !still && (shown(progress.current, "hi") > 0 || shown(progress.current, "editor") > 0)) {
       head.set(f.priya.x, f.priya.y + 1.22, f.priya.z).project(camera);
       const ax = Math.round(((head.x + 1) / 2) * width), ay = Math.round(((1 - head.y) / 2) * height);
       if (ax !== was.ax || ay !== was.ay) {
@@ -129,7 +133,15 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
       drawn.current = true;
       requestAnimationFrame(() => onDrawn?.());
     }
-    if (!still && onScreen.current) state.invalidate(); // idle motion: the window lights, her bob
+    /* Another frame is asked for only if something will have moved by then: she is speaking (the next frame); after dark the windows
+       over there twinkle (ten times a second); by day she is about to blink, or to open her eyes again (at that moment). Scrolling wakes
+       the scene by itself. Nothing at all once the picture has given way to the editor. */
+    if (!still && onScreen.current && progress.current < 0.985) {
+      const t = state.clock.elapsedTime % 4.6;
+      if (f.speaking > 0) state.invalidate();
+      else if (lively) idle.current = setTimeout(invalidate, 100);
+      else if (progress.current > 0.095) idle.current = setTimeout(invalidate, (t > 4.48 ? 4.6 - t : 4.48 - t) * 1000 + 8);
+    }
   });
   return null;
 }
@@ -137,25 +149,26 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
 const FX = effects();
 
 /** The WebGL stage. Load it with next/dynamic and ssr: false; the poster stands in until onDrawn.
-    It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down its ladder while frames run slow.
-    A step is taken only if the one before it made the frames at least a sixth quicker: when it did not, it is the page that is slow,
-    not the picture, and fewer pixels will not help. It is memoised: the words over it change often, and it need not be drawn again for them. */
+    It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down its ladder when a scroll runs slow.
+    A step only ever changes how many pixels are drawn (and once, the shadow map's size): nothing that builds a shader. If a step did not make
+    the frames at least a sixth quicker, the picture was not what was slow: it is taken back, and the scene is left alone from then on.
+    It is memoised: the words over it change often, and it need not be drawn again for them. */
 function Stage(props: StageProps) {
   const theme = useTheme();
   const [start] = useState(() => startTier(!!props.phone));
   const steps = useMemo(() => ladder(start.tier, !!props.phone), [start, props.phone]);
   const [step, setStep] = useState(0);
   const pace = useRef({ before: Infinity, done: false });
-  const slower = useCallback((average: number) => {
+  const slower = useCallback((gap: number) => {
     if (pace.current.done) return;
-    if (average > pace.current.before * 0.85) { pace.current.done = true; return; }
-    pace.current.before = average;
-    setStep((s) => Math.min(s + 1, steps.length - 1));
+    const helped = gap < pace.current.before * 0.85;
+    pace.current = { before: gap, done: !helped };
+    setStep((s) => (helped ? Math.min(s + 1, steps.length - 1) : Math.max(s - 1, 0)));
   }, [steps]);
   const { dpr, shadow, soft } = steps[Math.min(step, steps.length - 1)], size = FX.shadow ? shadow : 0;
   return (
-    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop="demand" camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
-      <Rig {...props} onSlow={start.fixed ? undefined : slower} />
+    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop="demand" resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
+      <Rig {...props} onSlow={start.fixed ? undefined : slower} lively={theme !== "light"} />
       <Cabin progress={props.progress} still={props.still} shadow={size} soft={soft} theme={theme} />
     </Canvas>
   );

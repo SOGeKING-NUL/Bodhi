@@ -14,6 +14,13 @@
 html:has(.t-cabin) { background: var(--b-canvas); scrollbar-color: var(--b-line-2) var(--b-canvas); }
 html:has(.t-cabin) body { background: none; }
 
+/* The font stacks. .c-fonts works them out again for a part of a page that brings a typeface of its own (the landing's Hindi). */
+.t-cabin, .c-fonts {
+  --display: var(--font-display), "Red Hat Display", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
+  --body: var(--font-text), "Red Hat Text", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
+  --mono: var(--font-mono), "Red Hat Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
 /* Colours come from ../_theme/palette.css; nothing here may add one. */
 .t-cabin {
   --page: var(--b-canvas); --panel: var(--b-sheet); --control: var(--b-control); --edge: var(--b-line); --edge-2: var(--b-line-2);
@@ -28,9 +35,6 @@ html:has(.t-cabin) body { background: none; }
   /* one corner language, slightly eased and never a pill. Panels and what floats at dialog size; buttons, fields, cards and small menus; anything inside one of those. No other number is written anywhere. */
   --r-panel: 10px; --r-control: 6px; --r-chip: 4px;
   --float: 0 24px 60px -20px rgb(var(--b-shade) / .5);
-  --display: var(--font-display), "Red Hat Display", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
-  --body: var(--font-text), "Red Hat Text", var(--font-hindi), "Nirmala UI", system-ui, sans-serif;
-  --mono: var(--font-mono), "Red Hat Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 
   min-height: 100dvh;
   background: var(--page);
@@ -268,6 +272,8 @@ html:has(.t-cabin) body { background: none; }
   .c-peg-art[data-state="speaking"] .c-peg-bob { animation: cabin-bob 900ms ease-in-out infinite; }
   .c-peg-art[data-state="speaking"] .c-peg-arcs { opacity: 1; }
   .c-peg-art[data-state="speaking"] .c-peg-arcs path { animation: cabin-arc 900ms ease-in-out infinite; }
+  /* Moving a part of an SVG costs a layout every frame, so a scene that knows it is off the screen marks itself and the bobbing waits. */
+  [data-still] :is(.c-peg-bob, .c-peg-arcs path) { animation-play-state: paused !important; }
   .c-peg-art[data-state="listening"] .c-peg-head { transform: rotate(6deg); }
   .c-peg-art[data-state="thinking"] .c-peg-head { transform: rotate(-3deg); }
 
@@ -332,6 +338,16 @@ html:has(.t-cabin) body { background: none; }
   .c-holdkey-text { min-width: 11em; font-weight: 500; }
   .c-coarse { display: none; }
   @media (pointer: coarse) { .c-fine { display: none; } .c-coarse { display: inline; } .c-holdkey-text { min-width: 0; width: 100%; text-align: center; } }
+
+  /* ---------- the speak key on a touch screen: it says what to do, so the line beside it is only for screen readers ---------- */
+  .c-key .c-coarse { margin: 0; font: 600 1rem/1 var(--body); letter-spacing: 0; text-transform: none; }
+  .c-holdkey[data-holding] .c-key { font-weight: 700; }
+  @media (pointer: coarse) {
+    .c-holdkey > .c-key { height: 64px; }
+    .c-holdkey > .c-key.c-key .c-coarse { display: inline; }
+    .c-holdkey > .c-key.c-key::before { content: none; }
+    .c-holdkey > .c-holdkey-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  }
 
   .c-lamp { display: block; flex: none; max-width: 100%; height: auto; overflow: visible; }
   .c-lamp-pool { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(calc(.34 + var(--level) * .66)); transition: transform 110ms linear, opacity 110ms linear; }
@@ -454,6 +470,8 @@ html:has(.t-cabin) body { background: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .t-cabin *, .t-cabin ::before, .t-cabin ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  /* Holding is the safeguard here, not decoration: without this, reduced motion would fire it on a touch. */
+  .t-cabin .c-hold[data-held]:not([data-fired]) .c-hold-fill { transition-duration: 1.2s !important; }
   .t-cabin .c-menu-list[data-open] { transition-duration: 0s !important; } /* the first item takes the focus at once, and a hidden one cannot */
   .t-cabin .c-magnet .c-btn, .t-cabin .c-magnet .c-btn-label { translate: none; }
   .t-cabin .c-caption-words > span { animation-delay: 0s !important; }

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DISCUSSION_SETUP } from "../_data";
-import { Caption, HoldKey, PEOPLE, TableScene, type PegId } from "../_ui";
+import { Caption, HoldKey, PEOPLE, TableScene, useNear, type PegId } from "../_ui";
 
 const PACE = 150; // ms a word, the Caption's own pace
 /* The opening lines of the scripted discussion in _data.ts, one sentence each. */
@@ -20,6 +20,7 @@ const TURNS: { who: PegId; text: string }[] = [
 /** Section 3: the round table, with a hold key that works. Holding it cuts the speaker off, as in the room. */
 export function RoundTable() {
   const root = useRef<HTMLElement>(null);
+  const close = useNear(root); // near enough to draw the table, whose pictures cannot load lazily; until then its place is kept
   const [turn, setTurn] = useState(0);
   const [holding, setHolding] = useState(false);
   const [running, setRunning] = useState(false); // on screen, and motion is welcome
@@ -49,7 +50,7 @@ export function RoundTable() {
 
   const now = TURNS[turn];
   return (
-    <section ref={root} className="cl-table" aria-labelledby="cl-table"
+    <section ref={root} className="cl-table" aria-labelledby="cl-table" data-still={running ? undefined : ""}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setNear(true); }} onPointerLeave={leave} onFocus={() => setNear(true)} onBlur={leave}>
       <div className="c-stage cl-table-grid">
         <div className="cl-table-words">
@@ -58,7 +59,7 @@ export function RoundTable() {
         </div>
         <div className="cl-table-scene">
           <h3 className="c-heading"><span className="c-sr">The topic: </span>{DISCUSSION_SETUP.topic}</h3>
-          <TableScene peers={DISCUSSION_SETUP.peers} speaking={holding ? "you" : now.who} />
+          {close ? <TableScene peers={DISCUSSION_SETUP.peers} speaking={holding ? "you" : now.who} /> : <div className="c-scene cl-table-place" />}
           {/* A looping demo, so it stays out of the screen reader's way; the key announces itself. */}
           <div className="cl-table-said" aria-hidden>
             {holding ? <Caption text="Listening to you" /> : <Caption speaker={PEOPLE[now.who].first} text={now.text} pace={PACE} />}

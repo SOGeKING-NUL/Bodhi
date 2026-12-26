@@ -5,8 +5,9 @@ import { Header } from "./_landing/Header";
 import { Notes } from "./_landing/Notes";
 import { Rounds } from "./_landing/Rounds";
 import { RoundTable } from "./_landing/RoundTable";
+import { landingFonts } from "./_landing/hindi";
 import Hero from "./_scene/Hero";
-import { Wordmark } from "./_ui";
+import { Wordmark } from "./_ui/Wordmark"; // not from the pack: a server page that imports the pack ships all of it
 import "./_landing/landing.css";
 
 const RULES = [
@@ -18,7 +19,7 @@ const RULES = [
 
 export default function CabinLanding() {
   return (
-    <>
+    <div className={landingFonts}>
       <Header />
       <main>
         <div id="scene"><Hero /></div>
@@ -56,6 +57,6 @@ export default function CabinLanding() {
           <p className="c-small c-faint">Interviewers and voices are AI.</p>
         </div>
       </footer>
-    </>
+    </div>
   );
 }
