@@ -5,7 +5,8 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAINT, setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
-import { build, footprints, pictures, tint } from "./build";
+import type { Pose } from "../_people/load";
+import { build, footprints, pictures, shadeCorners, tint, type Built } from "./build";
 import { effects } from "./quality";
 import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TABLE_PARTS, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
 import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
@@ -54,12 +55,30 @@ function surfaces() {
   return (skins = { plain, paint: skin(sheet(mottleTexture), POLISH.paint), wood: skin(grain, POLISH.wood), cloth: skin(sheet(weaveTexture), 0), steel: skin(sheet(sheenTexture), POLISH.steel), floor: skin(floor, POLISH.floor), glass: skin(grain, POLISH.glass) });
 }
 
+/* The room's own pieces, made once for the page by prepare() and found here by Parts. */
+const READY = new Map<Part[], Built[]>();
+/** Gets the room ready before the stage is mounted, in steps with a breath between them: the sheets, the room's geometry, the shading of its corners,
+    then the things that move. Done in one go this is a second or more on a slow phone, in which the page cannot answer a touch; the poster is up meanwhile. */
+let preparing: Promise<void> | undefined;
+export const prepare = () => (preparing ??= getReady()); // once for the page, however many stages ask
+async function getReady() {
+  const breath = () => new Promise<void>((next) => setTimeout(next));
+  surfaces();
+  await breath();
+  const room = build(STILL);
+  await breath();
+  if (FX.ao) shadeCorners(room, STILL);
+  READY.set(STILL, room);
+  await breath();
+  for (const parts of [CHAIR_PARTS, VISITOR_PARTS, DOOR_PARTS, LAPTOP_BASE, LAPTOP_LID]) READY.set(parts, build(parts));
+}
+
 /** Parts of set.ts as a handful of meshes: one for each kind of surface. */
 export function Parts({ parts, shadows, set, shaded }: { parts: Part[]; shadows: boolean; set: Room; shaded?: boolean }) {
-  const built = useMemo(() => build(parts, shaded && FX.ao), [parts, shaded]);
+  const built = useMemo(() => READY.get(parts) ?? build(parts, shaded && FX.ao), [parts, shaded]);
   const skin = surfaces();
   useLayoutEffect(() => tint(built, { ...PAINT, ...set }), [built, set]);
-  useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
+  useEffect(() => () => { if (READY.get(parts) !== built) built.forEach((b) => b.geometry.dispose()); }, [built, parts]); // what prepare() made is kept for the life of the page
   return built.map((b) => <mesh key={b.id} geometry={b.geometry} material={skin[b.kind]} castShadow={shadows && b.cast} receiveShadow={shadows} />);
 }
 
@@ -129,6 +148,7 @@ function usePalette() {
   }, () => lab()?.dataset.palette ?? "", () => "");
 }
 
+const STANDING: readonly Pose[] = ["standing"], BOTH: readonly Pose[] = ["standing", "seated"];
 /** What the polished surfaces mirror changes with the time of day. */
 function useRoomLight(theme: Theme, set: Room) {
   useLayoutEffect(() => {
@@ -151,20 +171,26 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
   const invalidate = useThree((s) => s.invalidate), canvas = useThree((s) => s.gl.domElement), width = useThree((s) => s.size.width);
   const [art, setArt] = useState<{ sheet: CanvasTexture; screen: CanvasTexture | null } | null>(null);
   useEffect(() => {
-    let made: CanvasTexture[] = [];
+    const made: CanvasTexture[] = [];
     let gone = false;
     // The room is whole without what is written in it, and the laptop opens late: so this waits until the browser has a moment after the first frame.
-    const draw = (f: Awaited<ReturnType<typeof pageFonts>>) => {
+    /* What is written in the room is drawn as soon as the page's fonts are in, so it is there before the poster has faded and nothing changes after.
+       The laptop's screen opens late, and copying it is dear: that waits until the browser has a moment. */
+    pageFonts().then((f) => {
       if (gone) return;
-      const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock");
       // a backdrop has no name on its plate: the scene writes in whoever is sitting there
-      const next = { sheet: artTexture(picture ? "" : "Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock, width < 900) : picture === "yours" ? codeTexture(SET) : null };
-      made = Object.values(next).filter((t) => t !== null);
-      setArt(next);
+      const sheet = artTexture(picture ? "" : "Priya Sharma", f, SET, theme);
+      made.push(sheet);
+      setArt({ sheet, screen: null });
       invalidate();
-      onArt?.();
-    };
-    pageFonts().then((f) => ("requestIdleCallback" in window ? requestIdleCallback(() => draw(f), { timeout: 1500 }) : setTimeout(() => draw(f), 250)));
+      const later = () => {
+        const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock"), screen = mock ? screenTexture(mock, width < 900) : picture === "yours" ? codeTexture(SET) : null;
+        if (gone) return screen?.dispose();
+        if (screen) { made.push(screen); setArt({ sheet, screen }); invalidate(); }
+        onArt?.();
+      };
+      if (picture || !("requestIdleCallback" in window)) setTimeout(later, picture ? 0 : 250); else requestIdleCallback(later, { timeout: 1500 });
+    });
     return () => { gone = true; made.forEach((t) => t.dispose()); };
   }, [invalidate, theme, SET, canvas, width, picture, onArt]); // the screen copies the mock, so it is drawn again when the layout changes
   const soft = useMemo(() => ({ pool: poolTexture(), blob: blobTexture(), sun: sunTexture() }), []);
@@ -194,9 +220,13 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
   const room = useRef<Group>(null), laptop = useRef<Group>(null), lid = useRef<Group>(null), screen = useRef<MeshBasicMaterial>(null);
   const pool = useRef<MeshBasicMaterial>(null), bulb = useRef<MeshBasicMaterial>(null);
   const lit = useRef<(MeshBasicMaterial | null)[]>([]), warmed = useRef(0);
+  /* She is not in the first picture: her meshes are asked for once it has been drawn, the standing body first and the sitting one as the scroll nears her chair. */
+  const [cast, setCast] = useState<readonly Pose[] | null>(null), asked = useRef(0);
 
   useFrame(({ clock }) => {
     const p = picture ? 0 : progress.current, f = picture ? staged(picture) : frameAt(p);
+    const want = picture ? 0 : p > 0.18 ? 2 : 1;
+    if (want > asked.current) { asked.current = want; setCast(want > 1 ? BOTH : STANDING); }
     const t = still ? 0 : clock.elapsedTime;
     if (!key.current || !sky.current || !room.current || !door.current || !priya.current || !sway.current || !weight.current || !herShade.current || !herChair.current || !yourChair.current || !laptop.current || !lid.current) return;
     const lamp = picture ? 1 : mix(light.lit, 1, f.lamp);
@@ -278,7 +308,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
         <group ref={yourChair}><Parts parts={VISITOR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
 
         {/* Priya */}
-        <group ref={priya}><group ref={sway}><group ref={weight}><Figurine ref={figure} who="priya" shadows={shadows} /></group></group></group>
+        <group ref={priya}><group ref={sway}><group ref={weight}>{cast && <Figurine ref={figure} who="priya" shadows={shadows} poses={cast} />}</group></group></group>
         <group ref={herShade}><Shade geometry={SHADE.her} map={soft.blob} opacity={light.blob * 1.2} /></group>
 
         {/* the lamp's shade and bulb, and its light on the desk */}

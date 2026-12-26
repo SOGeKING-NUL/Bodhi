@@ -9,6 +9,7 @@ export interface View {
 }
 
 /* The pictures that stand in for a figurine wherever nothing turns (see _ui/Peg, DeskScene, TableScene).
+   They are lit from where the room's key light stands (Show.tsx reads it from _scene/set.ts), except the one from above.
    One framing per view for the whole cast, so that swapping who is shown never moves anything. */
 export const VIEWS = {
   /** Standing, a little turned, in the box of the old peg (64 by 104). */

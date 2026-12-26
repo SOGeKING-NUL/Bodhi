@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Play, Square } from "lucide-react";
 import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from "react";
 import { useSample } from "@/components/VoiceSample";
-import { Button, ButtonLink, Caption, Magnetic } from "../_ui";
+import { Button, ButtonLink, Caption, Magnetic, PicturesReady } from "../_ui";
 import { Mock } from "./Mock";
 import { Poster } from "./Poster";
 import { seg, shown, WORDS, type WordId } from "./timeline";
@@ -36,7 +36,7 @@ function Intro({ on, start }: { on?: boolean; start: string }) {
       <h1 className="c-display">Take a seat.</h1>
       <p className="c-lead">Practise interviews and group discussions out loud. Your interviewer is an AI, and she is on her way in.</p>
       <div className="cs-cta">
-        <Magnetic><ButtonLink href={start} size="lg">Start practising</ButtonLink></Magnetic>
+        <Magnetic><ButtonLink href={start} prefetch={false} size="lg">Start practising</ButtonLink></Magnetic>
         <p className="c-small c-faint">A short round takes about 6 minutes.</p>
       </div>
     </div>
@@ -85,6 +85,10 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
   const [on, setOn] = useState("intro");
   const [drawn, setDrawn] = useState(false);
   const handOver = useCallback(() => setDrawn(true), []); // always the same function, so the stage is not drawn again when the words change
+  /* A phone short of memory can take the graphics context away. The poster comes back at once, and when the browser gives the context back the stage is started afresh. */
+  const [life, setLife] = useState(0);
+  const lost = useCallback(() => setDrawn(false), []), restored = useCallback(() => setLife((n) => n + 1), []);
+  const [pics, setPics] = useState(false); // the pictures in the editor panel wait until the scroll nears it
   const is = (id: WordId) => on.split(" ").includes(id);
 
   useEffect(() => {
@@ -125,9 +129,12 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       paint(there ? target : p);
       frame = there ? 0 : requestAnimationFrame(tick);
     };
+    /* Where the section starts and how far the stage travels while pinned (it is as tall as the largest screen, and that, not the window, is the distance).
+       Measured when the page is laid out or resized, not on every scroll event: asking the page for a box in the middle of a scroll makes it lay itself out first. */
+    let top = 0, travel = 1, near = false;
     const read = () => {
-      // the stage is as tall as the largest screen, and that, not the window, is how far it travels while pinned
-      target = Math.min(1, Math.max(0, -el.getBoundingClientRect().top / (el.offsetHeight - st.offsetHeight)));
+      target = Math.min(1, Math.max(0, (scrollY - top) / travel));
+      if (!near && target > 0.6) { near = true; setPics(true); }
       if (first) { first = false; paint(target); }
       else if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     };
@@ -135,12 +142,15 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       const m = mock.current?.getBoundingClientRect(), v = view.current?.getBoundingClientRect();
       // the laptop screen is flown to exactly where the mock is; it is 16:10, so on a phone it lands on the mock's upper part
       screenRect.current = m && v ? { cx: m.left + m.width / 2 - v.left, cy: m.top + m.width * 0.3125 - v.top, w: m.width } : null;
+      top = el.getBoundingClientRect().top + scrollY;
+      travel = el.offsetHeight - st.offsetHeight;
       read();
     };
     measure();
     addEventListener("scroll", read, { passive: true });
     addEventListener("resize", measure);
-    return () => { removeEventListener("scroll", read); removeEventListener("resize", measure); cancelAnimationFrame(frame); };
+    addEventListener("load", measure); // pictures and fonts that arrive late can move the section
+    return () => { removeEventListener("scroll", read); removeEventListener("resize", measure); removeEventListener("load", measure); cancelAnimationFrame(frame); };
   }, []);
 
   /* Words that are off stage stay in the page for screen readers and the keyboard. Focus one and the scene scrolls to it. */
@@ -157,7 +167,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       <div ref={stage} className="cs-stage" onFocusCapture={reveal}>
         <div ref={view} className="cs-view">
           <Poster gone={drawn} />
-          <Quiet><Stage progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={handOver} /></Quiet>
+          <Quiet><Stage key={life} progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={handOver} onLost={lost} onRestored={restored} /></Quiet>
         </div>
         <Intro on={is("intro")} start={start} />
         <Words id="someone" on={is("someone")} {...SOMEONE} />
@@ -165,7 +175,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
         <Words id="aloud" on={is("aloud")} {...ALOUD} />
         <Said id="editor" on={is("editor")} {...EDITOR} />
         <p className="cs-hint c-plate-type" data-w="intro" data-on={is("intro") ? "" : undefined} aria-hidden>Scroll to watch</p>
-        <Mock ref={mock} data-w="mock" data-on={is("mock") ? "" : undefined} />
+        <PicturesReady value={pics}><Mock ref={mock} data-w="mock" data-on={is("mock") ? "" : undefined} /></PicturesReady>
       </div>
     </section>
   );

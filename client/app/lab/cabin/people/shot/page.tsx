@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
 import type { Face, Treatment } from "../../_people/face";
+import { KEY_FROM } from "../../_scene/set";
 import { PEOPLE, type PegId } from "../../_ui/people";
 import { DESK, VIEWS, type View, type ViewName } from "../views";
 
@@ -16,6 +17,11 @@ import { DESK, VIEWS, type View, type ViewName } from "../views";
 const Stage = dynamic(() => import("../Sheets").then((m) => m.Posed), { ssr: false });
 declare global { interface Window { __ready?: boolean; __shot?: () => string } }
 
+/** Where the room's key light throws a shadow: for each unit of height, this far to the right and this far towards the camera (it stands at the left front, so shadows fall right and back). */
+const SLIDE = [-KEY_FROM[0] / KEY_FROM[1], -KEY_FROM[2] / KEY_FROM[1]];
+/** How much of the floor's depth shows in a picture taken from nearly level. */
+const FLAT = 0.14;
+
 /** Draws the figure's soft shadow, before the figure itself is drawn over it. */
 function shade(c: CanvasRenderingContext2D, figure: HTMLCanvasElement, { w, h, shadow }: View) {
   const cut = document.createElement("canvas"), k = cut.getContext("2d");
@@ -26,14 +32,16 @@ function shade(c: CanvasRenderingContext2D, figure: HTMLCanvasElement, { w, h, s
   const line = shadow.line ?? 0;
   c.save();
   if (shadow.on === "floor") {
-    // what stands on the floor (shoes, a hem) laid flat on it, falling a little to the right: the light is from the upper left
+    // what stands on the floor (shoes, a hem) thrown down on it the way the room's light throws it: each row slides sideways by its height, and lies nearly flat
+    const back = SLIDE[1] < 0 ? FLAT : -FLAT;
     c.filter = "blur(5px)"; c.globalAlpha = 0.46;
-    c.drawImage(cut, 0, line - 84, w, 90, 9, line - 10, w, 17);
+    c.transform(1, 0, -SLIDE[0], back, SLIDE[0] * line, line * (1 - back));
+    c.drawImage(cut, 0, line - 84, w, 90, 0, line - 84, w, 90);
   } else if (shadow.on === "desk") {
     // the forearms on the desk: only below its far edge, where there is a desk to fall on
     c.beginPath(); c.rect(0, line, w, h - line); c.clip();
     c.filter = "blur(5px)"; c.globalAlpha = 0.4;
-    c.drawImage(cut, 5, 8);
+    c.drawImage(cut, Math.round(SLIDE[0] * 30), Math.round(SLIDE[1] * 6)); // beside them, away from the light, and a little behind
   } else {
     // seen from above the shadow is all round the figure, so that the picture can be turned to face any way
     c.filter = "blur(7px)"; c.globalAlpha = 0.42;

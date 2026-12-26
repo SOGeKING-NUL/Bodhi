@@ -3,7 +3,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
-import { Cabin } from "./Cabin";
+import { Cabin, prepare } from "./Cabin";
 import { useTheme } from "../../_theme/useTheme";
 import { MODEL, REACH, see } from "./Poster";
 import { effects, ladder, startTier } from "./quality";
@@ -21,6 +21,9 @@ export interface StageProps {
   still?: boolean;
   phone?: boolean;
   onDrawn?: () => void;
+  /** The browser has taken the graphics context away (a phone short of memory does), and then given it back. The picture is gone meanwhile. */
+  onLost?: () => void;
+  onRestored?: () => void;
 }
 
 const RAD = Math.PI / 180;
@@ -30,7 +33,7 @@ const pos = new Vector3(), look = new Vector3(), to = new Vector3(), head = new 
 /** Between two sizes, so that a zoom feels even all the way. */
 const grow = (a: number, b: number, t: number) => a * (b / a) ** t;
 
-function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow, lively }: StageProps & { onSlow?: (gap: number) => void; lively: boolean }) {
+function Rig({ progress, wake, screenRect, still, phone, onDrawn, onLost, onRestored, onSlow, lively }: StageProps & { onSlow?: (gap: number) => void; lively: boolean }) {
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
   const onScreen = useRef(true);
@@ -45,8 +48,12 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow, lively
     if (wake) wake.current = () => invalidate();
     const watch = new IntersectionObserver(([e]) => { onScreen.current = e.isIntersecting; if (e.isIntersecting) invalidate(); });
     watch.observe(canvas);
-    return () => { watch.disconnect(); if (wake) wake.current = () => {}; };
-  }, [wake, invalidate, canvas]);
+    const lost = (e: Event) => { e.preventDefault(); onLost?.(); }, back = () => onRestored?.();
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", back);
+    invalidate();
+    return () => { watch.disconnect(); canvas.removeEventListener("webglcontextlost", lost); canvas.removeEventListener("webglcontextrestored", back); if (wake) wake.current = () => {}; };
+  }, [wake, invalidate, canvas, onLost, onRestored]);
 
   useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
@@ -148,7 +155,21 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow, lively
 
 const FX = effects();
 
+/** Builds every shader the room uses before anything is drawn, all together and, where the browser can, off the main thread. The poster is still up. */
+function Shaders({ done }: { done: () => void }) {
+  const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera);
+  useEffect(() => {
+    let live = true;
+    const go = () => { if (live) done(); }, late = setTimeout(go, 3000); // never wait for ever
+    gl.compileAsync(scene, camera).then(go, go);
+    return () => { live = false; clearTimeout(late); };
+  }, [gl, scene, camera, done]);
+  return null;
+}
+
 /** The WebGL stage. Load it with next/dynamic and ssr: false; the poster stands in until onDrawn.
+    It comes up in steps, so that a slow phone is never held for long: the room is got ready (Cabin's prepare), then mounted, then its shaders are built,
+    and only then is the first frame drawn.
     It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down its ladder when a scroll runs slow.
     A step only ever changes how many pixels are drawn (and once, the shadow map's size): nothing that builds a shader. If a step did not make
     the frames at least a sixth quicker, the picture was not what was slow: it is taken back, and the scene is left alone from then on.
@@ -165,11 +186,20 @@ function Stage(props: StageProps) {
     pace.current = { before: gap, done: !helped };
     setStep((s) => (helped ? Math.min(s + 1, steps.length - 1) : Math.max(s - 1, 0)));
   }, [steps]);
+  const [made, setMade] = useState(false), [built, setBuilt] = useState(false);
+  useEffect(() => { let live = true; prepare().then(() => { if (live) setMade(true); }); return () => { live = false; }; }, []);
+  const ready = useCallback(() => setBuilt(true), []);
   const { dpr, shadow, soft } = steps[Math.min(step, steps.length - 1)], size = FX.shadow ? shadow : 0;
   return (
-    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop="demand" resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
-      <Rig {...props} onSlow={start.fixed ? undefined : slower} lively={theme !== "light"} />
-      <Cabin progress={props.progress} still={props.still} shadow={size} soft={soft} theme={theme} />
+    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop={built ? "demand" : "never"} resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }}
+      onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
+      {made && (
+        <>
+          {built && <Rig {...props} onSlow={start.fixed ? undefined : slower} lively={theme !== "light"} />}
+          <Cabin progress={props.progress} still={props.still} shadow={size} soft={soft} theme={theme} />
+          <Shaders done={ready} />
+        </>
+      )}
     </Canvas>
   );
 }

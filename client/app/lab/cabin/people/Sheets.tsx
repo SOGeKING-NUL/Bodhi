@@ -87,13 +87,13 @@ export function Turntable({ table, who, pose, face }: { table: { current: Spin }
   );
 }
 
-/** One person posed for a picture (see views.ts), in the studio's light. `desk` hides whatever the desk would. */
+/** One person posed for a picture (see views.ts), in the studio's light: from the room's key, or from overhead for a picture taken from above, which is turned to face the table. `desk` hides whatever the desk would. */
 export function Posed({ who, view, desk, yaw, layer, onReady, ...head }: {
   who: Who; view: View; desk?: { top: number; edge: number }; yaw: number; layer?: "body" | "head"; onReady?: () => void;
   face?: Face; treatment?: Treatment; nod?: number; turn?: number; tilt?: number;
 }) {
   return (
-    <Show from={view.from} at={view.at} tall={view.tall} up={view.up} light="studio" ground={false} still>
+    <Show from={view.from} at={view.at} tall={view.tall} up={view.up} light={view.up ? "overhead" : "studio"} ground={false} still>
       {desk && <mesh position={[0, desk.top - 1, desk.edge + 2]} renderOrder={-2}><boxGeometry args={[8, 2, 4]} /><meshBasicMaterial colorWrite={false} /></mesh>}
       <group rotation={[0, yaw, 0]}><Figurine who={who} pose={view.pose} poses={ONLY[view.pose]} layer={layer} onReady={onReady} {...head} /></group>
     </Show>

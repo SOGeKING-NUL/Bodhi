@@ -180,6 +180,7 @@ const HTML = { __html: DRAWING };
     The box itself stays, laid out, because the 3D camera measures it whenever the stage changes size. */
 export function Poster({ gone }: { gone?: boolean }) {
   const [away, setAway] = useState(false);
+  if (!gone && away) setAway(false); // the 3D picture was lost: the drawing is wanted again
   return (
     <div className="cs-poster" data-gone={gone ? "" : undefined} onTransitionEnd={gone ? () => setAway(true) : undefined}>
       {!away && (

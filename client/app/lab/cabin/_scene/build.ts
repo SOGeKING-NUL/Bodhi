@@ -164,14 +164,14 @@ function openness(parts: Part[]) {
 /** One geometry for each kind of surface, and for what casts a shadow and what does not. Colours come later, from tint().
     With `shaded`, each corner also learns how open it is to the room, and tint() darkens it by that. */
 export function build(parts: Part[], shaded = false): Built[] {
-  const heaps = new Map<string, Heap>(), open = shaded ? openness(parts) : undefined;
+  const heaps = new Map<string, Heap>();
   for (const p of parts) {
     const id = (p.kind ?? "paint") + (p.cast === false ? "-shell" : "");
     let heap = heaps.get(id);
     if (!heap) heaps.set(id, (heap = { at: [], normal: [], uv: [], index: [], spans: [] }));
     add(heap, p);
   }
-  return [...heaps].map(([id, heap]) => {
+  const built = [...heaps].map(([id, heap]): Built => {
     const geometry = new BufferGeometry();
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(heap.at), 3));
     geometry.setAttribute("normal", new BufferAttribute(new Float32Array(heap.normal), 3));
@@ -179,8 +179,19 @@ export function build(parts: Part[], shaded = false): Built[] {
     geometry.setAttribute("color", new BufferAttribute(new Float32Array(heap.at.length), 3));
     geometry.setIndex(heap.at.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(heap.index), 1) : new BufferAttribute(new Uint16Array(heap.index), 1));
     geometry.computeBoundingSphere();
-    return { id, kind: id.split("-")[0] as Kind, cast: !id.endsWith("-shell"), geometry, spans: heap.spans, shade: open && Float32Array.from({ length: heap.at.length / 3 }, (_, i) => open(heap.at[i * 3], heap.at[i * 3 + 1], heap.at[i * 3 + 2], heap.normal[i * 3], heap.normal[i * 3 + 1], heap.normal[i * 3 + 2])) };
+    return { id, kind: id.split("-")[0] as Kind, cast: !id.endsWith("-shell"), geometry, spans: heap.spans };
   });
+  if (shaded) shadeCorners(built, parts);
+  return built;
+}
+
+/** Works out how open each corner of what was built is to the room. Its own step, so that a slow phone can take a breath between building and shading. */
+export function shadeCorners(built: Built[], parts: Part[]) {
+  const open = openness(parts);
+  for (const b of built) {
+    const at = b.geometry.attributes.position, n = b.geometry.attributes.normal;
+    b.shade = Float32Array.from({ length: at.count }, (_, i) => open(at.getX(i), at.getY(i), at.getZ(i), n.getX(i), n.getY(i), n.getZ(i)));
+  }
 }
 
 /** Paints the parts in the colours of the time of day and the colour option on screen. */

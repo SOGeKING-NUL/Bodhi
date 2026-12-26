@@ -31,16 +31,17 @@ function gain(texture: CanvasTexture) {
   for (let i = 0; i < px.length; i += 4 * 37) { sum += px[i]; n++; } // one pixel in 37 is plenty for an average
   texture.userData.gain = (n * 255) / sum;
 }
-function surface(w: number, h: number, draw: Draw) {
+/** `flat`: the sheet is one grey all over for now, so its gain is known without reading it back (the floor's is a megabyte). */
+function surface(w: number, h: number, draw: Draw, flat?: number) {
   const texture = paint(w, h, draw, true);
   texture.colorSpace = NoColorSpace;
   texture.wrapS = texture.wrapT = RepeatWrapping;
-  gain(texture);
+  if (flat) texture.userData.gain = 1 / flat; else gain(texture);
   return texture;
 }
 
 /** Plain paint, and anything else with no pattern. It has a sheet all the same, so that every surface is drawn by one shader. */
-export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); });
+export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); }, 1);
 
 /** Paint: the faint unevenness of a wall painted by hand, large and soft, with a little grain in it. Three sizes of noise, each joining up at its edges. */
 export const mottleTexture = () => surface(128, 128, (c, w) => {
@@ -101,7 +102,7 @@ export const sheenTexture = () => surface(256, 16, (c, w, h) => {
 /** The floor is the page's own mosaic (public/tex, drawn by scripts/mosaic.py), with the strips that divide a real one into squares.
     The page has already fetched it. It is drawn in after the first frame; until then the floor is plain. */
 export function floorTexture(drawn: () => void) {
-  const texture = surface(512, 512, (c, w) => { c.fillStyle = grey(0.8); c.fillRect(0, 0, w, w); });
+  const texture = surface(512, 512, (c, w) => { c.fillStyle = grey(0.8); c.fillRect(0, 0, w, w); }, 0.8);
   const url = /url\(["']?(.+?)["']?\)/.exec(getComputedStyle(document.querySelector(".t-cabin") ?? document.body).getPropertyValue("--b-floor"))?.[1];
   const tile = new Image();
   tile.onload = () => {
