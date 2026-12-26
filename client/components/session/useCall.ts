@@ -24,6 +24,8 @@ export interface Call {
   thinking: boolean;
   /** Your words as they are recognised. */
   mine: string;
+  /** Why your voice does not reach them, while it does not: then you can type. Empty when all is well. */
+  deaf: string;
   muted: boolean;
   /** You are holding the key, in a discussion. */
   holding: boolean;
@@ -35,6 +37,9 @@ export interface Call {
   mute: (off: boolean) => void;
   hold: (down: boolean) => void;
   code: (text: string, done: boolean) => void;
+  /** A typed answer, and the sign that one is on its way. */
+  answer: (text: string) => void;
+  typing: () => void;
   /** A label from the camera checks. */
   signal: (kind: string) => void;
 }
@@ -50,9 +55,11 @@ export function useCall({ id, kind }: Pick<SessionInfo, "id" | "kind">): Call {
 
   return {
     link: live.link, notice: live.notice, room: live.room, said: caption, speaking: live.speaking, thinking: settled && !live.speaking,
-    mine: live.mine, muted: live.muted, holding: live.holding, hearing: live.hearing, leave: live.leave, mute: setMuted, hold: live.hold,
+    mine: live.mine, deaf: live.deaf, muted: live.muted, holding: live.holding, hearing: live.hearing, leave: live.leave, mute: setMuted, hold: live.hold,
     join: useCallback((mic?: Mic) => void join(mic), [join]),
     code: useCallback((text: string, done: boolean) => send({ type: "code", text, done }), [send]),
+    answer: useCallback((text: string) => send({ type: "answer", text }), [send]),
+    typing: useCallback(() => send({ type: "typing" }), [send]),
     signal: useCallback((kind: string) => send({ type: "event", kind }), [send]),
   };
 }

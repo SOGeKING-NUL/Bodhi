@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 import logging
 
 import jwt
-from fastapi import Depends, HTTPException, Request, WebSocket
+from fastapi import Depends, HTTPException, Request, WebSocket, WebSocketException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 logger = logging.getLogger("bodhi.auth")
@@ -28,7 +29,7 @@ def _get_jwks_client() -> jwt.PyJWKClient:
                 "(e.g. https://your-app.clerk.accounts.dev)"
             )
         jwks_url = f"{clerk_frontend_api}/.well-known/jwks.json"
-        _jwks_client = jwt.PyJWKClient(jwks_url)
+        _jwks_client = jwt.PyJWKClient(jwks_url, timeout=10)
     return _jwks_client
 
 
@@ -91,7 +92,9 @@ async def verify_clerk_token(
         return {}
 
     try:
-        signing_key = _get_jwks_client().get_signing_key_from_jwt(token)
+        # Fetches Clerk's keys over HTTP every few minutes. On the event loop that
+        # would freeze every live call on this server, so it runs in a thread.
+        signing_key = await asyncio.to_thread(_get_jwks_client().get_signing_key_from_jwt, token)
         payload = jwt.decode(
             token,
             signing_key.key,
@@ -102,7 +105,10 @@ async def verify_clerk_token(
         return payload
     except jwt.ExpiredSignatureError:
         raise HTTPException(status_code=401, detail="Token expired")
-    except jwt.InvalidTokenError as e:
+    except jwt.PyJWKClientConnectionError as e:
+        logger.error("Could not reach Clerk for its signing keys: %s", e)
+        raise HTTPException(status_code=503, detail="Sign-in is unavailable right now. Please try again.")
+    except jwt.PyJWTError as e:  # wider than InvalidTokenError: also a key id Clerk does not know
         logger.warning("Invalid JWT: %s", e)
         raise HTTPException(status_code=401, detail="Invalid token")
 
@@ -130,12 +136,17 @@ async def authenticate_websocket(websocket: WebSocket) -> str | None:
     """Authenticate a WebSocket handshake before accept().
 
     Returns the authenticated user_id, or None if authentication fails.
+    Raises WebSocketException when Clerk cannot be reached to decide.
     The caller is responsible for closing the socket when None is returned.
     Mirrors the anonymous-bypass policy of require_auth().
     """
     try:
         claims = await verify_clerk_token(websocket=websocket)
-    except HTTPException:
+    except HTTPException as exc:
+        if exc.status_code == 503:
+            # Not the candidate's fault. Refusing the handshake makes the browser try
+            # again, where "unauthenticated" would end their session.
+            raise WebSocketException(code=1013, reason="Sign-in is unavailable right now") from exc
         # Expired/invalid token — treat as unauthenticated.
         return None
 

@@ -91,7 +91,7 @@ export default function ReportPage({ params }: { params: Promise<{ id: string }>
 
   const gd = info?.kind === "gd", persona = info ? personaOf(info.setup.persona) : undefined;
   const who = !info ? undefined : gd ? "table" : persona?.id;
-  const about = ready?.report ?? (info && { kind: info.kind, ...info.setup, with: gd || !persona ? undefined : `${persona.name}, ${persona.title}` });
+  const about = ready?.report ?? (info && { kind: info.kind, ...info.setup, minutes: undefined, with: gd || !persona ? undefined : `${persona.name}, ${persona.title}` });
   const marker = gd ? "the moderator" : persona && PEOPLE[persona.id].first;
   return (
     <Frame>

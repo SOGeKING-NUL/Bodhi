@@ -65,14 +65,18 @@ function eye(c: Pen, side: 1 | -1, look: Look, face: Face, how: Treatment) {
   const iris = blend("#3A2418", look.hair, 0.35);
   c.save();
   almond(c); c.clip();
-  c.fillStyle = how === "quiet" ? blend(iris, PAINT.ink, 0.35) : doll ? EYE_WHITE : blend(EYE_WHITE, look.skin, 0.16);
+  c.fillStyle = how === "quiet" ? iris : doll ? EYE_WHITE : blend(EYE_WHITE, look.skin, 0.16);
   c.fillRect(-0.03, -0.02, 0.06, 0.04);
-  if (how !== "quiet") {
+  if (how === "quiet") {
+    // no white: the whole eye is the iris, lighter along the lower lid where the light gets in
+    c.globalAlpha = 0.5; c.fillStyle = blend(iris, PAINT.ochre, 0.5); c.beginPath(); c.ellipse(ix, -0.0085, 0.019, 0.0062, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+    dot(c, ix, iy, 0.0045, PAINT.ink);
+  } else {
     dot(c, ix, iy, 0.0096, iris);
     c.globalAlpha = 0.55; dot(c, ix, iy - 0.0027, 0.0062, blend(iris, PAINT.ochre, 0.42)); c.globalAlpha = 1; // light pooled low in the iris
     dot(c, ix, iy, 0.0041, PAINT.ink);
   }
-  dot(c, ix - side * 0.0031, iy + 0.0034, how === "quiet" ? 0.0023 : 0.0019, EYE_WHITE); // one highlight, on the lamp's side
+  dot(c, ix - side * 0.0031, iy + 0.0034, how === "quiet" ? 0.0026 : 0.0019, EYE_WHITE); // one highlight, on the lamp's side
   c.globalAlpha = 0.24; c.strokeStyle = PAINT.ink; c.lineWidth = 0.0052; c.beginPath(); upper(c); c.stroke(); // the lid's shadow on the eye
   c.restore();
 

@@ -2,9 +2,11 @@
 
 Messages (JSON unless noted)
   server -> browser: config, state, say {turn, seq, speaker, text} followed by binary
-      PCM-16 for that sentence, say_end {turn}, stop {turn}, partial, final, idle, end, error
+      PCM-16 for that sentence, say_end {turn}, stop {turn}, partial, final, idle, end, error,
+      hearing {ok, message}: speech recognition was lost (offer typing) or is back
   browser -> server: binary PCM-16 16 kHz microphone audio, playing {turn, seq},
-      played {turn}, code {text, done}, event {kind}, and for discussions hold {down}
+      played {turn}, code {text, done}, event {kind}, for discussions hold {down}, and for
+      interviews mute {on} (again after every reconnect while muted), answer {text}, typing
 """
 
 import asyncio
@@ -22,6 +24,7 @@ log = logging.getLogger("bodhi.live")
 
 MAX_AUDIO_FRAME = 16_000   # 500 ms, the recogniser's limit
 MAX_EVENTS = 300
+STT_RETRY_SEC = 30         # between attempts to hear them again, in a room that can go on without
 
 # session id -> the room currently serving it. A second tab takes over from the first.
 ACTIVE: dict[str, "LiveSession"] = {}
@@ -77,6 +80,9 @@ class LiveSession:
     async def on_audio(self, pcm: bytes) -> None: ...
     async def on_tick(self) -> None: ...
     async def on_stop(self) -> None: ...
+    async def on_stt_lost(self) -> bool:
+        """True if the room can go on without speech recognition."""
+        return False
 
     # ── running ───────────────────────────────────────────────────
 
@@ -167,13 +173,17 @@ class LiveSession:
             events.append({"kind": str(message.get("kind", ""))[:40], "at": round(self.session.get("elapsed", 0))})
 
     async def _pump_stt(self) -> None:
-        try:
-            async for event in self.stt.events():
-                await self.on_stt(event)
-        except ConnectionError as exc:
-            log.error("[%s] %s", self.session["id"], exc)
-            await self.send(type="error", message="We can't hear you right now. Your session is saved, please try again in a minute.")
-            await self.close(1011)
+        while True:
+            try:
+                async for event in self.stt.events():
+                    await self.on_stt(event)
+                return
+            except ConnectionError as exc:
+                log.error("[%s] %s", self.session["id"], exc)
+                if not await self.on_stt_lost():
+                    await self.send(type="error", message="We can't hear you right now. Your session is saved, please try again in a minute.")
+                    return await self.close(1011)
+            await asyncio.sleep(STT_RETRY_SEC)
 
     async def _clock(self) -> None:
         self._last_tick = time.monotonic()

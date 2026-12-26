@@ -9,11 +9,12 @@ accha achha acha acchha theek thik hai sahi bilkul got it see i gotcha fine alri
 STOP_WORDS = ("wait", "hold on", "one second", "one sec", "one minute", "ek minute", "ek second", "ruko", "rukiye",
               "excuse me", "stop", "sorry", "pardon", "रुको", "रुकिए", "एक मिनट")
 
-FILLERS = {"um", "uh", "umm", "uhh", "hmm", "err", "like", "basically", "actually", "literally", "matlab", "मतलब", "toh"}
+# "toh", "matlab" and the like are how a Hinglish sentence is joined together, not hesitation.
+FILLERS = {"um", "uh", "umm", "uhh", "hmm", "err", "like", "basically", "actually", "literally"}
 HEDGES = ("i think", "i guess", "not sure", "maybe", "probably", "kind of", "sort of", "i don't know", "shayad",
           "pata nahi", "शायद", "पता नहीं")
 
-_WORD = re.compile(r"[\w'\u0900-\u097F]+")
+_WORD = re.compile(r"[\w'\u0900-\u0963\u0966-\u097F]+")  # Devanagari without its full stops, । and ॥
 _SENTENCE_END = re.compile(r"[.?!।]+[\"')]*\s+")
 
 

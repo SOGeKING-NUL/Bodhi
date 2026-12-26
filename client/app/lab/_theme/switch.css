@@ -20,5 +20,7 @@
 [data-theme="dark"] .b-theme-rays { transform: rotate(45deg) scale(.4); opacity: 0; }
 @media (hover: hover) and (pointer: fine) { .b-theme:hover { color: var(--b-ink); background: var(--b-control); } }
 @media (prefers-reduced-motion: reduce) { .b-theme :is(circle, g, rect, path) { transition: none; } }
-/* While the new time of day opens over the page, nothing may have a view transition of its own: a named scene or sheet would cross-fade on top of the circle. */
+/* While the new time of day opens over the page, nothing may have a view transition of its own (a named scene or sheet would cross-fade on top of the circle),
+   and no other colour may fade under it: the circle shows the new time as it will be. Only the switch itself is still drawing. */
 html[data-wipe] [data-lab] * { view-transition-name: none !important; }
+html[data-wipe] [data-lab] :not(.b-theme, .b-theme *) { transition: none !important; }

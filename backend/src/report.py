@@ -67,7 +67,7 @@ def speaking(answers: list[dict]) -> dict | None:
     elif wpm and wpm < 90:
         notes.append("You speak slowly, with long gaps. Deciding your first sentence before you start usually fixes this.")
     if fillers > 6:
-        notes.append("Filler words show up often. A silent pause sounds more confident than 'basically' or 'matlab'.")
+        notes.append("Filler words show up often. A silent pause sounds more confident than 'basically' or 'actually'.")
     return {"wpm": wpm, "fillers_per_100": fillers, "avg_words": round(words / len(answers)), "notes": notes}
 
 
@@ -104,6 +104,7 @@ async def build_interview_report(session: dict) -> dict:
             entry["score"] = await judge.score_answer(
                 role=setup["role"], company=setup["company"], experience=setup["experience"],
                 round_label=ROUND_BUDGET[entry["round"]]["label"], question=entry["question"], answer=entry["answer"],
+                gave_up=entry.get("gave_up", False), hinted=entry.get("hinted", False),
             )
         except Exception as exc:  # noqa: BLE001 - one unscored answer must not cost them the report
             log.warning("[%s] answer left unscored: %r", session["id"], exc)

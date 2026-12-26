@@ -12,6 +12,7 @@ import { CodingPanel } from "./CodingPanel";
 import { Hearing } from "./Hearing";
 import { Overlays } from "./Overlays";
 import { SelfView } from "./SelfView";
+import { TypedAnswer } from "./TypedAnswer";
 import type { Call } from "./useCall";
 import { useLife } from "./useLife";
 import "./room.css";
@@ -36,6 +37,7 @@ export function Interview({ info, call, camera }: RoomProps) {
   const life = useLife(info, call, camera);
   const narrow = useNarrow();
   const [asking, setAsking] = useState(false);
+  const [draft, setDraft] = useState("");
   const who = personaOf(info.setup.persona), first = who.name.split(" ")[0];
 
   // The editor opens when a problem is put on the table and goes when it is taken away; the desk makes room for it.
@@ -45,9 +47,10 @@ export function Interview({ info, call, camera }: RoomProps) {
   const coding = onTable && !life.ended;
 
   const rounds = room?.rounds ?? [], round = rounds.findIndex((r) => r.id === room?.round);
-  const listening = link === "live" && !!said && !speaking && !thinking;
+  const typed = link === "live" && !life.ended && !!(call.deaf || draft); // their hearing may come back while you type: what you have typed stays
+  const listening = link === "live" && !!said && !speaking && !thinking && !call.deaf;
   const status = link === "connecting" ? "Connecting" : link === "reconnecting" ? "The connection dropped. Getting you back in." : link !== "live" ? ""
-    : !said ? `${first} is joining` : speaking ? `${first} is speaking` : muted ? "You are muted" : thinking ? `${first} is thinking` : "Listening to you";
+    : !said ? `${first} is joining` : speaking ? `${first} is speaking` : thinking ? `${first} is thinking` : call.deaf ? `${first} is waiting for your answer` : muted ? "You are muted" : "Listening to you";
 
   return (
     <Frame
@@ -65,7 +68,7 @@ export function Interview({ info, call, camera }: RoomProps) {
         </>
       )}
     >
-      <div className="c-stage r-room" data-coding={coding ? "" : undefined}>
+      <div className="c-stage r-room" data-coding={coding ? "" : undefined} data-typed={typed ? "" : undefined}>
         <h1 className="c-sr">{info.title}, with {who.name}</h1>
         <div className="r-side">
           <div className="r-scene">
@@ -85,7 +88,8 @@ export function Interview({ info, call, camera }: RoomProps) {
               </div>
               {call.notice && link === "live" && <p role="status" className="r-notice c-small">{call.notice}</p>}
               <Caption text={said?.text ?? ""} size={coding ? "md" : "lg"} pace={speaking ? 200 : 0} className={speaking ? "" : "r-said"} />
-              <p className="r-mine">{muted ? "" : call.mine}</p>
+              <p className="r-mine">{muted && !typed ? "" : call.mine}</p>
+              {typed && <TypedAnswer why={call.deaf} draft={draft} onDraft={setDraft} onTyping={call.typing} onSend={call.answer} />}
             </div>
           )}
         </div>

@@ -1,0 +1,17 @@
+# Hugging Face Spaces image. Same as Dockerfile except for the port Spaces expects.
+# Spaces run one container and keep nothing on disk, so there is no Redis in here:
+# REDIS_URL must point to one outside. See docs/DEPLOYMENT.md.
+FROM python:3.12-slim
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY src/ ./src/
+
+# Spaces run containers as uid 1000.
+RUN useradd -m -u 1000 bodhi
+USER bodhi
+EXPOSE 7860
+
+# One worker: live calls are held in this process.
+CMD ["uvicorn", "src.api.app:app", "--host", "0.0.0.0", "--port", "7860", "--proxy-headers", "--forwarded-allow-ips", "*"]

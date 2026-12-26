@@ -8,7 +8,8 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langchain_core.tools import tool
 from langgraph.graph import END, StateGraph
 
-from src.prompts import build_note, build_system_prompt, next_round_name, round_is_over
+from src.dialogue import UNCOUNTED
+from src.prompts import build_note, build_system_prompt, next_round_name, out_of_time, round_is_over
 from src.services.llm import text_of
 from src.state import InterviewState
 
@@ -27,7 +28,8 @@ def end_interview() -> str:
 
 
 def _enter(state: dict, name: str) -> dict:
-    return {"round": name, "round_questions": 0, "round_started": state.get("elapsed", 0.0), "judge_hint": ""}
+    return {"round": name, "round_questions": 0, "round_started": state.get("elapsed", 0.0), "judge_hint": "",
+            "callback": "", "stuck": 0, "moved": True}
 
 
 def apply_tools(state: InterviewState) -> dict:
@@ -35,11 +37,11 @@ def apply_tools(state: InterviewState) -> dict:
     updates: dict = {"messages": []}
     current = dict(state)
     for call in state["messages"][-1].tool_calls:
-        if call["name"] == "next_round" and any(isinstance(m, ToolMessage) for m in [*_this_turn(state), *updates["messages"]]):
+        if call["name"] == "next_round" and current.get("moved"):
             note = "You have already moved on once in this turn."
         elif call["name"] == "next_round" and (nxt := next_round_name(current)):
             updates.update(_enter(current, nxt))
-            current["round"] = nxt
+            current.update(round=nxt, moved=True)
             note = f"Moved on. You are now in: {nxt}. If you have not asked its first question yet, ask it now."
         elif call["name"] == "end_interview":
             updates["should_end"] = True
@@ -77,9 +79,11 @@ def build_interview_graph(llm):
     async def interviewer(state: InterviewState) -> dict:
         updates: dict = {}
         last = state["messages"][-1]
-        # Not the second pass after a tool call, and not one of our own bracketed notes.
-        answering = isinstance(last, HumanMessage) and not last.content.startswith("[")
-        if answering and round_is_over(state):
+        first_pass = isinstance(last, HumanMessage)  # not the second one, after a tool call
+        kind = state.get("kind") or "answer"
+        # Someone asking to hear the question again is not moved on, and a first "I don't know" only by the clock.
+        over = {"answer": round_is_over, "give_up": round_is_over, "hint": out_of_time}.get(kind)
+        if first_pass and over and over(state):
             # Pacing is arithmetic, so code does it; the model only makes the change sound natural.
             if nxt := next_round_name(state):
                 updates = _enter(state, nxt)
@@ -87,11 +91,10 @@ def build_interview_graph(llm):
                 updates["should_end"] = True
         current = {**state, **updates}
         messages = list(state["messages"])
-        if answering:
-            note = build_note(current, just_moved="round" in updates)
+        if first_pass and (note := build_note(current, just_moved="round" in updates)):
             messages[-1] = HumanMessage(content=last.content + note)
         reply = await with_tools.ainvoke([SystemMessage(content=build_system_prompt(current)), *messages])
-        return {**updates, "messages": [reply], "round_questions": current.get("round_questions", 0) + 1}
+        return {**updates, "messages": [reply], "round_questions": current.get("round_questions", 0) + (kind not in UNCOUNTED or bool(current.get("moved")))}
 
     g = StateGraph(InterviewState)
     g.add_node("interviewer", interviewer)

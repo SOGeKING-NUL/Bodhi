@@ -1,0 +1,66 @@
+# Deploying the backend to Hugging Face Spaces
+
+A Space runs one container, built from a file named `Dockerfile`, and sends all HTTPS and WebSocket traffic to one port. Ours is 7860. The website is deployed separately.
+
+| File | Becomes, in the Space |
+|---|---|
+| `backend/Dockerfile.hf` | `Dockerfile` |
+| `backend/README.hf.md` | `README.md`. The block at its top sets the port, and the table lists every setting |
+| `backend/requirements.txt`, `backend/src/` | the same |
+
+## Redis has to be outside the Space
+
+**Set `REDIS_URL` to a Redis the Space can reach over the internet. Without it, every interview and discussion in progress is lost each time the Space restarts.**
+
+A Space restarts when you push, when you change a setting, and after it has been asleep. Its disk is wiped as well, so running Redis inside the container would not help. Use a hosted Redis with TLS (`rediss://`). Turn eviction off (`noeviction`): a full Redis that evicts keys deletes live sessions.
+
+If Redis cannot be reached when the server starts, it logs `REDIS IS NOT REACHABLE` and keeps sessions in memory until its next restart. It does not switch back by itself, so fix the URL and restart the Space. `/health` tells you which one is in use.
+
+Finished reports, profiles and resumes are in Postgres and are not affected.
+
+## First time
+
+1. Create a Space with the Docker SDK (blank template), and an access token with write permission. The token is the password for `git push`.
+2. Add the settings listed in `backend/README.hf.md`.
+3. Push the code, as below.
+4. In the website's settings, set both `BACKEND_URL` and `NEXT_PUBLIC_API_URL` to `https://<user>-<space>.hf.space`, then build it again: they are read at build time.
+
+On its first start the server creates any tables and columns it is missing in `DATABASE_URL`. It never drops or rewrites one.
+
+## Pushing a version
+
+From the repo root, with the Space cloned next to it:
+
+```bash
+SPACE=../bodhi-space
+rm -rf "$SPACE/src"
+git archive HEAD:backend src requirements.txt .dockerignore | tar -x -C "$SPACE"
+git show HEAD:backend/Dockerfile.hf > "$SPACE/Dockerfile"
+git show HEAD:backend/README.hf.md > "$SPACE/README.md"
+cd "$SPACE" && git add -A && git commit -m "Deploy" && git push
+```
+
+This copies only what is committed, so a local `.env` cannot end up in the Space. The build starts on push; follow it in the Space's Logs tab.
+
+The website and the backend rely on each other's latest API, so deploy both together. A push restarts the server and drops calls in progress. With Redis set, people who reconnect carry on where they were.
+
+## Check it
+
+```bash
+curl https://<user>-<space>.hf.space/health
+# {"status":"ok","sessions_survive_restart":true}
+```
+
+`false` means the server could not reach Redis.
+
+## Keep in mind
+
+- **One worker.** A live call is held in the process that answered it, so do not add workers to the start command.
+- **Sleep.** A Space on free hardware goes to sleep when nobody uses it, and the next visitor waits for it to start.
+- **The server runs no models itself.** The smallest hardware is enough.
+
+| Problem | Cause |
+|---|---|
+| The log says `... is required` or `Authentication is not configured` | A setting is missing |
+| Signed-in requests answer 503 | The server cannot reach Clerk. Check `CLERK_FRONTEND_API_URL` |
+| The Space builds but never becomes ready | `app_port` in `README.md` and the port in `Dockerfile` differ |

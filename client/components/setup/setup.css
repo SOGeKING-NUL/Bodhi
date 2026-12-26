@@ -13,6 +13,7 @@
   /* The end of the panel: what you are about to walk into, and the way in. */
   /* It stays in reach: a form that is already filled in should not have to be scrolled to be sent. */
   .s-end { position: sticky; z-index: 2; bottom: 0; display: grid; gap: 16px; padding: 16px 40px 2px; background: var(--panel); border-radius: 0 0 calc(var(--r-panel) - 1px) calc(var(--r-panel) - 1px); }
+  .c-shell:has(.s-end) .c-toasts { bottom: 108px; } /* over the form, not over the way in */
   .s-go { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px 32px; }
   .s-go > p { flex: 1; min-height: 56px; display: grid; align-content: center; text-wrap: pretty; color: var(--text-2); }
   .s-go strong { font-weight: 600; color: var(--text); }
@@ -48,6 +49,7 @@
   .s-shuffle svg { transition: rotate var(--t-slow) var(--ease); rotate: calc(var(--turn) * 180deg); }
 
   @media (max-width: 640px) {
+    .c-shell:has(.s-end) .c-toasts { top: 72px; bottom: auto; } /* an error may open above the button */
     .s-panel { margin-top: 24px; }
     .s-part { padding: 28px 16px; }
     .s-table { grid-template-columns: 124px 1fr; gap: 16px; }

@@ -8,11 +8,11 @@ import { BLIND, WINDOW } from "./set";
 
 type Room = ReturnType<typeof setOf>;
 type Draw = (c: CanvasRenderingContext2D, w: number, h: number) => void;
-function paint(w: number, h: number, draw: Draw) {
+function paint(w: number, h: number, draw: Draw, read = false) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const c = canvas.getContext("2d");
+  const c = canvas.getContext("2d", { willReadFrequently: read }); // a sheet that is read back is kept off the graphics card, where reading is slow
   if (c) draw(c, w, h);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -25,23 +25,22 @@ function paint(w: number, h: number, draw: Draw) {
 const dice = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const grey = (v: number, a = 1) => `rgb(${Math.round(v * 255)} ${Math.round(v * 255)} ${Math.round(v * 255)} / ${a})`;
 function gain(texture: CanvasTexture) {
-  const small = document.createElement("canvas");
-  small.width = small.height = 8;
-  const c = small.getContext("2d");
-  if (!c) return;
-  c.drawImage(texture.image as HTMLCanvasElement, 0, 0, 8, 8);
-  const px = c.getImageData(0, 0, 8, 8).data;
-  let sum = 0;
-  for (let i = 0; i < px.length; i += 4) sum += px[i];
-  texture.userData.gain = (64 * 255) / sum;
+  const canvas = texture.image as HTMLCanvasElement, px = canvas.getContext("2d")?.getImageData(0, 0, canvas.width, canvas.height).data;
+  if (!px) return;
+  let sum = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4 * 37) { sum += px[i]; n++; } // one pixel in 37 is plenty for an average
+  texture.userData.gain = (n * 255) / sum;
 }
 function surface(w: number, h: number, draw: Draw) {
-  const texture = paint(w, h, draw);
+  const texture = paint(w, h, draw, true);
   texture.colorSpace = NoColorSpace;
   texture.wrapS = texture.wrapT = RepeatWrapping;
   gain(texture);
   return texture;
 }
+
+/** Plain paint, and anything else with no pattern. It has a sheet all the same, so that every surface is drawn by one shader. */
+export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); });
 
 /** Wood: grain running along the sheet, some of it fine, a few dark streaks. Every line is drawn three times so the sheet joins up. */
 export const grainTexture = () => surface(512, 128, (c, w, h) => {
@@ -104,7 +103,7 @@ export function floorTexture(drawn: () => void) {
 
 /** A white block with soft edges, for the shadow under a thing that stands on the floor. It is drawn off the sheet, so that only its blur lands on it. */
 export const blobTexture = () => paint(64, 64, (c, w) => {
-  c.shadowColor = "#fff";
+  c.shadowColor = grey(1);
   c.shadowBlur = 18;
   c.shadowOffsetX = w * 2;
   c.fillRect(w * 0.24 - w * 2, w * 0.24, w * 0.52, w * 0.52);
@@ -116,9 +115,9 @@ export const SUN_EDGE = 0.07;
 export const sunTexture = () => paint(256, 128, (c, w, h) => {
   const wide = WINDOW.z1 - WINDOW.z0, tall = WINDOW.y1 - BLIND - WINDOW.y0;
   const x = (z: number) => w * (SUN_EDGE + ((1 - 2 * SUN_EDGE) * z) / wide), y = (up: number) => h * (1 - SUN_EDGE - ((1 - 2 * SUN_EDGE) * up) / tall);
-  c.fillStyle = "#000";
+  c.fillStyle = grey(0);
   c.fillRect(0, 0, w, h);
-  c.shadowColor = "#fff";
+  c.shadowColor = grey(1);
   c.shadowBlur = 5;
   c.shadowOffsetY = h * 2;
   for (let i = 0; i < 14; i++) for (const [y0, y1] of [[0, 0.49], [0.54, tall]]) {
@@ -133,9 +132,9 @@ export const sunTexture = () => paint(256, 128, (c, w, h) => {
 export const viewTexture = (set: Room, roofs: readonly (readonly [number, number, number])[], wide: number, tall: number, day: boolean) => paint(256, 256, (c, w, h) => {
   const x = (m: number) => (m / wide) * w, y = (m: number) => h - (m / tall) * h;
   const sky = c.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, set.skyHigh);
-  sky.addColorStop(0.5, set.skyLow);
-  sky.addColorStop(0.78, set.skyEdge);
+  sky.addColorStop(0.1, set.skyHigh);
+  sky.addColorStop(0.45, set.skyLow);
+  sky.addColorStop(0.64, set.skyEdge);
   c.fillStyle = sky;
   c.fillRect(0, 0, w, h);
   c.fillStyle = set.skyline;
@@ -147,7 +146,7 @@ export const viewTexture = (set: Room, roofs: readonly (readonly [number, number
   });
   if (!day) return;
   c.fillStyle = set.plantLight;
-  for (const [m, up, r] of [[wide * 0.1, 0.42, 0.34], [wide * 0.2, 0.62, 0.3], [wide * 0.28, 0.36, 0.3], [wide * 0.02, 0.7, 0.26]]) { c.beginPath(); c.arc(x(m), y(up), x(r), 0, Math.PI * 2); c.fill(); }
+  for (const [m, up, r] of [[wide * 0.1, 0.4, 0.34], [wide * 0.2, 0.62, 0.3], [wide * 0.28, 0.36, 0.3], [wide * 0.02, 0.74, 0.26]]) { c.beginPath(); c.arc(x(m), y(up), x(r), 0, Math.PI * 2); c.fill(); }
 });
 
 export interface Fonts { mono: string; display: string; ink: string }

@@ -86,9 +86,9 @@ export default function Home() {
     <Frame>
       <div className="c-stage">
         <Glide className="c-col" style={{ "--w": "960px" } as CSSProperties}>
-          <h1 className="c-title mt-8 sm:mt-12">{name ? `What shall we practise, ${name}?` : "What shall we practise?"}</h1>
+          <h1 className="c-title mt-8 mb-8 sm:mt-12">{name ? `What shall we practise, ${name}?` : "What shall we practise?"}</h1>
 
-          <div className="h-live mt-8" data-open={live ? "" : undefined} inert={!live}>{live && <Resume key={live.id} session={live} />}</div>
+          <div className="h-live" data-open={live ? "" : undefined} inert={!live}>{live && <Resume key={live.id} session={live} />}</div>
 
           <div className="h-tiles">
             <Tile href="/interview" title="Interview" text="One interviewer, your resume, follow-up questions. 6 or 45 minutes.">

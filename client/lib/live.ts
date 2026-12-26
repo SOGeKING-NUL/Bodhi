@@ -31,6 +31,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   const [speaking, setSpeaking] = useState(false);          // someone on their side is audible
   const [mine, setMine] = useState("");                     // the candidate's words as they are recognised
   const [answered, setAnswered] = useState(false);          // the last thing recognised was a finished sentence of theirs
+  const [deaf, setDeaf] = useState("");                     // why they cannot hear us, while speech recognition is down
   const [muted, setMutedState] = useState(false);
   const [holding, setHolding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -64,13 +65,16 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
       if (e.data instanceof ArrayBuffer) return p.audio(e.data);
       const m = JSON.parse(e.data);
       switch (m.type) {
-        case "config": p.rate = m.sample_rate; tries.current = 0; setLink("live"); setNotice(""); break;
+        case "config": p.rate = m.sample_rate; tries.current = 0; setLink("live"); setNotice(""); setDeaf("");
+          if (!holdToTalk && !open.current) send({ type: "mute", on: true }); // a new line does not know
+          break;
         case "state": setRoom(m); break;
         case "say": texts.current.set(`${m.turn}:${m.seq}`, { speaker: m.speaker, text: m.text }); p.sentence(m.turn, m.seq, m.text); break;
         case "say_end": p.end(m.turn); break;
         case "stop": p.stop(m.turn); setSpeaking(false); break;
         case "partial": case "final": setMine(m.text); setAnswered(m.type === "final"); setNotice(""); break;
         case "not_heard": setNotice("We couldn't hear that. Move closer to the microphone and try again."); break;
+        case "hearing": setDeaf(m.ok ? "" : m.message); break;
         case "floor_taken": held.current = open.current = false; setHolding(false); break;
         case "idle": closing.current = true; setLink("paused"); break;
         case "error": setNotice(m.message); closing.current = true; setLink("lost"); break;
@@ -82,6 +86,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
       ws.current = null;
       player.current?.stop(Infinity);
       setSpeaking(false);
+      setAnswered(false);
       if (holdToTalk) { held.current = open.current = false; setHolding(false); }
       if (closing.current) return;
       if (e.code === 4000) return setLink("elsewhere");
@@ -90,7 +95,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
       setLink("reconnecting");
       retry.current = setTimeout(() => void connect(), Math.min(6000, 500 * 2 ** tries.current++));
     };
-  }, [id, holdToTalk]);
+  }, [id, holdToTalk, send]);
 
   /** Call from a click: opens sound, microphone and the line. */
   const join = useCallback(async (warm?: Mic) => {
@@ -135,7 +140,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   useEffect(() => leave, [leave]);
 
   const hearing = useCallback(() => mic.current?.level ?? 0, []);
-  const setMuted = useCallback((off: boolean) => { open.current = !off; setMutedState(off); }, []);
+  const setMuted = useCallback((off: boolean) => { open.current = !off; setMutedState(off); send({ type: "mute", on: off }); }, [send]);
 
   const hold = useCallback((down: boolean) => {
     if (held.current === down || (down && ws.current?.readyState !== WebSocket.OPEN)) return;
@@ -153,5 +158,5 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
     }
   }, [send]);
 
-  return { link, room, caption, speaking, mine, answered, muted, holding, notice, join, leave, send, setMuted, hold, hearing };
+  return { link, room, caption, speaking, mine, answered, deaf, muted, holding, notice, join, leave, send, setMuted, hold, hearing };
 }

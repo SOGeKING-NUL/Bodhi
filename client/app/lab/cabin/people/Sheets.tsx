@@ -30,9 +30,9 @@ export function Turnaround({ who, pose }: { who: Who; pose: Pose }) {
 
 /** Three heads close up, a third of the width apart. Made for a box three times as wide as it is tall. */
 function Heads({ children }: { children: (i: number) => ReactNode }) {
-  const tall = 0.64, gap = tall;
+  const tall = 0.68, gap = tall;
   return (
-    <Show from={[0, 1.5, 7]} at={[0, 1.345, 0]} tall={tall} reach={1.6} light="studio" ground={false}>
+    <Show from={[0, 1.5, 7]} at={[0, 1.36, 0]} tall={tall} reach={1.6} light="studio" ground={false}>
       {[0, 1, 2].map((i) => <group key={i} position={[(i - 1) * gap, 0, 0]}>{children(i)}</group>)}
     </Show>
   );

@@ -9,9 +9,15 @@ import "./check.css";
 
 type Devices = ReturnType<typeof useDevices>;
 
+const FAILED = {
+  blocked: "The microphone is blocked. Click the icon at the left of the address bar, allow the microphone, then try again.",
+  busy: "Another app is using your microphone. Close it, then try again.",
+  none: "We can't find a working microphone. Plug one in or pick another in your browser settings, then try again.",
+};
+
 /** The microphone: off, asking, refused or on. One lamp all the way through: it lights when the microphone does, brightens as you speak, and the words say when you have been heard. */
 function MicRow({ mic, heard, level: read, askMic }: Devices) {
-  const on = mic === "on", failed = mic === "blocked" || mic === "none";
+  const on = mic === "on", failed = mic === "blocked" || mic === "busy" || mic === "none" ? FAILED[mic] : "";
   const level = useLevel(read, on);
   return (
     <div className="k-row">
@@ -32,11 +38,7 @@ function MicRow({ mic, heard, level: read, askMic }: Devices) {
       </div>
       {failed && (
         <div className="k-wide">
-          <ErrorNote action={<Button kind="secondary" size="sm" onClick={askMic}>Try again</Button>}>
-            {mic === "blocked"
-              ? "The microphone is blocked. Click the icon at the left of the address bar, allow the microphone, then try again."
-              : "We can't find a working microphone. Plug one in or pick another in your browser settings, then try again."}
-          </ErrorNote>
+          <ErrorNote action={<Button kind="secondary" size="sm" onClick={askMic}>Try again</Button>}>{failed}</ErrorNote>
         </div>
       )}
     </div>

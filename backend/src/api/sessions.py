@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from src import judge, report
 from src.api.auth import authenticate_websocket
 from src.api.deps import Storage, Store, UserId
+from src.cache import TTL_SEC
 from src.gd import GDSession, pick_peers
 from src.gd_report import build_gd_report
 from src.interview import InterviewSession, new_state
@@ -26,6 +27,10 @@ router = APIRouter(prefix="/api", tags=["sessions"])
 PLANS: dict[str, asyncio.Task] = {}
 REPORTS: dict[str, asyncio.Task] = {}
 FAILED: set[str] = set()
+# Interviews someone walked away from, waiting to be closed for them. ponytail: lost on a restart, as
+# PLANS is; a sweep over the store would survive that.
+ABANDONED: dict[str, asyncio.Task] = {}
+ABANDONED_AFTER_SEC = TTL_SEC / 2      # an hour: long enough to come back from a power cut, and the session is still stored
 
 
 class _Setup(BaseModel):
@@ -120,6 +125,9 @@ async def join(ws: WebSocket, session_id: str):
     session = await app.store.load(session_id)
     if not session or session["user_id"] != user_id:
         return await ws.close(4404)
+    if timer := ABANDONED.pop(session_id, None):
+        timer.cancel()
+        session = await app.store.load(session_id)  # it may have been closing just then
     if session.get("ended"):
         return await ws.close(4410)
 
@@ -130,7 +138,32 @@ async def join(ws: WebSocket, session_id: str):
         room = GDSession(ws, session, app.store, app.sarvam_key, on_end)
     else:
         room = InterviewSession(ws, session, app.store, app.sarvam_key, app.graph, PLANS.get(session_id), on_end)
-    await room.run()
+    try:
+        await room.run()
+    finally:
+        if session["kind"] == "interview" and not session.get("ended"):
+            if timer := ABANDONED.pop(session_id, None):
+                timer.cancel()
+            ABANDONED[session_id] = asyncio.create_task(_finish_if_abandoned(session_id, app))
+
+
+async def _finish_if_abandoned(session_id: str, app) -> None:
+    """Close an interview nobody came back to, so that what they did say still gets a report."""
+    await asyncio.sleep(ABANDONED_AFTER_SEC)
+    try:
+        session = await app.store.load(session_id)
+        if session_id in ACTIVE or not session or session.get("ended"):
+            return
+        if any(line["who"] != "interviewer" for line in report.transcript(session["state"]["messages"])):
+            session["ended"] = True
+            await app.store.save(session)
+            await _finish(session, app)
+            log.info("[%s] left unfinished, report started", session_id)
+    except Exception:  # noqa: BLE001
+        log.exception("[%s] could not close an abandoned interview", session_id)
+    finally:
+        if ABANDONED.get(session_id) is asyncio.current_task():
+            del ABANDONED[session_id]
 
 
 # ── ending and reporting ──────────────────────────────────────────

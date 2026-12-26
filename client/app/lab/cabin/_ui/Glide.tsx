@@ -21,6 +21,7 @@ function slide(before: Places, now: Places) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const jumped: Places = new Map();
   const moves: [HTMLElement, Point][] = [];
+  const seen = (top: number, height: number) => top < innerHeight && top + height > 0;
   // Everything is read before anything is written, so this costs one layout however many parts there are.
   for (const [part, at] of now) {
     const el = part as HTMLElement, was = before.get(el);
@@ -29,7 +30,8 @@ function slide(before: Places, now: Places) {
     let holder = el.parentElement;
     while (holder && !jumped.has(holder)) holder = holder.parentElement;
     const own = less(jump, jumped.get(holder) ?? HERE); // a part inside another part is carried by it
-    if (Math.hypot(...own) > 0.5) moves.push([el, sliding(el).length ? less(own, less(HERE, offset(el))) : own]);
+    // Nobody sees the rest of a long page move, so it does not have to.
+    if (Math.hypot(...own) > 0.5 && (seen(at[1], el.offsetHeight) || (was && seen(was[1], el.offsetHeight)))) moves.push([el, sliding(el).length ? less(own, less(HERE, offset(el))) : own]);
   }
   for (const [el, [x, y]] of moves) {
     sliding(el).forEach((a) => a.cancel());

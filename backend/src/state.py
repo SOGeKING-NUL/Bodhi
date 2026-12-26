@@ -38,10 +38,18 @@ class InterviewState(TypedDict, total=False):
     setup: dict             # name, company, role, experience, language, persona, resume, jd, plan, quick
     rounds: list[str]       # rounds this interview will run, in order
     round: str
-    round_questions: int    # interviewer turns taken in the current round
+    round_questions: int    # questions put to them in the current round, not counting repeats and nudges
     round_started: float    # active-seconds mark when the round began
     elapsed: float          # active seconds so far (pauses while disconnected)
     should_end: bool
+    kind: str               # what this turn is about: see dialogue.NOTES
+    stuck: int              # 1 after a first "I don't know" on the current question
+    asides: int             # turns in a row that were not an attempt to answer
+    moved: bool             # this turn has already gone on to another round
+    level: int              # -2 to 2, from their recent answers: see dialogue.level
+    ledger: dict            # topics, questions asked, claims worth returning to: see dialogue.new_ledger
+    callback: str           # an earlier claim to ask about now
+    avoid: str              # a question this reply must not repeat, when it is being written again
     judge_hint: str         # optional follow-up suggested by the last judge call
     mood_hint: str          # one line on how the candidate has been answering
     interrupted: bool       # candidate cut the interviewer off last turn

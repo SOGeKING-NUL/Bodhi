@@ -5,10 +5,10 @@ import json
 import os
 import threading
 import uuid
+from contextlib import contextmanager
 
 import psycopg2
 import psycopg2.extras
-import psycopg2.pool
 
 # Additive only. This runs on every boot against a live database that also holds
 # tables from older versions, so nothing here may drop, rename or rewrite.
@@ -55,31 +55,45 @@ class BodhiStorage:
     or through asyncio.to_thread."""
 
     def __init__(self, database_url: str):
-        # A psycopg2 connection is not thread-safe, so each thread keeps its own,
-        # borrowed from this pool. DB_POOL_MAX must be >= the worker thread count.
-        self._pool = psycopg2.pool.ThreadedConnectionPool(
-            minconn=1,
-            maxconn=int(os.getenv("DB_POOL_MAX", "40")),
-            dsn=database_url,
-            keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5,
-        )
-        self._local = threading.local()
+        # Connections are borrowed for one operation and always handed back, so a thread
+        # that ends cannot take one with it. psycopg2's own pool closes all but `minconn`
+        # of them on return and raises when it is empty; this keeps them, and callers wait.
+        self._url = database_url
+        self._idle: list = []
+        self._slots = threading.BoundedSemaphore(int(os.getenv("DB_POOL_MAX", "40")))
+        self._closed = False
 
-    def _cursor(self, **kw):
-        """A cursor on this thread's connection, replacing it if the server dropped it."""
-        conn = getattr(self._local, "conn", None)
-        if conn is not None:
+    def _borrow(self):
+        """An idle connection that still answers, or a new one."""
+        while True:
+            try:
+                conn = self._idle.pop()
+            except IndexError:
+                break
             try:
                 with conn.cursor() as cur:
                     cur.execute("SELECT 1")
-            except Exception:
-                self._pool.putconn(conn, close=True)
-                conn = None
-        if conn is None:
-            conn = self._pool.getconn()
-            conn.autocommit = True
-            self._local.conn = conn
-        return conn.cursor(**kw)
+                return conn
+            except Exception:  # noqa: BLE001 - the server dropped it while it was idle
+                conn.close()
+        # Without a timeout, an unreachable server would hold every slot for minutes.
+        conn = psycopg2.connect(self._url, connect_timeout=10, keepalives=1, keepalives_idle=30,
+                                keepalives_interval=10, keepalives_count=5)
+        conn.autocommit = True
+        return conn
+
+    @contextmanager
+    def _cursor(self, **kw):
+        with self._slots:
+            conn = self._borrow()
+            try:
+                with conn.cursor(**kw) as cur:
+                    yield cur
+            finally:
+                if conn.closed or self._closed:
+                    conn.close()
+                else:
+                    self._idle.append(conn)
 
     def _one(self, sql: str, args: tuple) -> dict | None:
         with self._cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
@@ -96,7 +110,9 @@ class BodhiStorage:
         self._run(_DDL)
 
     def close(self) -> None:
-        self._pool.closeall()
+        self._closed = True  # connections still in use are closed when they come back
+        while self._idle:
+            self._idle.pop().close()
 
     # ── Sessions ──────────────────────────────────────────────────
 

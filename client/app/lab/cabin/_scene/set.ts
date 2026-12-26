@@ -120,8 +120,9 @@ export const ROOM_PARTS: Part[] = [
 ];
 
 const WZ = (WINDOW.z0 + WINDOW.z1) / 2;
-/** What the walls carry. */
-const WALLS: Part[] = [
+/** What the left wall carries. The key light comes from over that wall, which casts no shadow, so neither does anything on it:
+    a blind with no wall behind it would throw its shadow across the room. */
+const LEFT_WALL: Part[] = ([
   // window: a frame proud of the wall, a stone sill, a post and a grille set in the depth of the wall
   box([L, WINDOW.y1, WINDOW.z0 - 0.08], [L + 0.025, WINDOW.y1 + 0.08, WINDOW.z1 + 0.08], "frame"),
   box([L, WINDOW.y0, WINDOW.z0 - 0.08], [L + 0.025, WINDOW.y1, WINDOW.z0], "frame"),
@@ -145,6 +146,10 @@ const WALLS: Part[] = [
   at([L + 0.037, 1.47, 1.0], [0.002, 0.2, 0.16], "roseLight", { turn: [-0.07, 0, 0], ease: 0, art: "list" }),
   at([L + 0.037, 1.45, 1.42], [0.002, 0.16, 0.27], "paper", { turn: [0.05, 0, 0], ease: 0, art: "notice" }),
   ...([[1.97, 0.86, "rose"], [1.96, 1.27, "teal"], [1.94, 1.68, "ochre"], [1.56, 1.0, "teal"], [1.52, 1.42, "rose"]] as const).map(([y, z, c]) => at([L + 0.043, y, z], [0.012, 0.016, 0.016], c, tiny)),
+] as Part[]).map((p): Part => ({ ...p, cast: false }));
+/** What the back wall carries. */
+const WALLS: Part[] = [
+  ...LEFT_WALL,
   // back wall, left of her: two certificates
   ...[-1.72, -1.16].flatMap((x): Part[] => [
     box([x, 1.54, B], [x + 0.46, 1.87, B + 0.022], "deskLeg", wood),
@@ -245,7 +250,10 @@ export const LAPTOP_BASE: Part[] = [
   box([-LAPTOP.w / 2 + 0.04, LAPTOP.base, -0.14], [LAPTOP.w / 2 - 0.04, LAPTOP.base + 0.001, 0.08], "keys", flat),
   box([-0.07, LAPTOP.base, 0.1], [0.07, LAPTOP.base + 0.001, 0.19], "laptopShade", flat),
 ];
-export const LAPTOP_LID: Part[] = [box([-LAPTOP.w / 2, 0, 0], [LAPTOP.w / 2, LAPTOP.lid, LAPTOP.d], "laptop", { ease: 0.006 })];
+export const LAPTOP_LID: Part[] = [
+  box([-LAPTOP.w / 2, 0, 0], [LAPTOP.w / 2, LAPTOP.lid, LAPTOP.d], "laptop", { ease: 0.006 }),
+  at([0, LAPTOP.lid, LAPTOP.d / 2], [0.07, 0.0012, 0.07], "laptopShade", { ...tube, fine: true }), // the maker's mark
+];
 
 /** The lamp stands at the corner nearest shot A, so it never hides her, and leans in over the nameplate. */
 export const LAMP_AT: V3 = [1.08, DESK_Y, 0.36];

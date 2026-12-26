@@ -3,6 +3,7 @@ interviewer that can see a rubric starts to sound like one."""
 
 from datetime import datetime, timedelta, timezone
 
+from src import dialogue
 from src.personas import persona
 from src.state import ROUND_BUDGET, budget
 
@@ -89,10 +90,13 @@ def next_round_name(state: dict) -> str | None:
     return rounds[i] if i < len(rounds) else None
 
 
-def round_is_over(state: dict) -> bool:
-    b = budget(state["round"], state["setup"].get("quick", False))
+def out_of_time(state: dict) -> bool:
     minutes = (state.get("elapsed", 0) - state.get("round_started", 0)) / 60
-    return state.get("round_questions", 0) >= b["questions"] or minutes >= b["minutes"]
+    return minutes >= budget(state["round"], state["setup"].get("quick", False))["minutes"]
+
+
+def round_is_over(state: dict) -> bool:
+    return out_of_time(state) or state.get("round_questions", 0) >= budget(state["round"], state["setup"].get("quick", False))["questions"]
 
 
 def part_of_day() -> str:
@@ -105,7 +109,7 @@ def build_system_prompt(state: dict) -> str:
     p = persona(s.get("persona", ""))
     plan = s.get("plan") or {}
     rnd = state["round"]
-    topics = (plan.get("topics") or {}).get(rnd) or []
+    ledger = state.get("ledger") or dialogue.new_ledger()
     total = round(sum(budget(r, s.get("quick", False))["minutes"] for r in state["rounds"]))
 
     static = f"""# Who you are
@@ -143,15 +147,20 @@ Do not invent facts about {s['company']}. {plan.get('company_note', '')}
                    f"{problem['title']}. {problem['statement']}\n{problem['example']}")
 
     now = f"# This part of the interview\n{ROUND_BRIEF[rnd].format(role=s['role'])}"
-    if topics:
+    if topics := dialogue.topics(ledger, rnd, "planned", "open"):
         now += "\nYou planned to cover:\n" + _bullets(topics)
+    if done := dialogue.topics(ledger, rnd, "done"):
+        now += "\nAlready covered, do not go back to: " + "; ".join(done) + "."
     return static + "\n\n" + now
 
 
 def build_note(state: dict, just_moved: bool) -> str:
     """Stage direction for this one reply. It is attached to the candidate's latest words,
     where the model heeds it, and is never stored in the conversation."""
-    rnd, notes = state["round"], []
+    rnd, kind, notes = state["round"], state.get("kind") or "answer", []
+    new_question = just_moved or kind in ("answer", "give_up", "let_go")
+    if kind not in dialogue.NOTES and not new_question and not state.get("avoid"):
+        return ""  # one of our own bracketed lines, which says all there is to say
     if just_moved:
         notes.append(
             "Leave the previous subject now, even if it was interesting. React to their answer in a few words, change the subject the way a person would, "
@@ -159,13 +168,24 @@ def build_note(state: dict, just_moved: bool) -> str:
         )
     elif state.get("should_end"):
         notes.append("This is your last reply. If they asked you something, answer it in a sentence or two. Then thank them, say goodbye, and ask nothing.")
-    else:
-        if state.get("judge_hint"):
+    elif kind in dialogue.NOTES:
+        notes.append(dialogue.STUCK_ON_CODE if kind == "give_up" and rnd == "dsa" else dialogue.NOTES[kind])
+    elif kind == "answer":
+        if state.get("callback"):
+            notes.append(f'Make your next question about something they said earlier, in their words: "{state["callback"]}" Say that you are going back to it, and ask for the detail behind it.')
+        elif state.get("judge_hint"):
             notes.append(f"Worth a follow-up if it fits: {state['judge_hint']}")
         if next_round_name(state) and state.get("round_questions", 0) >= 2:
             notes.append("If you have heard enough here, you may call next_round.")
-    if state.get("mood_hint"):
-        notes.append(state["mood_hint"])
+    if new_question and not state.get("should_end"):
+        if lvl := dialogue.LEVEL_NOTES.get(state.get("level", 0)):
+            notes.append(lvl)
+        elif state.get("mood_hint"):
+            notes.append(state["mood_hint"])
+        if asked := (state.get("ledger") or {}).get("asked"):
+            notes.append("Already asked, so do not ask again: " + " / ".join(q[:90] for q in asked[-4:]))
+    if state.get("avoid"):
+        notes.append(state["avoid"])
     if state.get("interrupted"):
         notes.append("They cut in while you were speaking. Respond to that, do not restart your earlier sentence.")
     if not notes:

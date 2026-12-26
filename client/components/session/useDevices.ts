@@ -9,7 +9,7 @@ const stop = (stream?: MediaStream | null) => stream?.getTracks().forEach((t) =>
 
 /** The microphone and the camera for the check. Nothing is asked for until they click, and all of it is let go if they leave without joining. */
 export function useDevices() {
-  const [mic, setMic] = useState<"off" | "asking" | "blocked" | "none" | "on">("off");
+  const [mic, setMic] = useState<"off" | "asking" | "blocked" | "busy" | "none" | "on">("off");
   const [cam, setCam] = useState<"off" | "on" | "unavailable">("off");
   const [heard, setHeard] = useState(false);
   const [camera, setCamera] = useState<MediaStream | null>(null);
@@ -33,7 +33,8 @@ export function useDevices() {
       setMic("on");
     } catch (e) {
       m.stop();
-      setMic((e as Error).name === "NotAllowedError" ? "blocked" : "none");
+      const { name } = e as Error;
+      setMic(name === "NotAllowedError" ? "blocked" : name === "NotReadableError" ? "busy" : "none");
     }
   };
 
@@ -60,9 +61,9 @@ export function useDevices() {
     turnCamera: (on: boolean) => void turnCamera(on),
     /** Hands both to the room, which stops them from then on. */
     take: (): Ready | null => {
-      const { mic: m, camera: c } = open.current;
+      const o = open.current, { mic: m, camera: c } = o;
       if (!m) return null;
-      open.current = {};
+      o.mic = o.camera = undefined; // emptied in place: the cleanup above holds this same object
       return { mic: m, camera: c ?? null };
     },
   };

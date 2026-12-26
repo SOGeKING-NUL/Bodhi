@@ -9,6 +9,8 @@
   .ev-figure .c-scene { border-radius: var(--r-control); }
   .ev-sheets { min-width: 0; }
   .ev-sheets .sheet { max-width: none; }
+  /* A folded transcript still has its full height, and would leave as much empty page under the last sheet. */
+  .ev-sheets .set > .sheet:last-child { overflow: clip; }
   .ev-sheets .sheet--slip { max-width: none; }
   .ev-sheets .ev-cover { view-transition-name: cabin-sheet; }
   .ev-go { order: 1; display: grid; gap: 14px; margin-top: 12px; }

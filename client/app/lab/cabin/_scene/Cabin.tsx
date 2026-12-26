@@ -1,25 +1,30 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, MeshLambertMaterial, Object3D, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type InstancedMesh, type MeshBasicMaterial } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, MeshLambertMaterial, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type MeshBasicMaterial } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PAINT, setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
 import { build, footprints, pictures, tint } from "./build";
 import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLASS, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
-import { artTexture, blobTexture, floorTexture, grainTexture, pageFonts, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
+import { artTexture, blobTexture, floorTexture, grainTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
 import { frameAt, mix } from "./timeline";
 
 export { LIGHT };
 type Room = ReturnType<typeof setOf>;
 
-/* One material for each kind of surface, shared by every mesh and every canvas on the page. A part's colour is in its corners. */
-let skins: Record<Kind, MeshLambertMaterial> | undefined;
+/* One material for each kind of surface, shared by every mesh and every canvas on the page. A part's colour is in its corners.
+   A shader takes a tenth of a second or more to build the first time it is used, and the first picture waits for all of them.
+   So the room is drawn by three: every lit surface has a sheet and colours in its corners (plain paint has a white sheet),
+   and everything unlit, see-through or not, is drawn as see-through with a sheet (a white one where it has no pattern). */
+let skins: (Record<Kind, MeshLambertMaterial> & { plain: CanvasTexture }) | undefined;
 const redraw = new Set<() => void>();
 function surfaces() {
   if (skins) return skins;
-  const skin = (map?: CanvasTexture) => new MeshLambertMaterial({ vertexColors: true, map, color: new Color().setScalar((map?.userData.gain as number | undefined) ?? 1) });
+  const skin = (map: CanvasTexture) => new MeshLambertMaterial({ vertexColors: true, map, color: new Color().setScalar(map.userData.gain as number) });
   const floor = floorTexture(() => { skins?.floor.color.setScalar(floor.userData.gain as number); redraw.forEach((wake) => wake()); });
-  return (skins = { paint: skin(), wood: skin(grainTexture()), cloth: skin(weaveTexture()), steel: skin(sheenTexture()), floor: skin(floor) });
+  const plain = plainTexture();
+  return (skins = { plain, paint: skin(plain), wood: skin(grainTexture()), cloth: skin(weaveTexture()), steel: skin(sheenTexture()), floor: skin(floor) });
 }
 
 /** Parts of set.ts as a handful of meshes: one for each kind of surface. */
@@ -39,12 +44,29 @@ const PICTURES = pictures(STILL, SHEET);
    Roofs are [from, to, height] in metres from the sheet's left (the end nearer you) and its foot. */
 const VIEW = { z0: WINDOW.z0 - 0.6, z1: WINDOW.z1 + 0.5, y0: WINDOW.y0 - 0.4, y1: WINDOW.y1 + 0.2 };
 const WIDE = VIEW.z1 - VIEW.z0, TALL = VIEW.y1 - VIEW.y0;
-const ROOFS = [[0, 0.5, 0.78], [0.55, 1.0, 1.08], [1.05, 1.55, 0.72], [1.6, 2.2, 1.22], [2.25, 2.6, 0.88], [2.65, 3.2, 1.12], [3.2, 3.5, 0.66]] as const;
-const frac = (x: number) => x - Math.floor(x), glint = new Color();
-const LIT = Array.from({ length: 14 }, (_, i) => {
-  const [from, to, up] = ROOFS[i % ROOFS.length];
-  return { x: mix(from + 0.08, to - 0.08, frac(i * 0.37 + 0.21)) - WIDE / 2, y: 0.5 + frac(i * 0.61 + 0.13) * (up - 0.62) - TALL / 2, warm: i % 3 > 0 };
+const ROOFS = [[0, 0.5, 0.6], [0.55, 1.0, 0.82], [1.05, 1.55, 0.56], [1.6, 2.2, 0.9], [2.25, 2.6, 0.66], [2.65, 3.2, 0.84], [3.2, 3.5, 0.5]] as const;
+const frac = (x: number) => x - Math.floor(x);
+/** The windows over there that are lit after dark, in two lots that twinkle out of step. */
+const LIT = [0, 1].map((lot) => {
+  const g = new BufferGeometry(), at: number[] = [];
+  for (let i = lot; i < 14; i += 2) {
+    const [from, to, up] = ROOFS[i % ROOFS.length], x = mix(from + 0.08, to - 0.08, frac(i * 0.37 + 0.21)) - WIDE / 2, y = 0.34 + frac(i * 0.61 + 0.13) * (up - 0.44) - TALL / 2;
+    at.push(x - 0.035, y - 0.028, 0, x + 0.035, y - 0.028, 0, x + 0.035, y + 0.028, 0, x - 0.035, y - 0.028, 0, x + 0.035, y + 0.028, 0, x - 0.035, y + 0.028, 0);
+  }
+  g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array((at.length / 3) * 2), 2));
+  return g;
 });
+
+/* The lamp's shade: a cone with an inside as well as an outside, as two skins facing opposite ways, so it needs no shader of its own. */
+const LAMPSHADE = (() => {
+  const out = new CylinderGeometry(0.045, 0.16, 0.19, 28, 1, true), inside = out.clone(), index = inside.index, normal = inside.attributes.normal;
+  if (index) for (let i = 0; i < index.count; i += 3) { const a = index.getX(i + 1); index.setX(i + 1, index.getX(i + 2)); index.setX(i + 2, a); }
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  const g = mergeGeometries([out, inside]);
+  g.setAttribute("color", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+  return g;
+})();
 
 /* Sunlight on the floor: the window's opening under the blind, slid along the sun's rays until it meets the floor. */
 const SUNLIGHT = (() => {
@@ -54,6 +76,14 @@ const SUNLIGHT = (() => {
   g.setAttribute("position", new BufferAttribute(new Float32Array([fall(WINDOW.y0 - ey, WINDOW.z0 - ez), fall(WINDOW.y0 - ey, WINDOW.z1 + ez), fall(top + ey, WINDOW.z1 + ez), fall(top + ey, WINDOW.z0 - ez)].flat()), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
   g.setIndex([0, 1, 2, 0, 2, 3]);
+  return g;
+})();
+/* The light that falls in at the open door: bright at the threshold, gone by the desk. It borrows the soft edge of the floor shadows' sheet. */
+const WEDGE = (() => {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array([DOOR.x0 + 0.03, 0.004, -ROOM, DOOR.x1 - 0.03, 0.004, -ROOM, 3.1, 0.004, -1.1, 1.5, 0.004, -1.1]), 3));
+  g.setAttribute("uv", new BufferAttribute(new Float32Array([0.5, 0.6, 0.5, 0.6, 0.5, 1, 0.5, 1]), 2));
+  g.setIndex([0, 2, 1, 0, 3, 2]);
   return g;
 })();
 
@@ -97,20 +127,19 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
   useEffect(() => () => Object.values(soft).forEach((t) => t.dispose()), [soft]);
   useEffect(() => () => view.dispose(), [view]);
   useEffect(() => { redraw.add(invalidate); return () => { redraw.delete(invalidate); }; }, [invalidate]);
-  const [cool, warm, bulbOff, bulbOn, dim, litWarm, litCool] = useMemo(() => [LIGHT[theme].cool, LIGHT[theme].warm, SET.metalDark, SET.lampHot, SET.skyline, SET.lightWarm, SET.lightCool].map((c) => new Color(c)), [theme, SET]);
+  const [cool, warm, bulbOff, bulbOn] = useMemo(() => [LIGHT[theme].cool, LIGHT[theme].warm, SET.metalDark, SET.lampHot].map((c) => new Color(c)), [theme, SET]);
+  const plain = surfaces().plain;
+  const cone = useMemo(() => new MeshLambertMaterial({ vertexColors: true, map: plain }), [plain]);
+  useEffect(() => () => cone.dispose(), [cone]);
+  useLayoutEffect(() => { cone.color.set(SET.shade); }, [cone, SET]);
 
-  const key = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null), shade = useRef<MeshLambertMaterial>(null);
+  const key = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const door = useRef<Group>(null), wedge = useRef<MeshBasicMaterial>(null);
   const priya = useRef<Group>(null), sway = useRef<Group>(null), weight = useRef<Group>(null), figure = useRef<FigurineHandle>(null);
   const herShade = useRef<Group>(null), herChair = useRef<Group>(null), yourChair = useRef<Group>(null);
   const laptop = useRef<Group>(null), lid = useRef<Group>(null), screen = useRef<MeshBasicMaterial>(null);
   const pool = useRef<MeshBasicMaterial>(null), bulb = useRef<MeshBasicMaterial>(null);
-  const lit = useRef<InstancedMesh>(null), warmed = useRef(0);
-  useLayoutEffect(() => {
-    const spot = new Object3D();
-    LIT.forEach((l, i) => { spot.position.set(l.x, l.y, 0.004); spot.updateMatrix(); lit.current?.setMatrixAt(i, spot.matrix); });
-    if (lit.current) lit.current.instanceMatrix.needsUpdate = true;
-  }, []);
+  const lit = useRef<(MeshBasicMaterial | null)[]>([]), warmed = useRef(0);
 
   useFrame(({ clock }) => {
     const p = progress.current, f = frameAt(p);
@@ -120,7 +149,7 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
     key.current.color.lerpColors(cool, warm, lamp);
     key.current.intensity = mix(light.key[0], light.key[1], lamp);
     sky.current.intensity = mix(light.sky[0], light.sky[1], lamp);
-    shade.current?.emissive.set(SET.shade).multiplyScalar(0.45 * lamp);
+    cone.emissive.set(SET.shade).multiplyScalar(0.45 * lamp);
     door.current.rotation.y = f.door;
     if (wedge.current) wedge.current.opacity = light.wedge * Math.min(1, -f.door / 1.2);
     // Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does.
@@ -147,10 +176,7 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
     screen.current?.color.setScalar(mix(0.1, 1, f.screen));
     if (pool.current) pool.current.opacity = light.pool * lamp;
     bulb.current?.color.lerpColors(bulbOff, bulbOn, Math.min(1, lamp * 1.6));
-    if (lit.current?.visible) {
-      LIT.forEach((l, i) => lit.current?.setColorAt(i, glint.lerpColors(dim, l.warm ? litWarm : litCool, 0.62 + 0.38 * Math.sin(t * (0.45 + (i % 5) * 0.11) + i * 2.1))));
-      if (lit.current.instanceColor) lit.current.instanceColor.needsUpdate = true;
-    }
+    lit.current.forEach((m, i) => { if (m) m.opacity = 0.62 + 0.38 * Math.sin(t * (0.45 + i * 0.22) + i * 2.1); });
   });
 
   return (
@@ -166,15 +192,15 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
 
       {/* outside the window, and the windows over there that are lit once the sun has gone */}
       <group position={[-ROOM - 0.23, (VIEW.y0 + VIEW.y1) / 2, (VIEW.z0 + VIEW.z1) / 2]} rotation={[0, Math.PI / 2, 0]}>
-        <mesh><planeGeometry args={[WIDE, TALL]} /><meshBasicMaterial map={view} /></mesh>
-        <instancedMesh ref={lit} args={[undefined, undefined, LIT.length]} visible={theme !== "light"}><planeGeometry args={[0.07, 0.055]} /><meshBasicMaterial /></instancedMesh>
+        <mesh><planeGeometry args={[WIDE, TALL]} /><meshBasicMaterial map={view} transparent /></mesh>
+        {theme !== "light" && LIT.map((g, i) => <mesh key={i} geometry={g} position={[0, 0, 0.004]}><meshBasicMaterial ref={(m) => { lit.current[i] = m; }} map={plain} color={i ? SET.lightCool : SET.lightWarm} transparent /></mesh>)}
       </group>
-      {light.sun > 0 && <mesh geometry={SUNLIGHT} renderOrder={2}><meshBasicMaterial map={soft.sun} color={SET.sun} transparent opacity={light.sun} blending={AdditiveBlending} depthWrite={false} side={DoubleSide} /></mesh>}
+      {light.sun > 0 && <mesh geometry={SUNLIGHT} renderOrder={2}><meshBasicMaterial map={soft.sun} color={SET.sun} transparent opacity={light.sun} blending={AdditiveBlending} depthWrite={false} /></mesh>}
 
       {/* the tube light, and at night its glow on the wall */}
       <mesh position={[-ROOM + 0.066, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[0.019, 0.019, TUBE.z1 - TUBE.z0, 10]} />
-        <meshLambertMaterial color={SET.tube} emissive={SET.tube} emissiveIntensity={light.tube} />
+        <meshBasicMaterial map={plain} color={light.tube ? SET.tube : SET.tin} transparent />
       </mesh>
       {light.tube > 0 && (
         <mesh position={[-ROOM + 0.05, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[0, Math.PI / 2, 0]} renderOrder={5}>
@@ -184,16 +210,9 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
       )}
 
       {/* door: hinged on its left, a lit corridor behind it, a wedge of that light on the floor */}
-      <mesh position={[(DOOR.x0 + DOOR.x1) / 2, DOOR.h / 2, -ROOM - 0.3]}><planeGeometry args={[DOOR.x1 - DOOR.x0 + 0.6, DOOR.h]} /><meshBasicMaterial color={SET.lightWarm} /></mesh>
+      <mesh position={[(DOOR.x0 + DOOR.x1) / 2, DOOR.h / 2, -ROOM - 0.3]}><planeGeometry args={[DOOR.x1 - DOOR.x0 + 0.6, DOOR.h]} /><meshBasicMaterial map={plain} color={SET.lightWarm} transparent /></mesh>
       <group ref={door} position={[DOOR.x0, 0, DOOR.z + DOOR.thick / 2]}><Parts parts={DOOR_PARTS} shadows={shadows} set={SET} /></group>
-      <mesh position={[0, 0.004, 0]} renderOrder={2}>
-        <bufferGeometry>
-          <bufferAttribute attach="attributes-position" args={[new Float32Array([DOOR.x0 + 0.03, 0, -ROOM, DOOR.x1 - 0.03, 0, -ROOM, 3.1, 0, -1.1, 1.5, 0, -1.1]), 3]} />
-          <bufferAttribute attach="attributes-color" args={[new Float32Array([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 0]), 4]} />
-          <bufferAttribute attach="index" args={[new Uint16Array([0, 2, 1, 0, 3, 2]), 1]} />
-        </bufferGeometry>
-        <meshBasicMaterial ref={wedge} color={SET.lamp} vertexColors transparent opacity={0} depthWrite={false} side={DoubleSide} />
-      </mesh>
+      <mesh geometry={WEDGE} renderOrder={2}><meshBasicMaterial ref={wedge} map={soft.blob} color={SET.lamp} transparent opacity={0} depthWrite={false} /></mesh>
 
       {/* chairs */}
       <group ref={herChair}><Parts parts={CHAIR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
@@ -211,7 +230,7 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
           {art?.screen && (
             <mesh position={[0, -0.0008, 0.035 + LAPTOP.screenH / 2]} rotation={[Math.PI / 2, 0, 0]}>
               <planeGeometry args={[LAPTOP.screenW, LAPTOP.screenH]} />
-              <meshBasicMaterial ref={screen} map={art.screen} />
+              <meshBasicMaterial ref={screen} map={art.screen} transparent />
             </mesh>
           )}
         </group>
@@ -220,15 +239,15 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
       {/* the sheet of glass on the desk */}
       <mesh position={[0, (GLASS.min[1] + GLASS.max[1]) / 2, 0]} renderOrder={3}>
         <boxGeometry args={[GLASS.max[0] - GLASS.min[0], GLASS.max[1] - GLASS.min[1], GLASS.max[2] - GLASS.min[2]]} />
-        <meshLambertMaterial color={SET.glass} transparent opacity={0.34} depthWrite={false} />
+        <meshBasicMaterial map={plain} color={SET.glass} transparent opacity={0.34} depthWrite={false} />
       </mesh>
 
       {/* the lamp's shade and bulb, and its light on the desk */}
       <group position={[LAMP_AT[0], LAMP_AT[1], LAMP_AT[2]]} rotation={[0, LAMP_TURN, 0]}>
         <group position={[0, 0.03, 0]} rotation={[0, 0, 0.42]}>
           <group position={[0, 0.5, 0]} rotation={[0, 0, -1.25]}>
-            <mesh position={[0, -0.05, 0]} castShadow={shadows}><cylinderGeometry args={[0.045, 0.16, 0.19, 28, 1, true]} /><meshLambertMaterial ref={shade} color={SET.shade} side={DoubleSide} /></mesh>
-            <mesh position={[0, -0.07, 0]}><sphereGeometry args={[0.055, 16, 12]} /><meshBasicMaterial ref={bulb} /></mesh>
+            <mesh position={[0, -0.05, 0]} geometry={LAMPSHADE} material={cone} castShadow={shadows} receiveShadow={shadows} />
+            <mesh position={[0, -0.07, 0]}><sphereGeometry args={[0.055, 16, 12]} /><meshBasicMaterial ref={bulb} map={plain} transparent /></mesh>
           </group>
         </group>
       </group>

@@ -21,7 +21,8 @@
   .pk-jump a:focus-visible { outline-offset: -4px; border-radius: var(--r-control); }
   .pk-jump [aria-current] { color: var(--act); }
 
-  .pk-chapter { padding-top: 112px; scroll-margin-top: 0; }
+  /* A chapter that is off the screen is not drawn: every waiting bar, bobbing figure and shimmer on this page would otherwise run at once and take the frames from the one you are looking at. */
+  .pk-chapter { padding-top: 112px; content-visibility: auto; contain-intrinsic-size: auto 2000px; overflow-clip-margin: 40px; }
   .pk-head { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); column-gap: 40px; align-items: baseline; margin-bottom: 56px; }
   .pk-head .c-lead { max-width: 58ch; }
   .pk-block { display: grid; grid-template-columns: var(--margin) minmax(0, 1fr); column-gap: 40px; padding-block: 40px; border-top: 1px solid var(--edge); }

@@ -11,12 +11,15 @@
   .cs-poster svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .cs-poster[data-gone] { opacity: 0; }
   /* each polygon carries its colour in --c; its face says how much of it the light shows (Poster.tsx writes --f-top and the rest for each time of day) */
-  .cs-poster :is(polygon, polyline) { --f: 100%; fill: color-mix(in srgb-linear, var(--c) var(--f), black); stroke: color-mix(in srgb-linear, var(--c) var(--f), black); stroke-width: .6; stroke-linejoin: round; }
-  .cs-poster .t { --f: var(--f-top); }
-  .cs-poster .z { --f: var(--f-z); }
-  .cs-poster .x { --f: var(--f-x); }
-  .cs-poster .s { --f: var(--f-shadow); }
-  .cs-poster .cs-poster-arm { --f: var(--f-z); fill: none; stroke-width: 2.4; stroke-linecap: round; }
+  .cs-poster :is(polygon, polyline) { --f: 100%; --r: 1; --g: 1; --b: 1; --lit: color-mix(in srgb-linear, var(--c) var(--f), black); fill: var(--lit); stroke: var(--lit); stroke-width: .6; stroke-linejoin: round; }
+  @supports (color: color(from red srgb-linear r g b)) {
+    .cs-poster :is(polygon, polyline) { --lit: color(from var(--c) srgb-linear calc(r * var(--r)) calc(g * var(--g)) calc(b * var(--b))); }
+  }
+  .cs-poster .t { --f: var(--f-top); --r: var(--f-top-r); --g: var(--f-top-g); --b: var(--f-top-b); }
+  .cs-poster .z { --f: var(--f-z); --r: var(--f-z-r); --g: var(--f-z-g); --b: var(--f-z-b); }
+  .cs-poster .x { --f: var(--f-x); --r: var(--f-x-r); --g: var(--f-x-g); --b: var(--f-x-b); }
+  .cs-poster .s { --f: var(--f-shadow); --r: var(--f-shadow-r); --g: var(--f-shadow-g); --b: var(--f-shadow-b); }
+  .cs-poster .cs-poster-arm { --f: var(--f-z); --r: var(--f-z-r); --g: var(--f-z-g); --b: var(--f-z-b); fill: none; stroke-width: 2.4; stroke-linecap: round; }
 
   /* words: one column at the left, each block in the same place */
   .cs-pin [data-w] { opacity: var(--k, 0); }

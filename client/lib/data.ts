@@ -1,20 +1,14 @@
 import type { Experience, Language } from "./api";
 
-/** Keys and names match backend/src/personas.py. `hue` colours their orb. */
+/** Keys and names match backend/src/personas.py. */
 export const PERSONAS = [
-  { id: "priya", name: "Priya Sharma", title: "Senior HR partner", place: "IT services, Gurugram", style: "Warm and structured. A good first round.", hue: ["#D97757", "#F2C4A8"] },
-  { id: "rajesh", name: "Rajesh Krishnan", title: "Engineering manager", place: "Product company, Bengaluru", style: "Calm, few words, keeps asking why.", hue: ["#5E7F73", "#C3D6C9"] },
-  { id: "arjun", name: "Arjun Mehta", title: "Startup CTO", place: "40 people, Bengaluru", style: "Fast and direct. Cares about what you shipped.", hue: ["#C08A2E", "#F0D79B"] },
-  { id: "meenakshi", name: "Meenakshi Iyer", title: "Principal engineer", place: "Enterprise software, Chennai", style: "Patient and exact. Likes DSA and design.", hue: ["#8A5A7C", "#E0C2D4"] },
+  { id: "priya", name: "Priya Sharma", title: "Senior HR partner", place: "IT services, Gurugram", style: "Warm and structured. A good first round." },
+  { id: "rajesh", name: "Rajesh Krishnan", title: "Engineering manager", place: "Product company, Bengaluru", style: "Calm, few words, keeps asking why." },
+  { id: "arjun", name: "Arjun Mehta", title: "Startup CTO", place: "40 people, Bengaluru", style: "Fast and direct. Cares about what you shipped." },
+  { id: "meenakshi", name: "Meenakshi Iyer", title: "Principal engineer", place: "Enterprise software, Chennai", style: "Patient and exact. Likes DSA and design." },
 ] as const;
 
 export const personaOf = (id?: string) => PERSONAS.find((p) => p.id === id) ?? PERSONAS[0];
-
-/** Colours of the people in a group discussion, by the key the server uses. */
-export const PEER_HUE: Record<string, readonly [string, string]> = {
-  aarav: ["#4F7594", "#BCD2E2"], kabir: ["#B4532F", "#F0BFA6"], dev: ["#8C7A3A", "#E5D9A8"],
-  meera: ["#8A5A7C", "#E0C2D4"], ananya: ["#5E7F73", "#C3D6C9"], sana: ["#C08A2E", "#F0D79B"],
-};
 
 export const LANGUAGES: { value: Language; label: string }[] = [
   { value: "en", label: "English" }, { value: "hinglish", label: "Hinglish" }, { value: "hi", label: "हिन्दी" },

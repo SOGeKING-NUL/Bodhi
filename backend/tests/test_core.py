@@ -7,7 +7,7 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from src import judge, speech
 from src.graph import build_interview_graph
-from src.interview import NUDGE, cut_to_heard, last_question, new_state
+from src.interview import REASSURE, cut_to_heard, last_question, new_state
 from src.prompts import build_system_prompt, round_is_over
 from src.report import band, from_legacy, transcript
 from src.services.tts import speakable
@@ -43,7 +43,7 @@ def test_history_keeps_only_what_was_heard():
 
 
 def test_question_being_answered():
-    msgs = [HumanMessage("[start]"), AIMessage("Why Redis?"), HumanMessage(NUDGE), AIMessage("Take your time.")]
+    msgs = [HumanMessage("[start]"), AIMessage("Why Redis?"), HumanMessage(REASSURE), AIMessage("Take your time.")]
     assert last_question(msgs) == "Why Redis?"
     msgs += [HumanMessage("can I add something"), AIMessage("Go ahead.")]
     assert last_question(msgs) == "Why Redis? Go ahead."
@@ -101,6 +101,24 @@ def test_the_interviewer_knows_the_problem_on_screen():
         assert "Find the odd one." in build_system_prompt({**new_state(setup), "round": rnd})
 
 
+def test_a_turn_moves_on_once_however_it_moves():
+    """Code moves them on at the end of a round; a next_round call in that same reply must not skip the next one."""
+    state = {**new_state(SETUP), "messages": [HumanMessage("I am Asha.")], "round_questions": 1}
+    call = [{"name": "next_round", "args": {}, "id": "a"}]
+    assert run_graph(state, AIMessage("Right. What is a join?", tool_calls=call))["round"] == "technical"
+
+
+def test_what_uses_up_a_round():
+    state = {**new_state(SETUP), "messages": [HumanMessage("x")], "round": "technical", "round_questions": 3}
+    for kind, count in {"answer": 4, "give_up": 4, "let_go": 4, "hint": 3, "repeat": 3, "clarify": 3, "reassure": 3, "rephrase": 3}.items():
+        assert run_graph({**state, "kind": kind}, AIMessage("So, why Redis?"))["round_questions"] == count, kind
+    full = {**state, "round_questions": 4}
+    for kind, rnd in {"answer": "behavioral", "give_up": "behavioral", "repeat": "technical", "hint": "technical"}.items():
+        out = run_graph({**full, "kind": kind}, AIMessage("So, why Redis?"))
+        assert out["round"] == rnd, kind
+    assert run_graph({**full, "kind": "hint", "elapsed": 999.0}, AIMessage("So, why Redis?"))["round"] == "behavioral"
+
+
 def test_the_plan_reaches_the_interviewer():
     """Sessions come back from Redis as JSON, so nothing may rely on two places sharing one object."""
     import json
@@ -110,7 +128,17 @@ def test_the_plan_reaches_the_interviewer():
     apply_plan(session, judge.Plan(is_coding_role=True, technical=["indexing in MessMate"], behavioral=[], project=[], company_note="They hire in batches.", keyterms=[]))
     state = load_state(session)
     text = build_system_prompt({**state, "round": "technical"})
-    assert "indexing in MessMate" in text and "They hire in batches." in text and state["setup"]["problem"]["title"] in text
+    assert "indexing in MessMate" in text and "They hire in batches." in text
+    assert "dsa" in state["rounds"] and "problem" not in state["setup"]  # that is chosen later, by how they do
+    state["ledger"]["topics"][0]["status"] = "done"
+    assert "do not go back to: indexing in MessMate" in build_system_prompt({**state, "round": "technical"})
+
+
+def test_a_session_saved_before_the_ledger_still_loads():
+    from src.interview import load_state
+    old = {"messages": [], "rounds": ["intro", "technical", "wrapup"], "round": "technical", "round_questions": 2, "round_started": 1.0, "elapsed": 9.0, "should_end": False}
+    state = load_state({"setup": {**SETUP, "plan": {"topics": {"technical": ["joins"]}}}, "state": old})
+    assert state["round"] == "technical" and state["stuck"] == 0 and state["ledger"]["topics"][0]["name"] == "joins"
 
 
 def test_scores():

@@ -39,7 +39,12 @@ _BANK = [
 LEVELS = {"fresher": ("easy",), "1-3": ("easy", "medium"), "3-6": ("medium",), "6+": ("medium",)}
 
 
-def pick(experience: str) -> dict:
-    _, title, statement, given, output = random.choice([p for p in _BANK if p[0] in LEVELS[experience]])
+def levels(experience: str, level: int = 0) -> tuple[str, ...]:
+    """Which problems suit them, given how the interview has gone so far."""
+    return ("medium",) if level > 0 else ("easy",) if level < 0 else LEVELS[experience]
+
+
+def pick(experience: str, level: int = 0) -> dict:
+    _, title, statement, given, output = random.choice([p for p in _BANK if p[0] in levels(experience, level)])
     shown = ", ".join(f"{k} = {v!r}" for k, v in given.items())
     return {"title": title, "statement": statement, "example": f"Input: {shown}\nOutput: {output!r}"}

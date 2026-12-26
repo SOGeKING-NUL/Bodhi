@@ -1,6 +1,5 @@
-import type { CSSProperties } from "react";
 import { PAINT, SET, type SetName } from "../_ui/paint";
-import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, GLASS, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
+import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, GLASS, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
 import { frameAt } from "./timeline";
 
 /* Shot A at p = 0, drawn as SVG from the same parts and through the same camera as the 3D set,
@@ -27,26 +26,29 @@ const LEFT = see([-ROOM - 0.25, WALL_H, FRONT])[0], TOP = see([-ROOM - 0.25, WAL
 export const MODEL = { x: LEFT, y: TOP, w: see([DOOR.x1 + 0.12, 0, -ROOM])[0] - LEFT, h: see([ROOM, -0.25, FRONT])[1] - TOP };
 const spot = (p: V3) => see(p).map((n) => Math.round(n * 10000) / 10).join();
 
-/* How much of its own colour a face shows before the lamp is on: Lambert's rule with the lights of Cabin.tsx, for each time of day.
-   Written into the page as --f-top and the rest; scene.css mixes each polygon's colour with black by that much, in linear light. */
+/* How much of its own colour a face shows as the scene opens: Lambert's rule with the lights of Cabin.tsx, for each time of day,
+   in each of red, green and blue, because the light at dusk is not white. Written into the page as --f-top-r and the rest;
+   scene.css multiplies each polygon's colour by them in linear light (and, where a browser cannot, darkens it by their average). */
 type Face = "top" | "z" | "x" | "shadow" | "flat";
-const linear = (hex: string) => [1, 3, 5].reduce((sum, i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return sum + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) / 3; }, 0);
+const linear = (hex: string) => [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
 const SUNWARD = unit(KEY_FROM);
 const shades = (l: (typeof LIGHT)[keyof typeof LIGHT]) => {
-  const at = (k: readonly number[]) => k[0] + (k[1] - k[0]) * l.lit, tint = linear(l.cool) + (linear(l.warm) - linear(l.cool)) * l.lit;
-  const face = (n: V3, key = 1) => Math.min(100, (100 * (key * at(l.key) * tint * Math.max(0, dot(n, SUNWARD)) + at(l.sky) * (linear(l.under) + (linear(l.over) - linear(l.under)) * (0.5 + 0.5 * n[1])))) / Math.PI).toFixed(1);
-  return `--f-top:${face([0, 1, 0])}%;--f-z:${face([0, 0, 1])}%;--f-x:${face([1, 0, 0])}%;--f-shadow:${face([0, 1, 0], 0)}%;--sun:${l.sun};--pool:${l.pool * l.lit}`;
+  const [cool, warm, over, under] = [l.cool, l.warm, l.over, l.under].map(linear), at = (k: readonly number[]) => k[0] + (k[1] - k[0]) * l.lit;
+  const face = (name: string, n: V3, key = 1) => {
+    const f = [0, 1, 2].map((c) => (key * at(l.key) * (cool[c] + (warm[c] - cool[c]) * l.lit) * Math.max(0, dot(n, SUNWARD)) + at(l.sky) * (under[c] + (over[c] - under[c]) * (0.5 + 0.5 * n[1]))) / Math.PI);
+    return `--f-${name}:${Math.min(100, (100 * (f[0] + f[1] + f[2])) / 3).toFixed(1)}%;` + f.map((v, c) => `--f-${name}-${"rgb"[c]}:${v.toFixed(3)};`).join("");
+  };
+  return `${face("top", [0, 1, 0])}${face("z", [0, 0, 1])}${face("x", [1, 0, 0])}${face("shadow", [0, 1, 0], 0)}--sun:${l.sun};--pool:${l.pool * l.lit};--tube:${l.tube}`;
 };
 const SHADES = `.cs-scene{${shades(LIGHT.light)}}[data-theme="dusk"] .cs-scene{${shades(LIGHT.dusk)}}[data-theme="dark"] .cs-scene{${shades(LIGHT.dark)}}`;
 const tone = (name: Tone) => (name in PAINT ? PAINT[name as keyof typeof PAINT] : SET[name as SetName]);
 
-function Poly({ points, fill, face = "flat", opacity }: { points: V3[]; fill: string; face?: Face; opacity?: number | string }) {
-  return <polygon className={face[0]} points={points.map(spot).join(" ")} style={{ "--c": fill, opacity } as CSSProperties} />;
-}
+/* The drawing is written as one string of SVG and set in the page whole: some four hundred polygons that React need not
+   build, compare or keep. Every colour in it is a CSS variable or a hex of our own. */
+const poly = (points: V3[], face: Face = "flat", fill?: string, opacity?: number | string) =>
+  `<polygon class="${face[0]}" points="${points.map(spot).join(" ")}"${fill ? ` style="--c:${fill}${opacity === undefined ? "" : `;opacity:${opacity}`}"` : ""}/>`;
 /** A part's faces. They share its colour, so it is written once. */
-function Faces({ of }: { of: Solid }) {
-  return <g style={{ "--c": of.faces[0]?.fill } as CSSProperties}>{of.faces.map((f, k) => <polygon key={k} className={f.face[0]} points={f.points.map(spot).join(" ")} />)}</g>;
-}
+const faces = (s: Solid) => `<g style="--c:${s.faces[0]?.fill}">${s.faces.map((f) => poly(f.points, f.face)).join("")}</g>`;
 
 /* A part as the camera sees it: the faces turned towards it, and the box it fills, for putting the parts in order. */
 interface Solid { faces: { points: V3[]; face: Face; fill: string }[]; all: V3[]; lo: V3; hi: V3; box: [number, number, number, number]; far: number }
@@ -129,33 +131,37 @@ const SHELL = ROOM_PARTS.map(solid);
 // only what is big enough to throw a shadow you would miss
 const SHADOWS = SOLIDS.filter((s) => s.hi[1] > 0.3 && s.hi[0] - s.lo[0] > 0.1 && s.hi[2] - s.lo[2] > 0.1).map((s) => shadowOf(s.all));
 
+const { z0, z1, y0, y1 } = WINDOW, zm = (z0 + z1) / 2, open = y1 - BLIND;
+const clock: V3 = [CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045];
+const DRAWING = [
+  // outside the window, then the shell, which hides all of it but what shows through the opening
+  poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y1 + 0.2), "flat", SET.skyHigh),
+  poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y0 + 0.55), "flat", SET.skyLow),
+  poly(pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2), "flat", SET.skyline),
+  poly(pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5), "flat", SET.skyline),
+  ...SHELL.map(faces),
+  `<g class="cs-poster-shade">${SHADOWS.map((points) => poly(points, "shadow", SET.floor)).join("")}</g>`,
+  ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 55%)`, "calc(var(--sun) * 1.2)")),
+  ...SOLIDS.map(faces),
+  poly([[GLASS.min[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.max[2]], [GLASS.min[0], DESK_Y, GLASS.max[2]]], "flat", SET.glass, 0.34),
+  poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
+  poly([[-ROOM + 0.07, TUBE.y - 0.03, TUBE.z0], [-ROOM + 0.07, TUBE.y - 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z0]], "flat", SET.tube, "var(--tube)"),
+  poly(ring(clock, 0.165, [1, 0, 0], [0, 1, 0]), "z", PAINT.frames),
+  poly(ring(clock, 0.145, [1, 0, 0], [0, 1, 0]), "z", SET.paper),
+  // the desk lamp: its foot, its arm, its shade
+  poly(ring([LAMP_AT[0], LAMP_AT[1] + 0.024, LAMP_AT[2]], 0.12, [1, 0, 0], [0, 0, 1]), "top", SET.metal),
+  `<polyline class="cs-poster-arm" points="${spot([LAMP_AT[0], LAMP_AT[1] + 0.03, LAMP_AT[2]])} ${spot(armTop)}" style="--c:${SET.metal}"/>`,
+  poly([wideRim[0], wideRim[10], narrowRim[10], narrowRim[0]], "top", SET.shade),
+  poly([wideRim[5], wideRim[15], narrowRim[15], narrowRim[5]], "top", SET.shade),
+  poly(narrowRim, "top", SET.shade),
+  poly(wideRim, "z", SET.shade),
+].join("");
+
 export function Poster({ gone }: { gone?: boolean }) {
-  const { z0, z1, y0, y1 } = WINDOW, zm = (z0 + z1) / 2, open = y1 - BLIND;
   return (
     <div className="cs-poster" data-gone={gone ? "" : undefined}>
       <style>{SHADES}</style>
-      <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden>
-        <Poly fill={SET.skyHigh} points={pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y1 + 0.2)} />
-        <Poly fill={SET.skyLow} points={pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y0 + 0.55)} />
-        <Poly fill={SET.skyline} points={pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2)} />
-        <Poly fill={SET.skyline} points={pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5)} />
-        {SHELL.map((s, i) => <Faces key={i} of={s} />)}
-        <g className="cs-poster-shade">{SHADOWS.map((points, i) => <Poly key={i} fill={SET.floor} face="shadow" points={points} />)}</g>
-        {[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => <Poly key={a} fill={SET.sun} opacity="calc(var(--sun) * .7)" points={[fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)]} />)}
-        {SOLIDS.map((s, i) => <Faces key={i} of={s} />)}
-        <Poly fill={SET.glass} face="top" opacity={0.34} points={[[GLASS.min[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.max[2]], [GLASS.min[0], DESK_Y, GLASS.max[2]]]} />
-
-        <Poly fill={SET.lamp} opacity="calc(var(--pool) * .55)" points={ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1])} />
-
-        <Poly fill={PAINT.frames} face="z" points={ring([CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045], 0.165, [1, 0, 0], [0, 1, 0])} />
-        <Poly fill={SET.paper} face="z" points={ring([CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045], 0.145, [1, 0, 0], [0, 1, 0])} />
-        <Poly fill={SET.metal} face="top" points={ring([LAMP_AT[0], LAMP_AT[1] + 0.024, LAMP_AT[2]], 0.12, [1, 0, 0], [0, 0, 1])} />
-        <polyline className="cs-poster-arm" points={`${spot([LAMP_AT[0], LAMP_AT[1] + 0.03, LAMP_AT[2]])} ${spot(armTop)}`} style={{ "--c": SET.metal } as CSSProperties} />
-        <Poly fill={SET.shade} face="top" points={[wideRim[0], wideRim[10], narrowRim[10], narrowRim[0]]} />
-        <Poly fill={SET.shade} face="top" points={[wideRim[5], wideRim[15], narrowRim[15], narrowRim[5]]} />
-        <Poly fill={SET.shade} face="top" points={narrowRim} />
-        <Poly fill={SET.shade} face="z" points={wideRim} />
-      </svg>
+      <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden dangerouslySetInnerHTML={{ __html: DRAWING }} />
     </div>
   );
 }

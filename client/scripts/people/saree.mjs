@@ -18,15 +18,15 @@ function palluOver(x, y, z, base) {
   const rx = x - BAND.ax, ry = y - BAND.ay;
   const t = (rx * BAND.ux + ry * BAND.uy) / BAND.l, s = ry * BAND.ux - rx * BAND.uy;
   const w = mix(0.125, 0.08, smooth(0, 1, t)), up = smooth(1.03, 1.09, y); // up: over the shoulder, where it is measured across x
-  const across = mix(s / w, (0.135 - x) / 0.118, up); // 1 at the edge by her neck, -1 at the outer edge
-  const edge = mix(w, 0.118, up) * (1 - abs(across));
+  const across = mix(s / w, (0.152 - x) / 0.1, up); // 1 at the edge by her neck, -1 at the outer edge: it lies on the shoulder, clear of the neck
+  const edge = mix(w, 0.1, up) * (1 - abs(across));
   EDGE = across > 0 ? edge : mix(edge, 1, up); // over the shoulder only the edge by her neck is bordered: the other lies down her arm
   const gathers = 0.0055 * cos(across * PI * 3) * smooth(0.1, 0.9, t);
   return smax(smax(base - 0.02 - gathers, -edge, 0.014), mix(-(z + 0.035), 1.0 - y, up), 0.02);
 }
 /** The fall down the back: it widens and its folds deepen towards the end. `base` bridges the hollow of the back. */
 function palluBack(x, y, z, base, bottom) {
-  const fall = smooth(1.08, bottom, y), w = 0.114 + 0.012 * fall, across = (x - 0.135 + 0.012 * fall) / w;
+  const fall = smooth(1.08, bottom, y), w = 0.1 + 0.026 * fall, across = (x - 0.152 + 0.026 * fall) / w;
   const edge = min(w * (1 - abs(across)), (y - bottom) * 0.7);
   EDGE = across > 0 ? mix(1, edge, smooth(0.1, 0.3, fall)) : edge; // the outer border starts below the shoulder
   const folds = 0.0065 * cos(across * PI * 3.5) * (0.35 + 0.65 * fall);

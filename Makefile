@@ -7,4 +7,4 @@ dev:
 	cd client && npm run dev
 
 test:
-	cd backend && python -m tests.test_core
+	cd backend && python -m tests.test_core && python -m tests.test_dialogue && python -m tests.test_interview_loop && python -m tests.test_abandoned

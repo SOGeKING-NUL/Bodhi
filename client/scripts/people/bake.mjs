@@ -40,5 +40,5 @@ for (const [id, { head, alt = {}, standing, seated }] of Object.entries(PEOPLE))
 }
 for (const name of Object.keys(manifest.meshes)) if (!Object.values(PEOPLE).some((p) => [p.head, ...Object.values(p.alt ?? {}), p.standing, p.seated].some((r) => r?.name === name))) delete manifest.meshes[name];
 manifest.version = Date.now();
-writeFileSync(file, JSON.stringify(manifest, null, 1));
+writeFileSync(file, JSON.stringify(manifest));
 console.log(`${(total / 1024).toFixed(0)} KB written`);

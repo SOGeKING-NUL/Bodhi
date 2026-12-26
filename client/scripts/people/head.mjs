@@ -58,6 +58,7 @@ function skullOf(s) {
     // the mouth: a soft muzzle, two lips, and the line between them
     d = smin(d, ellipsoid(x, y - (F.mouth + 0.004), z - (zm - 0.03), 0.048, 0.034, 0.036), 0.035);
     d = smin(d, ellipsoid(ax - 0.011, y - (F.mouth + 0.007 * L), z - (zm + 0.001), 0.0235, 0.0075 * L, 0.0105), 0.007);
+    d = smin(d, ellipsoid(x, y - (F.mouth + 0.0055 * L), z - zm, 0.013, 0.006 * L, 0.0098), 0.006); // the middle of the upper lip, between its two halves
     d = smin(d, ellipsoid(x, y - (F.mouth - 0.0085 * L), z - (zm - 0.001), 0.0255, 0.0095 * L, 0.0115), 0.007);
     const line = y - F.mouth - 0.0045 * (x / 0.034) ** 2; // the corners turn up a little: kind, not grinning
     d = carve(d, ellipsoid(x, line, z - (zm + 0.0135), 0.036, 0.003, 0.0075), 0.004);
