@@ -5,12 +5,13 @@ import { turner, type Art, type Kind, type Part, type Tone, type V3 } from "./se
    so a room of a few hundred pieces is a handful of draw calls. Boxes get their edges eased, because nothing
    in a real room has a razor edge. */
 
-const EASE: Record<Kind, number> = { paint: 0.004, wood: 0.007, cloth: 0.02, steel: 0.004, floor: 0 };
+const EASE: Record<Kind, number> = { paint: 0.004, wood: 0.007, cloth: 0.02, steel: 0.004, floor: 0, glass: 0.002 };
 /** How many metres one repeat of a kind's surface covers, along the grain and across it. */
-const TILE: Record<Kind, [number, number]> = { paint: [1, 1], wood: [1.3, 0.32], cloth: [0.07, 0.07], steel: [1, 1], floor: [1.2, 1.2] };
+const TILE: Record<Kind, [number, number]> = { paint: [2.3, 2.3], wood: [1.3, 0.32], cloth: [0.07, 0.07], steel: [1, 1], floor: [1.2, 1.2], glass: [1.3, 0.32] };
 
-export interface Built { id: string; kind: Kind; cast: boolean; geometry: BufferGeometry; spans: { to: number; color: Tone }[] }
+export interface Built { id: string; kind: Kind; cast: boolean; geometry: BufferGeometry; spans: { to: number; color: Tone }[]; shade?: Float32Array }
 interface Heap { at: number[]; normal: number[]; uv: number[]; index: number[]; spans: Built["spans"] }
+type Solid = { at: V3[]; normal: V3[]; index: number[] };
 
 /** A box as 24 corners: six faces drawn in a little, a strip along each edge, a triangle at each corner.
     The strips run from one face's normal to the next one's, so light rolls round the edge. */
@@ -52,6 +53,28 @@ function easedBox(h: V3, r: number) {
   return { at, normal, index };
 }
 
+/** A big plain box of the shell as a net of small squares, so that the shading of corners has somewhere to be written.
+    Its underside and its back are left out: no camera of ours gets round there. */
+function nettedBox(h: V3, cell = 0.34): Solid {
+  const at: V3[] = [], normal: V3[] = [], index: number[] = [];
+  for (let a = 0; a < 3; a++) for (const side of [-1, 1]) {
+    if (side < 0 && a > 0) continue;
+    const b = (a + 1) % 3, c = (a + 2) % 3, nb = Math.max(1, Math.ceil((2 * h[b]) / cell)), nc = Math.max(1, Math.ceil((2 * h[c]) / cell)), base = at.length;
+    for (let j = 0; j <= nc; j++) for (let i = 0; i <= nb; i++) {
+      const p = [0, 0, 0], n = [0, 0, 0];
+      p[a] = side * h[a]; p[b] = h[b] * ((2 * i) / nb - 1); p[c] = h[c] * ((2 * j) / nc - 1);
+      n[a] = side;
+      at.push([p[0], p[1], p[2]]);
+      normal.push([n[0], n[1], n[2]]);
+    }
+    for (let j = 0; j < nc; j++) for (let i = 0; i < nb; i++) {
+      const k = base + j * (nb + 1) + i, quad = side > 0 ? [k, k + 1, k + nb + 2, k, k + nb + 2, k + nb + 1] : [k, k + nb + 2, k + 1, k, k + nb + 1, k + nb + 2];
+      index.push(...quad);
+    }
+  }
+  return { at, normal, index };
+}
+
 const ROUND = new Map<string, BufferGeometry>();
 /** A tube or a dome one unit across and one high, standing on y = -0.5. */
 function round(shape: "tube" | "dome", taper: number) {
@@ -85,10 +108,12 @@ function add(heap: Heap, p: Part) {
   } else {
     const h: V3 = [size[0] / 2, size[1] / 2, size[2] / 2], r = Math.min(p.ease ?? EASE[kind], 0.45 * Math.min(...h));
     const long = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[2] >= h[1] ? 2 : 1; // the grain runs the long way
-    const { at, normal, index } = easedBox(h, r);
+    const { at, normal, index } = p.cast === false && r === 0 && Math.max(...size) > 0.7 ? nettedBox(h) : easedBox(h, r);
     at.forEach((v, i) => {
-      const a = Math.floor(i / 8), [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
+      const a = normal[i][0] ? 0 : normal[i][1] ? 1 : 2, [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
+      // the floor and the paint are laid by where they are in the room, so the pattern runs on from one box to the next
       if (kind === "floor") put(v, normal[i], a === 1 ? (v[0] + mid[0]) / tu : (v[0] + v[2] + mid[0] + mid[2]) / tu, a === 1 ? (v[2] + mid[2]) / tv : v[1] / tv);
+      else if (kind === "paint" && !p.turn) put(v, normal[i], (v[a === 0 ? 2 : 0] + mid[a === 0 ? 2 : 0]) / tu, (v[a === 1 ? 2 : 1] + mid[a === 1 ? 2 : 1]) / tv);
       // steel: one sweep of light across each face, whatever its size
       else if (kind === "steel") put(v, normal[i], v[a === 0 ? 2 : 0] / (2 * h[a === 0 ? 2 : 0]) + 0.5 + off * 0.3, v[a === 1 ? 2 : 1] / tv);
       else put(v, normal[i], v[b] / tu + off, v[c] / tv + off * 7);
@@ -98,9 +123,46 @@ function add(heap: Heap, p: Part) {
   heap.spans.push({ to: heap.at.length / 3, color: p.color });
 }
 
-/** One geometry for each kind of surface, and for what casts a shadow and what does not. Colours come later, from tint(). */
-export function build(parts: Part[]): Built[] {
-  const heaps = new Map<string, Heap>();
+/* Shading of corners, worked out once: the room never changes. What is solid is marked in a coarse grid, and each corner of each part
+   looks out along seven ways, a little way, to see how much of the room it is open to. A few milliseconds, no rays, no extra pass. */
+const CELL = 0.08, REACH = [0.13, 0.27, 0.46], WEIGH = [1, 0.7, 0.42];
+const LOOKS: V3[] = [[0, 0, 1], ...[0, 1, 2, 3, 4, 5].map((k): V3 => [Math.sin(1.05) * Math.cos(k * 1.047 + 0.4), Math.sin(1.05) * Math.sin(k * 1.047 + 0.4), Math.cos(1.05)])];
+function openness(parts: Part[]) {
+  const boxes = parts.map((p) => {
+    const mid = [(p.min[0] + p.max[0]) / 2, (p.min[1] + p.max[1]) / 2, (p.min[2] + p.max[2]) / 2], spin = turner(p.turn ?? [0, 0, 0]);
+    const all = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => spin([(x * (p.max[0] - p.min[0])) / 2, (y * (p.max[1] - p.min[1])) / 2, (z * (p.max[2] - p.min[2])) / 2]))));
+    return [0, 1, 2].map((k) => [mid[k] + Math.min(...all.map((v) => v[k])), mid[k] + Math.max(...all.map((v) => v[k]))]);
+  });
+  const lo = [0, 1, 2].map((k) => Math.min(...boxes.map((b) => b[k][0])) - CELL), n = [0, 1, 2].map((k) => Math.ceil((Math.max(...boxes.map((b) => b[k][1])) - lo[k]) / CELL) + 2);
+  const solid = new Uint8Array(n[0] * n[1] * n[2]);
+  for (const b of boxes) {
+    // a cell is solid if its middle is inside a part
+    const [x0, y0, z0] = [0, 1, 2].map((k) => Math.ceil((b[k][0] - lo[k]) / CELL - 0.5)), [x1, y1, z1] = [0, 1, 2].map((k) => Math.floor((b[k][1] - lo[k]) / CELL - 0.5));
+    for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) solid.fill(1, (z * n[1] + y) * n[0] + x0, (z * n[1] + y) * n[0] + x1 + 1);
+  }
+  const hit = (x: number, y: number, z: number) => {
+    const [i, j, k] = [Math.floor((x - lo[0]) / CELL), Math.floor((y - lo[1]) / CELL), Math.floor((z - lo[2]) / CELL)];
+    return i >= 0 && j >= 0 && k >= 0 && i < n[0] && j < n[1] && k < n[2] && solid[(k * n[1] + j) * n[0] + i] === 1;
+  };
+  return (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
+    // two ways across the face, to turn the seven looks towards where it faces
+    const s = Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0], t = [s[1] * nz - s[2] * ny, s[2] * nx - s[0] * nz, s[0] * ny - s[1] * nx], tl = Math.hypot(t[0], t[1], t[2]) || 1;
+    const u = [t[0] / tl, t[1] / tl, t[2] / tl], w = [ny * u[2] - nz * u[1], nz * u[0] - nx * u[2], nx * u[1] - ny * u[0]];
+    let shut = 0, of = 0;
+    for (const [a, b, c] of LOOKS) {
+      const d = [u[0] * a + w[0] * b + nx * c, u[1] * a + w[1] * b + ny * c, u[2] * a + w[2] * b + nz * c];
+      const near = REACH.findIndex((r) => hit(x + d[0] * r, y + d[1] * r, z + d[2] * r));
+      shut += c * (near < 0 ? 0 : WEIGH[near]);
+      of += c;
+    }
+    return 1 - 0.62 * (shut / of);
+  };
+}
+
+/** One geometry for each kind of surface, and for what casts a shadow and what does not. Colours come later, from tint().
+    With `shaded`, each corner also learns how open it is to the room, and tint() darkens it by that. */
+export function build(parts: Part[], shaded = false): Built[] {
+  const heaps = new Map<string, Heap>(), open = shaded ? openness(parts) : undefined;
   for (const p of parts) {
     const id = (p.kind ?? "paint") + (p.cast === false ? "-shell" : "");
     let heap = heaps.get(id);
@@ -115,19 +177,19 @@ export function build(parts: Part[]): Built[] {
     geometry.setAttribute("color", new BufferAttribute(new Float32Array(heap.at.length), 3));
     geometry.setIndex(heap.at.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(heap.index), 1) : new BufferAttribute(new Uint16Array(heap.index), 1));
     geometry.computeBoundingSphere();
-    return { id, kind: id.split("-")[0] as Kind, cast: !id.endsWith("-shell"), geometry, spans: heap.spans };
+    return { id, kind: id.split("-")[0] as Kind, cast: !id.endsWith("-shell"), geometry, spans: heap.spans, shade: open && Float32Array.from({ length: heap.at.length / 3 }, (_, i) => open(heap.at[i * 3], heap.at[i * 3 + 1], heap.at[i * 3 + 2], heap.normal[i * 3], heap.normal[i * 3 + 1], heap.normal[i * 3 + 2])) };
   });
 }
 
 /** Paints the parts in the colours of the time of day and the colour option on screen. */
 export function tint(built: Built[], paint: Record<Tone, string>) {
   const c = new Color();
-  for (const { geometry, spans } of built) {
+  for (const { geometry, spans, shade } of built) {
     const color = geometry.attributes.color as BufferAttribute;
     let i = 0;
     for (const span of spans) {
       c.set(paint[span.color]);
-      for (; i < span.to; i++) color.setXYZ(i, c.r, c.g, c.b);
+      for (; i < span.to; i++) { const k = shade ? shade[i] : 1; color.setXYZ(i, c.r * k, c.g * k, c.b * k); }
     }
     color.needsUpdate = true;
   }

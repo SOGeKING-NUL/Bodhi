@@ -7,7 +7,7 @@ import type { PAINT, SetName } from "../_ui/paint";
 export type V3 = readonly [number, number, number];
 export type Tone = SetName | keyof typeof PAINT;
 /** What a part is made of. It decides the surface it is given and how far its edges are eased. */
-export type Kind = "paint" | "wood" | "cloth" | "steel" | "floor";
+export type Kind = "paint" | "wood" | "cloth" | "steel" | "floor" | "glass";
 /** A picture drawn on a part's broad face (textures.ts draws them all on one sheet). */
 export type Art = "plate" | "clock" | "calendar" | "month" | "cert" | "notice" | "table" | "list" | "resume";
 export interface Part {
@@ -63,12 +63,15 @@ const tube: More = { shape: "tube" }, FACING: V3 = [Math.PI / 2, 0, 0]; // a tub
 /* The light. The key stands high at the left front in all three times of day: the side the window and the tube light are on.
    `key` and `sky` are strengths before and after the desk lamp comes on. By day the lamp adds little; at night it lifts the room.
    `sun` is the patch of sunlight on the floor, `tube` the tube light on the wall, `blob` the soft shadow under what stands on the floor,
-   and `lit` how far the desk lamp is already on when the scene opens: at dusk somebody has just switched it on. */
+   `lit` how far the desk lamp is already on when the scene opens (at dusk somebody has just switched it on),
+   and `glow` how bright the window, or at night the tube light, shows in whatever is polished. */
 export const KEY_FROM: V3 = [-3.4, 8, 4.8];
+/** The way to the window and the tube light from the middle of the room: what a polished surface mirrors. */
+export const GLOW_FROM: V3 = [-0.9, 0.36, -0.24];
 export const LIGHT = {
-  light: { cool: "#FFFAF0", warm: "#FFF7E8", key: [1.7, 2.0], sky: [1.5, 1.7], over: "#F4FAF6", under: "#DDE3D6", pool: 0.5, wedge: 0.5, sun: 0.62, tube: 0, blob: 0.2, lit: 0 },
-  dusk: { cool: "#E9E6F0", warm: "#FFEBCB", key: [1.0, 1.75], sky: [2.0, 2.2], over: "#EFEAF2", under: "#D8D5D2", pool: 0.72, wedge: 0.6, sun: 0, tube: 0, blob: 0.26, lit: 0.4 },
-  dark: { cool: "#EEF2EE", warm: "#FFE9C6", key: [1.5, 2.2], sky: [1.55, 2.3], over: "#EDEFEC", under: "#CFCCC4", pool: 0.85, wedge: 0.5, sun: 0, tube: 1, blob: 0.3, lit: 0 },
+  light: { cool: "#FFFAF0", warm: "#FFF7E8", key: [1.7, 2.0], sky: [1.5, 1.7], over: "#F4FAF6", under: "#DDE3D6", pool: 0.5, wedge: 0.5, sun: 0.62, tube: 0, blob: 0.2, lit: 0, glow: 0.5 },
+  dusk: { cool: "#E9E6F0", warm: "#FFEBCB", key: [1.0, 1.75], sky: [2.0, 2.2], over: "#EFEAF2", under: "#D8D5D2", pool: 0.72, wedge: 0.6, sun: 0, tube: 0, blob: 0.26, lit: 0.4, glow: 0.3 },
+  dark: { cool: "#EEF2EE", warm: "#FFE9C6", key: [1.5, 2.2], sky: [1.55, 2.3], over: "#EDEFEC", under: "#CFCCC4", pool: 0.85, wedge: 0.5, sun: 0, tube: 1, blob: 0.3, lit: 0, glow: 0.35 },
 } as const;
 
 /* The brief asks for an 8 m floor and 4.2 m walls. That much empty floor pushed the figures down to a few pixels
@@ -217,7 +220,7 @@ const FURNITURE: Part[] = [
 
 const PEDESTALS = [[-1.22, -0.5], [0.5, 1.22]] as const;
 const pull = (x: number, y: number, z: number): Part => at([x, y, z], [0.15, 0.018, 0.026], "metal", { kind: "steel", ease: 0.007, fine: true });
-/** The desk: an old partners' desk, with drawers on your side as well as hers, and a glass top (the glass is in Cabin.tsx). */
+/** The desk: an old partners' desk, with drawers on your side as well as hers, and a glass top. */
 export const DESK_PARTS: Part[] = [
   ...PEDESTALS.flatMap(([x0, x1]): Part[] => [
     box([x0 + 0.03, 0, -0.47], [x1 - 0.03, 0.07, 0.47], "deskLeg", wood),
@@ -239,9 +242,9 @@ export const DESK_PARTS: Part[] = [
   // the top, on a shadow line
   box([-1.26, 0.885, -0.56], [1.26, 0.9, 0.56], "deskLeg", { kind: "wood", ease: 0, fine: true }),
   box([-1.3, 0.9, -0.6], [1.3, DESK_Y - 0.006, 0.6], "desk", { kind: "wood", ease: 0.014 }),
+  // the sheet of glass on it, drawn as the wood you see through it, polished
+  box([-1.25, DESK_Y - 0.006, -0.55], [1.25, DESK_Y, 0.55], "deskGlass", { kind: "glass", ease: 0.002 }),
 ];
-/** The sheet of glass on the desk. */
-export const GLASS = { min: [-1.25, DESK_Y - 0.006, -0.55], max: [1.25, DESK_Y, 0.55] } as const;
 
 export const LAPTOP = { x: -0.5, z0: -0.15, slide: 0.35, w: 0.62, d: 0.42, base: 0.025, lid: 0.014, screenW: 0.56, screenH: 0.35, open: 105 };
 /** The laptop at its own origin: its +z is the side you type from. The lid is hinged at its back edge. */
@@ -289,10 +292,10 @@ const THINGS: Part[] = [
     at([0, 0.071, -0.026], [0.2, 0.15, 0.004], "bone", { turn: [0.36, 0, 0], ease: 0, fine: true }),
     at([0, 0.142, 0], [0.012, 0.2, 0.012], "gadget", { ...tube, turn: [0, 0, Math.PI / 2], fine: true }),
   ], [-0.98, D, 0.3], 0.3),
-  // tucked under the glass: a list, a card, a slip
-  at([0.72, D - 0.0055, 0.44], [0.2, 0.001, 0.14], "paper", { ...flat, turn: [0, -0.08, 0] }),
-  at([-0.42, D - 0.0055, 0.5], [0.09, 0.001, 0.055], "bone", { ...flat, turn: [0, 0.2, 0] }),
-  at([-0.2, D - 0.0055, 0.48], [0.13, 0.001, 0.09], "roseLight", { ...flat, turn: [0, -0.1, 0] }),
+  // slipped under the glass (drawn a hair above it): a list, a card, a slip
+  at([0.72, D + 0.0004, 0.44], [0.2, 0.0008, 0.14], "paper", { ...flat, turn: [0, -0.08, 0] }),
+  at([-0.42, D + 0.0004, 0.5], [0.09, 0.0008, 0.055], "bone", { ...flat, turn: [0, 0.2, 0] }),
+  at([-0.2, D + 0.0004, 0.48], [0.13, 0.0008, 0.09], "roseLight", { ...flat, turn: [0, -0.1, 0] }),
   // the nameplate, facing you: a wooden foot, a leaning face
   at([PLATE_AT[0], D + 0.008, PLATE_AT[2] - 0.01], [0.56, 0.016, 0.1], "plateBase", { ease: 0.004 }),
   at([PLATE_AT[0], D + 0.0759, PLATE_AT[2] - 0.0159], [0.54, 0.124, 0.024], "plate", { turn: [-0.26, 0, 0], ease: 0.003, art: "plate" }),

@@ -1,5 +1,5 @@
 import { PAINT, SET, type SetName } from "../_ui/paint";
-import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, GLASS, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
+import { BLIND, CHAIR_PARTS, CLOCK_AT, DESK_Y, DOOR, DOOR_PARTS, FRONT, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
 import { frameAt } from "./timeline";
 
 /* Shot A at p = 0, drawn as SVG from the same parts and through the same camera as the 3D set,
@@ -143,7 +143,6 @@ const DRAWING = [
   `<g class="cs-poster-shade">${SHADOWS.map((points) => poly(points, "shadow", SET.floor)).join("")}</g>`,
   ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 55%)`, "calc(var(--sun) * 1.2)")),
   ...SOLIDS.map(faces),
-  poly([[GLASS.min[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.min[2]], [GLASS.max[0], DESK_Y, GLASS.max[2]], [GLASS.min[0], DESK_Y, GLASS.max[2]]], "flat", SET.glass, 0.34),
   poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
   poly([[-ROOM + 0.07, TUBE.y - 0.03, TUBE.z0], [-ROOM + 0.07, TUBE.y - 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z0]], "flat", SET.tube, "var(--tube)"),
   poly(ring(clock, 0.165, [1, 0, 0], [0, 1, 0]), "z", PAINT.frames),

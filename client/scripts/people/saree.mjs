@@ -1,7 +1,8 @@
-// A saree: pleats in front, the pallu over the left shoulder and down the back, a blouse under it. Priya's has a file
-// on her right arm; Meenakshi's has her braid over her right shoulder. The anatomy is body.mjs's.
+// A saree: pleats in front, the pallu over the left shoulder and down the back, a blouse under it. It is draped on the
+// woman's build in body.mjs and follows it: in at the waist, out over the hips, straight down, and a flare at the hem.
+// Priya's has a file on her right arm; Meenakshi's has her braid over her right shoulder.
 
-import { armsOf, core, fromTorso, sleeveEnd, toTorso, upper, WOMAN } from "./body.mjs";
+import { armsOf, core, fromTorso, skinPaint, sleeveEnd, sway, toTorso, upper, WOMAN } from "./body.mjs";
 import { box, carve, clamp, ellipsoid, len, mix, noise, smax, smin, smooth, sphere, turn } from "./sdf.mjs";
 import { HEAD_AT } from "./head.mjs";
 
@@ -12,45 +13,47 @@ const { abs, atan2, cos, sin, min, PI } = Math;
 // the whole of her left shoulder, then a fall down the left of her back. Each piece leaves in EDGE how far in from its edge the
 // point is, and that becomes the zari border.
 let EDGE = 0;
-const BAND = { ax: -0.2, ay: 0.775, ux: 0.745, uy: 0.667, l: 0.517 };
+const BAND = { ax: -0.19, ay: 0.79, ux: 0.741, uy: 0.672, l: 0.459 };
+/** Where the pallu lies on her shoulder: the middle of it, and half its width. */
+const ON = 0.136, HALF = 0.086;
 
 function palluOver(x, y, z, base) {
   const rx = x - BAND.ax, ry = y - BAND.ay;
   const t = (rx * BAND.ux + ry * BAND.uy) / BAND.l, s = ry * BAND.ux - rx * BAND.uy;
-  const w = mix(0.125, 0.08, smooth(0, 1, t)), up = smooth(1.03, 1.09, y); // up: over the shoulder, where it is measured across x
-  const across = mix(s / w, (0.152 - x) / 0.1, up); // 1 at the edge by her neck, -1 at the outer edge: it lies on the shoulder, clear of the neck
-  const edge = mix(w, 0.1, up) * (1 - abs(across));
+  const w = mix(0.115, 0.076, smooth(0, 1, t)), up = smooth(1.0, 1.06, y); // up: over the shoulder, where it is measured across x
+  const across = mix(s / w, (ON - x) / HALF, up); // 1 at the edge by her neck, -1 at the outer edge: it lies on the shoulder, clear of the neck
+  const edge = mix(w, HALF, up) * (1 - abs(across));
   EDGE = across > 0 ? edge : mix(edge, 1, up); // over the shoulder only the edge by her neck is bordered: the other lies down her arm
   const gathers = 0.0055 * cos(across * PI * 3) * smooth(0.1, 0.9, t);
-  return smax(smax(base - 0.02 - gathers, -edge, 0.014), mix(-(z + 0.035), 1.0 - y, up), 0.02);
+  return smax(smax(base - 0.018 - gathers, -edge, 0.014), mix(-(z + 0.035), 0.97 - y, up), 0.02);
 }
 /** The fall down the back: it widens and its folds deepen towards the end. `base` bridges the hollow of the back. */
 function palluBack(x, y, z, base, bottom) {
-  const fall = smooth(1.08, bottom, y), w = 0.1 + 0.026 * fall, across = (x - 0.152 + 0.026 * fall) / w;
+  const fall = smooth(1.06, bottom, y), w = HALF + 0.026 * fall, across = (x - ON + 0.02 * fall) / w;
   const edge = min(w * (1 - abs(across)), (y - bottom) * 0.7);
   EDGE = across > 0 ? mix(1, edge, smooth(0.1, 0.3, fall)) : edge; // the outer border starts below the shoulder
   const folds = 0.0065 * cos(across * PI * 3.5) * (0.35 + 0.65 * fall);
-  return smax(smax(smax(base - 0.02 - folds, -edge, 0.014), z + 0.03, 0.02), y - 1.12, 0.02);
+  return smax(smax(smax(base - 0.018 - folds, -edge, 0.014), z + 0.03, 0.02), y - 1.1, 0.02);
 }
 
 /** Knife pleats across u: a slow rise and a quick fall, 0 to 1. */
 const pleat = (u) => { const w = u * 3 + 0.5, s = w - Math.floor(w); return s < 0.78 ? s / 0.78 : (1 - s) / 0.22; };
 
-/** The saree below the waist, standing: it falls from the hips, flares at the hem, and a fan of pleats hangs in front. */
+/** The saree below the waist, standing: tied at the waist, out over the hips, in a little to the knees, a flare at the hem, and a fan of pleats in front. */
 function skirt(x, y, z) {
-  const th = atan2(x, z), flare = 1 - smooth(0, 0.6, y);
-  const rx = 0.208 - 0.074 * smooth(0.6, 0.87, y) + 0.048 * flare * flare, rz = rx * 0.8 + 0.012 * flare;
+  const th = atan2(x, z), flare = 1 - smooth(0, 0.5, y);
+  const rx = mix(WOMAN.hips + 0.024, WOMAN.waist + 0.017, smooth(0.76, 0.89, y)) - 0.016 * smooth(0.7, 0.42, y) + 0.054 * flare * flare, rz = rx * 0.8 + 0.012 * flare;
   const u = (th - 0.17) / mix(0.78, 0.3, smooth(0, 0.82, y)); // across the fan, -1 to 1
   const fan = 1 - smooth(0.7, 1.08, abs(u)), open = 0.35 + 0.65 * smooth(0.82, 0.25, y);
   const lift = fan * (0.014 + 0.03 * flare + 0.021 * (pleat(u) - 0.5) * open)
     + (1 - fan) * (0.0065 * sin(17 * y + 5 * th) * smooth(0.02, 0.2, y) * smooth(0.8, 0.6, y) + 0.008 * cos(7 * th + 1.3) * flare * flare);
   EDGE = y;
-  return smax(smax((len(x / rx, z / rz) - 1) * rz - lift, y - 0.85, 0.03), -y, 0.006);
+  return smax(smax((len(x / rx, z / rz) - 1) * rz - lift, y - 0.885, 0.02), -y, 0.006);
 }
 
 /** The saree below the waist, seated (the seat is y = 0, the floor y = -0.48): hips, a lap, then a fall from the knees. */
 function lap(x, y, z) {
-  let d = ellipsoid(x, y - 0.19, z - 0.1, 0.188, 0.19, 0.125);
+  let d = ellipsoid(x, y - 0.19, z - 0.1, 0.182, 0.19, 0.125);
   // two thighs under one cloth: a shallow valley runs between the knees
   d = smin(d, box(x, y - 0.1, z - 0.25, 0.205, 0.095, 0.2, 0.085) + 0.014 * (1 - smooth(0, 0.1, abs(x))) * smooth(0.12, 0.38, z), 0.06);
   const u = clamp((x + 0.03) / 0.19, -1, 1), fan = 1 - smooth(0.7, 1.05, abs(u)), low = smooth(0.12, -0.1, y);
@@ -62,7 +65,7 @@ function lap(x, y, z) {
 // ---------- the two poses ----------
 
 /** A braid from the nape, over the right shoulder and down the front, in torso space. Returns its distance and how far along it a point is. */
-const BRAID = [[-0.03, 1.262, -0.125], [-0.112, 1.168, -0.062], [-0.135, 1.1, 0.045], [-0.112, 0.985, 0.118], [-0.1, 0.845, 0.128]];
+const BRAID = [[-0.03, 1.262, -0.125], [-0.1, 1.17, -0.066], [-0.118, 1.085, 0.04], [-0.098, 0.985, 0.112], [-0.088, 0.85, 0.118]];
 function braid(x, y, z) {
   let d = 1, t = 0, run = 0;
   for (let n = 0; n < BRAID.length - 1; n++) {
@@ -77,17 +80,19 @@ function braid(x, y, z) {
   return [d - (0.0235 - 0.006 * end + 0.0035 * cos(t * 200)) * (1 - 0.35 * smooth(0, 0.08, t) * 0), t];
 }
 
-/** A figure in a saree, in one pose. `carries` is "file" or "braid"; `near` is for people seen close. */
-export function makeSaree(id, pose, { carries, near }) {
+/** A figure in a saree, in one pose. `carries` is "file" or "braid"; `bangles` names the wrists that have them; `near` is for people seen close. */
+export function makeSaree(id, pose, { carries, bangles = [0, 1], near }) {
   const seated = pose === "seated", arms = armsOf(WOMAN, seated ? ["desk", "desk"] : ["side", carries === "file" ? "hold" : "side"]);
-  const left = arms.bones[0];
+  const left = arms.bones[0], held = arms.bones[1].w;
   const torso = seated ? toTorso : (x, y, z) => [x, y, z];
+  const stand = seated ? (x, y) => [x, y] : sway;
+  const gold = (x, y, z) => min(1, ...bangles.map((i) => arms.bangles(x, y, z, i)));
   const below = seated ? lap : skirt;
   const bump = (x, y, z) => 0.0028 * noise(x * 9 + 3, y * 9, z * 9 + 7); // pressed by fingers, never quite even
   const A = [0, 0, 0];
 
   function file(x, y, z) {
-    const [lx, lz] = turn(x + 0.128, z - 0.118, 0.42), [fx, fy] = turn(lx, y - 0.945, 0.09);
+    const [lx, lz] = turn(x + held[0] + 0.023, z - held[2] + 0.064, 0.42), [fx, fy] = turn(lx, y - held[1] - 0.133, 0.09); // in the crook of her right arm
     const d = box(fx, fy, lz, 0.097, 0.125, 0.0125, 0.007);
     return carve(d, box(fx, fy - 0.02, lz - 0.014, 0.075, 0.085, 0.0035, 0.002), 0.004); // a label pressed into the cover
   }
@@ -110,13 +115,14 @@ export function makeSaree(id, pose, { carries, near }) {
     max: seated ? [0.36, 0.88, 0.66] : [0.38, 1.3, 0.36],
     cell: near ? 0.0145 : 0.0165,
     mats: ["cloth", "blouse", "skin", "prop"],
-    parts(x, y, z, out) {
-      const [tx, ty, tz] = torso(x, y, z), k = bump(x, y, z);
-      const body = core(tx, ty, tz);
+    parts(x0, y0, z, out) {
+      const [x, y] = stand(x0, y0), [tx, ty, tz] = torso(x, y, z), k = bump(x, y, z);
+      const body = core(tx, ty, tz, WOMAN);
       arms.at(x, y, z, A);
       out[2] = smin(smin(body, smin(A[0], A[1], 0.012), 0.022), A[2], 0.016) + k;
-      const top = smax(smax(body - 0.011, 0.9 - ty, 0.02), -sphere(tx, ty - 1.14, tz - 0.04, 0.098), 0.03); // its edges thin away, so the paint line on them is clean
-      out[1] = smin(top, sleeves(x, y, z), 0.02) + k;
+      const top = smax(smax(body - 0.01, 0.928 - ty, 0.02), -sphere(tx, ty - 1.138, tz - 0.04, 0.088), 0.03); // its edges thin away, so the paint line on them is clean
+      // bangles are the blouse's paint with its border everywhere, which is gold
+      out[1] = min(smin(top, sleeves(x, y, z), 0.02) + k, gold(x, y, z));
       out[0] = cloth(x, y, z, tx, ty, tz, body, smin(body, arms.limb(x, y, z, 0, false), 0.03)) + k;
       out[3] = carries === "braid" ? braid(tx, ty, tz)[0] : seated ? 1 : file(x, y, z);
       return out;
@@ -124,17 +130,19 @@ export function makeSaree(id, pose, { carries, near }) {
     join: (o) => smin(smin(smin(o[2], o[1], 0.008), o[0], 0.014), o[3], 0.007),
     /** For cloth: [border: 0 at an edge of the saree or a sleeve and 1 well inside, 1 on the pallu, 1 where the butis are set out round her (standing) and 0 where across her (seated)].
         For skin: [1, the painter's finger lines]. For a braid: [1, the plait as a cosine and a sine]. */
-    extra(x, y, z) {
-      const [tx, ty, tz] = torso(x, y, z), o = this.parts(x, y, z, [0, 0, 0, 0]), nearest = min(o[0], o[1], o[2], o[3]);
+    extra(x0, y0, z) {
+      const o = this.parts(x0, y0, z, [0, 0, 0, 0]), nearest = min(o[0], o[1], o[2], o[3]);
+      const [x, y] = stand(x0, y0), [tx, ty, tz] = torso(x, y, z);
       if (o[3] === nearest && carries === "braid") { const a = braid(tx, ty, tz)[1] * 200; return [1, 0.5 + 0.5 * cos(a), 0.5 + 0.5 * sin(a)]; }
-      if (o[2] === nearest) { const f = arms.lines(x, y, z); return [1, f[1], f[2]]; }
+      if (o[2] === nearest) return skinPaint(arms, 1.07, x, y, z, tx, ty, tz);
       if (o[1] < o[0]) {
+        if (gold(x, y, z) < 0.006) return [0, 0, 0];
         // on the blouse only the sleeves are edged
         const hem = (a, i) => (arms.limb(x, y, z, i, false) < 0.02 ? -sleeveEnd(a.side * x, y, z, a.s, a.e, 0.58) : 1);
         return [(2.2 * min(...arms.bones.map(hem))) / 0.1, 0, 0];
       }
-      const body = core(tx, ty, tz);
-      cloth(x, y, z, tx, ty, tz, body, smin(body, upper(x, y, z, left.s, left.e), 0.03));
+      const body = core(tx, ty, tz, WOMAN);
+      cloth(x, y, z, tx, ty, tz, body, smin(body, upper(x, y, z, left.s, left.e, WOMAN.limb), 0.03));
       const i = P.d.indexOf(min(...P.d));
       return [(i > 0 ? 1.9 : 1) * P.edge[i] / 0.1, i > 0 ? 1 : 0, seated ? 0 : 1];
     },

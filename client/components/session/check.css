@@ -3,7 +3,7 @@
   .k-panel { view-transition-name: cabin-scene; }
   .k-panel > * { padding: 24px; }
   .k-panel > * + * { border-top: 1px solid var(--edge); }
-  .k-name { font: 680 semi-expanded 1.125rem/1.4 var(--display); color: var(--text); }
+  .k-name { font: 700 1.125rem/1.4 var(--display); color: var(--text); }
 
   .k-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; }
   .k-text { display: grid; justify-items: start; align-content: center; gap: 8px; flex: 1 1 200px; min-height: 116px; }

@@ -20,8 +20,8 @@ const DAY = {
   paper: "#FFFFFF", paperLine: "#B9C4B8", chai: "#A85B2A",
   plate: "#FBFEFA", plateBase: "#B7C9B4", plateLine: "#46574C",
   lamp: "#F6B84D", lampHot: "#FFE3A3", shade: "#2E7A4E", shadeDark: "#1F5A38", metal: "#C2954A", metalDark: "#9A7333",
-  // the room's furniture: the steel cupboard's enamel, stainless steel, the desk's glass, the plant, sunlight on the floor
-  almirah: "#A3AEA2", almirahShade: "#84907F", tin: "#D9DDD9", glass: "#BFE3D0", plant: "#4C8055", plantLight: "#8DB56E", sun: "#FFF0BF", tube: "#F1F3EF",
+  // the room's furniture: the steel cupboard's enamel, stainless steel, the desk's wood seen through its sheet of glass, the plant, sunlight on the floor, the tube light
+  almirah: "#A3AEA2", almirahShade: "#84907F", tin: "#D9DDD9", deskGlass: "#C0A880", plant: "#4C8055", plantLight: "#8DB56E", sun: "#FFF0BF", tube: "#F1F3EF",
 };
 /* Dusk: the sun has gone and the lamp is not yet needed. Softer walls, a mauve sky with the last peach at the roofline. */
 const DUSK: typeof DAY = {
@@ -32,7 +32,7 @@ const DUSK: typeof DAY = {
   chair: "#47715B", chairShade: "#3A5E4A",
   laptop: "#CED5CF", laptopShade: "#B2BCB4", laptopBase: "#9CA79F", paper: "#F5F3EB", plate: "#F2F5F0", plateBase: "#A6B6A4",
   lamp: "#F4BC57", shade: "#2C7149", shadeDark: "#1E5535",
-  almirah: "#939E93", almirahShade: "#778373", tin: "#CDD1CE", glass: "#AFD0C0", plant: "#457650", plantLight: "#80A766",
+  almirah: "#939E93", almirahShade: "#778373", tin: "#CDD1CE", deskGlass: "#B39B76", plant: "#457650", plantLight: "#80A766",
 };
 const EVENING: typeof DAY = {
   wall: "#5A5F5C", wallLow: "#4B504D", rail: "#6B716D", frame: "#2A2E2B", floor: "#515552",
@@ -43,7 +43,7 @@ const EVENING: typeof DAY = {
   paper: "#E9E6DA", paperLine: "#B5B5A3", chai: "#A85B2A",
   plate: "#424744", plateBase: "#1F2321", plateLine: "#B8C0BA",
   lamp: "#F1C272", lampHot: "#FFE6B0", shade: "#3E8A5E", shadeDark: "#2F6D49", metal: "#B8914F", metalDark: "#8A6C3A",
-  almirah: "#757C77", almirahShade: "#5F6661", tin: "#C2C7C3", glass: "#8FB3A1", plant: "#3F6B49", plantLight: "#6F9A5E", sun: "#FFE9C6", tube: "#F2F6F8",
+  almirah: "#757C77", almirahShade: "#5F6661", tin: "#C2C7C3", deskGlass: "#A08A66", plant: "#3F6B49", plantLight: "#6F9A5E", sun: "#FFE9C6", tube: "#F2F6F8",
 };
 
 export type SetName = keyof typeof DAY;
