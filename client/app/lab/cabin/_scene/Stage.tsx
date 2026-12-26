@@ -1,7 +1,7 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
 import { Cabin, prepare } from "./Cabin";
 import { useTheme } from "../../_theme/useTheme";
@@ -161,8 +161,9 @@ function Shaders({ done }: { done: () => void }) {
   useEffect(() => {
     let live = true;
     const go = () => { if (live) done(); }, late = setTimeout(go, 3000); // never wait for ever
-    gl.compileAsync(scene, camera).then(go, go);
-    return () => { live = false; clearTimeout(late); };
+    // in a task of its own: putting the room into the scene has just taken one
+    const soon = setTimeout(() => { gl.compileAsync(scene, camera).then(go, go); });
+    return () => { live = false; clearTimeout(late); clearTimeout(soon); };
   }, [gl, scene, camera, done]);
   return null;
 }
@@ -174,7 +175,7 @@ function Shaders({ done }: { done: () => void }) {
     A step only ever changes how many pixels are drawn (and once, the shadow map's size): nothing that builds a shader. If a step did not make
     the frames at least a sixth quicker, the picture was not what was slow: it is taken back, and the scene is left alone from then on.
     It is memoised: the words over it change often, and it need not be drawn again for them. */
-function Stage(props: StageProps) {
+function Live(props: StageProps) {
   const theme = useTheme();
   const [start] = useState(() => startTier(!!props.phone));
   const steps = useMemo(() => ladder(start.tier, !!props.phone), [start, props.phone]);
@@ -186,13 +187,21 @@ function Stage(props: StageProps) {
     pace.current = { before: gap, done: !helped };
     setStep((s) => (helped ? Math.min(s + 1, steps.length - 1) : Math.max(s - 1, 0)));
   }, [steps]);
-  const [made, setMade] = useState(false), [built, setBuilt] = useState(false);
-  useEffect(() => { let live = true; prepare().then(() => { if (live) setMade(true); }); return () => { live = false; }; }, []);
+  const [idle, setIdle] = useState(false), [made, setMade] = useState(false), [built, setBuilt] = useState(false);
+  // Its files arrive with the page's first scripts, but its work waits until the page has taken itself over and has a moment: done in the middle of that, the two make one long task.
+  useEffect(() => {
+    let live = true;
+    const go = () => { if (!live) return; setIdle(true); prepare().then(() => { if (live) setMade(true); }); };
+    const calm = "requestIdleCallback" in window ? requestIdleCallback(go, { timeout: 2000 }) : 0, timer = calm ? undefined : setTimeout(go, 200);
+    return () => { live = false; if (calm) cancelIdleCallback(calm); clearTimeout(timer); };
+  }, []);
   const ready = useCallback(() => setBuilt(true), []);
   const { dpr, shadow, soft } = steps[Math.min(step, steps.length - 1)], size = FX.shadow ? shadow : 0;
+  if (!idle) return null;
   return (
     <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop={built ? "demand" : "never"} resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }}
       onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
+      {/* the canvas and its graphics context come first, in a task of their own; the room goes into it when it is ready */}
       {made && (
         <>
           {built && <Rig {...props} onSlow={start.fixed ? undefined : slower} lively={theme !== "light"} />}
@@ -202,5 +211,10 @@ function Stage(props: StageProps) {
       )}
     </Canvas>
   );
+}
+const never = () => () => {};
+/** On the server, and for the one render in which the browser takes the server's page over, there is nothing to draw. */
+function Stage(props: StageProps) {
+  return useSyncExternalStore(never, () => true, () => false) ? <Live {...props} /> : null;
 }
 export default memo(Stage);

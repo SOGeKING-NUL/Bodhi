@@ -10,10 +10,9 @@ import { Poster } from "./Poster";
 import { seg, shown, WORDS, type WordId } from "./timeline";
 import "./scene.css";
 
-/* The 3D stage is the page's largest download. It is asked for as soon as this file runs in the browser, not when React first reaches the scene. */
-const stage = () => import("./Stage");
-if (typeof window !== "undefined") void stage();
-const Stage = dynamic(stage, { ssr: false });
+/* The 3D stage is the page's largest download. It is rendered on the server too, where it draws nothing: that is what puts its files in the page
+   the server sends, so the browser fetches them with the page's first scripts instead of waiting until React reaches the scene. */
+const Stage = dynamic(() => import("./Stage"));
 
 /** WebGL can be missing or fail to start. Then the poster simply stays. */
 class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
