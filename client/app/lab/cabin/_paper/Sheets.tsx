@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Report } from "@/lib/api";
 import { Fold } from "./Fold";
 import { Tally, Tick } from "./pen";
@@ -19,40 +19,50 @@ function Page({ title, at, of, children }: { title: string; at: number; of: numb
 }
 
 function Remarks({ r }: { r: Report }) {
+  const both = r.strengths.length > 0 && r.next_steps.length > 0;
   return (
     <>
-      <ol className="mt-8 grid gap-7">
-        {r.improvements.map((p) => (
-          <li key={p.point}><h3 className="heading marked">{p.point}</h3><p className="mt-2.5">{p.detail}</p></li>
-        ))}
-      </ol>
-      <div className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-2">
-        <section>
-          <h2 className="heading border-b border-[var(--form)] pb-2">Keep doing this</h2>
-          <ul className="mt-5 grid gap-5">
-            {r.strengths.map((p) => (
-              <li key={p.point} className="grid grid-cols-[auto_1fr] gap-x-3"><Tick ink="marker" size={22} /><div><h3 className="font-[650] leading-snug">{p.point}</h3><p className="mt-1 text-[var(--print-2)]">{p.detail}</p></div></li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2 className="heading border-b border-[var(--form)] pb-2">Practise this week</h2>
-          <ol className="mt-5 grid gap-5">
-            {r.next_steps.map((s, i) => (
-              <li key={s} className="grid grid-cols-[1.375rem_1fr] gap-x-3"><span className="text-lg font-[750] leading-snug text-[var(--form)] [font-stretch:70%]" aria-hidden>{i + 1}.</span><p>{s}</p></li>
-            ))}
-          </ol>
-        </section>
-      </div>
+      {r.improvements.length > 0 && (
+        <ol className="mt-8 grid gap-7">
+          {r.improvements.map((p) => (
+            <li key={p.point}><h3 className="heading marked">{p.point}</h3>{p.detail && <p className="mt-2.5">{p.detail}</p>}</li>
+          ))}
+        </ol>
+      )}
+      {(r.strengths.length > 0 || r.next_steps.length > 0) && (
+        <div className={`${r.improvements.length ? "mt-12" : "mt-8"} grid gap-x-12 gap-y-10 ${both ? "md:grid-cols-2" : ""}`}>
+          {r.strengths.length > 0 && (
+            <section>
+              <h2 className="heading border-b border-[var(--form)] pb-2">Keep doing this</h2>
+              <ul className="mt-5 grid gap-5">
+                {r.strengths.map((p) => (
+                  <li key={p.point} className="grid grid-cols-[auto_1fr] gap-x-3"><Tick ink="marker" size={22} /><div><h3 className="font-[650] leading-snug">{p.point}</h3>{p.detail && <p className="mt-1 text-[var(--print-2)]">{p.detail}</p>}</div></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {r.next_steps.length > 0 && (
+            <section>
+              <h2 className="heading border-b border-[var(--form)] pb-2">Practise this week</h2>
+              <ol className="mt-5 grid gap-5">
+                {r.next_steps.map((s, i) => (
+                  <li key={s} className="grid grid-cols-[1.375rem_1fr] gap-x-3"><span className="text-lg font-[750] leading-snug text-[var(--form)] [font-stretch:70%]" aria-hidden>{i + 1}.</span><p>{s}</p></li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+      )}
     </>
   );
 }
 
 function Marking({ r }: { r: Report }) {
+  const marked = !!r.dimensions?.length;
   return (
     <>
-      <CriteriaTable className="mt-6" caption="How you were marked" rows={(r.dimensions ?? []).map((d) => ({ label: d.label, marks: d.score, note: d.note }))} />
-      {r.rounds && <section className="mt-12"><h2 className="heading mb-4">Round by round</h2><Booklet rounds={r.rounds} overall={r.overall_score} /></section>}
+      {marked && <CriteriaTable className="mt-6" caption="How you were marked" rows={(r.dimensions ?? []).map((d) => ({ label: d.label, marks: d.score, note: d.note }))} />}
+      {!!r.rounds?.length && <section className={marked ? "mt-12" : "mt-8"}><h2 className="heading mb-4">Round by round</h2><Booklet rounds={r.rounds} overall={r.overall_score} /></section>}
     </>
   );
 }
@@ -67,20 +77,22 @@ function Answers({ r }: { r: Report }) {
   return (
     <ol>
       {r.questions?.map((q, i) => (
-        <li key={q.question} className="border-b border-[var(--form-rule)] py-8 last:border-0 last:pb-0">
+        <li key={i} className="border-b border-[var(--form-rule)] py-8 last:border-0 last:pb-0">
           <div className="grid gap-x-10 gap-y-5 md:grid-cols-[minmax(0,1fr)_14.5rem] md:grid-rows-[auto_1fr]">
             <div className="min-w-0">
               <Label no={i + 1}>{q.label}</Label>
               <h3 className="heading mt-1.5 text-xl">{q.question}</h3>
-              <Spoken text={q.answer} />
+              {q.answer && <Spoken text={q.answer} />}
             </div>
             <div className="md:col-start-2 md:row-span-2 md:row-start-1 md:pt-3">
               <p><span className="redmark">{Math.round(q.score)}</span> <span className="small muted">/ 100</span></p>
-              <p className="hand hand--marker mt-2 text-lg">{q.feedback}</p>
+              {q.feedback && <p className="hand hand--marker mt-2 text-lg">{q.feedback}</p>}
             </div>
-            <Sheet tone="copy" size="slip" as="div" stapled tilt={i % 2 ? -0.3 : 0.4} className="m-0 max-w-none self-start px-4 py-1 md:px-5">
-              <Fold open={i === 0} title={<span className="label"><span className="sr">Question {i + 1}: </span>A stronger answer</span>}><p className="pb-4 pt-1">{q.stronger_answer}</p></Fold>
-            </Sheet>
+            {q.stronger_answer && (
+              <Sheet tone="copy" size="slip" as="div" stapled tilt={i % 2 ? -0.3 : 0.4} className="m-0 max-w-none self-start px-4 py-1 md:px-5">
+                <Fold open={i === 0} title={<span className="label"><span className="sr">Question {i + 1}: </span>A stronger answer</span>}><p className="pb-4 pt-1">{q.stronger_answer}</p></Fold>
+              </Sheet>
+            )}
           </div>
         </li>
       ))}
@@ -117,10 +129,16 @@ function Manner({ r }: { r: Report }) {
 }
 
 function Part({ stats }: { stats: NonNullable<Report["stats"]> }) {
-  const rows: [string, ReactNode, string][] = [
-    ["Times you spoke", <Tally key="t" count={stats.times_spoken} label={times(stats.times_spoken)} />, stats.times_spoken ? `You spoke ${times(stats.times_spoken)}.` : "You did not speak."],
+  type Row = [label: string, value: ReactNode, note: string];
+  const spoke: Row = ["Times you spoke", <Tally key="t" count={stats.times_spoken} label={times(stats.times_spoken)} />, stats.times_spoken ? `You spoke ${times(stats.times_spoken)}.` : "You did not speak."];
+  // Nobody has to be told that they had to be asked, unless they had to be.
+  const invited: Row[] = stats.invited ? [["Invited in", <Tally key="i" count={stats.invited} label={times(stats.invited)} />, `Someone had to invite you in ${times(stats.invited)}.`]] : [];
+  // For someone who never spoke the other rows would only say so again.
+  const rows: Row[] = !stats.times_spoken ? [spoke, ...invited] : [
+    spoke,
     ["Share of the talking", <span key="s" className="typed whitespace-nowrap">{stats.share}%</span>, "An even share between four people is 25%, marked on the strip."],
     ["When you came in", <span key="e" className="typed">{stats.entered ? ORDER[stats.entered] ?? `No. ${stats.entered}` : "Never"}</span>, stats.entered === 1 ? "You went first." : "You did not go first."],
+    ...invited,
     ["Cut-ins", <Tally key="c" count={stats.cut_ins} label={times(stats.cut_ins)} />, stats.cut_ins ? "You came in while someone else was talking." : "You let everyone finish."],
     ["Summed up", stats.summarised ? <Tick key="y" ink="marker" size={24} title="Yes" /> : <span key="y" className="typed">No</span>, stats.summarised ? "You gave the closing summary." : "Somebody else closed the discussion."],
   ];
@@ -170,19 +188,21 @@ function Transcript({ r }: { r: Report }) {
   );
 }
 
-/** Everything after the cover. An interview and a group discussion share the frame and differ in the middle. */
+/** Everything after the cover. An interview and a group discussion share the frame and differ in the middle.
+    A real report may arrive with any of it missing: a sheet with nothing to show is left out, and the ones that are there are counted. */
 export function Sheets({ r }: { r: Report }) {
-  const pages: [string, ReactNode][] = [
-    ["Change this first", <Remarks key="r" r={r} />],
-    ["How you were marked", <Marking key="m" r={r} />],
-    ...(r.stats ? [["Your part in the room", <><Part stats={r.stats} />{r.missed_points && <Missed points={r.missed_points} />}</>] as [string, ReactNode]] : []),
-    ...(r.questions ? [["Your answers", <Answers key="a" r={r} />] as [string, ReactNode]] : []),
-    ["How you came across", <Manner key="c" r={r} />],
+  const all: [title: string, shown: boolean, body: ReactNode][] = [
+    [r.improvements.length ? "Change this first" : "Remarks", r.improvements.length + r.strengths.length + r.next_steps.length > 0, <Remarks key="r" r={r} />],
+    ["How you were marked", !!r.dimensions?.length || !!r.rounds?.length, <Marking key="m" r={r} />],
+    ["Your part in the room", !!r.stats || !!r.missed_points?.length, <Fragment key="p">{r.stats && <Part stats={r.stats} />}{!!r.missed_points?.length && <Missed points={r.missed_points} />}</Fragment>],
+    ["Your answers", !!r.questions?.length, <Answers key="a" r={r} />],
+    ["How you came across", !!r.speaking || r.attention.length > 0, <Manner key="c" r={r} />],
   ];
+  const pages = all.filter(([, shown]) => shown);
   return (
     <>
-      {pages.map(([title, body], i) => <Page key={title} title={title} at={i + 2} of={pages.length + 1}>{body}</Page>)}
-      <Sheet className="py-6 md:py-8" as="div"><Transcript r={r} /></Sheet>
+      {pages.map(([title, , body], i) => <Page key={title} title={title} at={i + 2} of={pages.length + 1}>{body}</Page>)}
+      {r.transcript.length > 0 && <Sheet className="py-6 md:py-8" as="div"><Transcript r={r} /></Sheet>}
     </>
   );
 }

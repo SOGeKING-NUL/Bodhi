@@ -2,17 +2,80 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { PersonOrb, Page, Problem, Button, buttonClass } from "@/components/ui";
-import { getMe, type Me, type PastSession } from "@/lib/api";
-import { PEER_HUE, PERSONAS } from "@/lib/data";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Button, ButtonLink, DeskScene, EmptyState, ErrorNote, Glide, Peg, Skeleton, SkeletonBar, TableScene, type PegId } from "@/app/lab/cabin/_ui";
+import { Frame } from "@/components/Frame";
+import { getMe, getSession, type Me, type PastSession } from "@/lib/api";
+import { personaOf } from "@/lib/data";
+import "./home.css";
 
-const when = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+const KIND = { interview: "Interview", gd: "Group discussion" };
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+
+function Tile({ href, title, text, children }: { href: string; title: string; text: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="h-tile c-panel c-hops">
+      <span className="h-tile-scene">{children}</span>
+      <span className="h-tile-text">
+        <span className="min-w-0 flex-1">
+          <span className="c-heading block">{title}</span>
+          <span className="c-muted mt-1 block">{text}</span>
+        </span>
+        <span className="h-tile-go">Set up<ArrowRight aria-hidden /></span>
+      </span>
+    </Link>
+  );
+}
+
+/** The session still open, and who it was with. */
+function Resume({ session }: { session: PastSession }) {
+  const [who, setWho] = useState<PegId | null>(session.kind === "gd" ? "moderator" : null);
+  useEffect(() => {
+    if (session.kind === "interview") getSession(session.id).then((s) => setWho(personaOf(s.setup.persona).id), () => {}); // the way back in works without a face
+  }, [session.id, session.kind]);
+  return (
+    <section className="c-panel c-panel-lamp mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 p-5 sm:px-6">
+      <span className="h-host">{who && <Peg who={who} size={48} state="listening" />}</span>
+      <div className="min-w-0 flex-1 basis-56">
+        <h2 className="c-heading">Pick up where you left off</h2>
+        <p className="c-muted mt-1">{session.title}. {KIND[session.kind]}, {day(session.started_at)}.</p>
+      </div>
+      <ButtonLink href={`/session/${session.id}`} className="max-sm:w-full">Resume</ButtonLink>
+    </section>
+  );
+}
+
+function Row({ session: { id, kind, title, status, score, started_at } }: { session: PastSession }) {
+  const row = (
+    <>
+      <span className="c-row-main">
+        <span className="c-row-title">{title}</span>
+        <span className="c-small c-faint">{KIND[kind]}, {day(started_at)}</span>
+      </span>
+      {status === "live" ? <span className="c-row-live">Resume</span>
+        : status === "ended" ? <span className="c-small c-faint">Not finished</span>
+        : score == null ? <span className="c-small c-muted">Report</span>
+        : <span className="c-row-score"><span aria-hidden>{Math.round(score)}<small>/100</small></span><span className="c-sr">{Math.round(score)} out of 100</span></span>}
+    </>
+  );
+  return <li>{status === "ended" ? <div className="c-row h-still">{row}</div> : <Link href={`/${status === "live" ? "session" : "report"}/${id}`} className="c-row">{row}</Link>}</li>;
+}
+
+const Waiting = () => (
+  <div className="c-rows c-panel">
+    {[46, 38, 52].map((w) => (
+      <div key={w} className="flex h-[72px] items-center gap-4 border-(--edge) px-5 not-first:border-t">
+        <span className="grid flex-1 gap-2.5"><SkeletonBar w={`${w}%`} h={16} /><SkeletonBar w="28%" h={12} /></span>
+        <SkeletonBar w={52} h={18} />
+      </div>
+    ))}
+  </div>
+);
 
 export default function Home() {
   const [me, setMe] = useState<(Me & { sessions: PastSession[] }) | null>(null);
   const [error, setError] = useState("");
-  const load = () => { setError(""); getMe().then(setMe, (e) => setError(e.message)); };
+  const load = () => { setError(""); getMe().then(setMe, (e: Error) => setError(e.message)); };
   useEffect(load, []);
 
   const name = me?.full_name.split(" ")[0];
@@ -20,73 +83,34 @@ export default function Home() {
   const past = me?.sessions.filter((s) => s !== live) ?? [];
 
   return (
-    <Page>
-      <h1 className="mt-8 font-serif text-5xl tracking-[-0.02em] sm:mt-12">{name ? `What shall we practise, ${name}?` : "What shall we practise?"}</h1>
+    <Frame>
+      <div className="c-stage">
+        <Glide className="c-col" style={{ "--w": "960px" } as CSSProperties}>
+          <h1 className="c-title mt-8 sm:mt-12">{name ? `What shall we practise, ${name}?` : "What shall we practise?"}</h1>
 
-      {live && (
-        <Link href={`/session/${live.id}`} className="mt-8 flex items-center justify-between gap-4 rounded-2xl bg-bodhi-clay-soft px-5 py-4 transition-colors hover:bg-[#f4dccd]">
-          <span className="min-w-0">
-            <span className="block font-medium">Pick up where you left off</span>
-            <span className="block truncate text-bodhi-muted">{live.title}</span>
-          </span>
-          <span className="flex shrink-0 items-center gap-1.5 font-medium text-bodhi-clay-strong">Resume <ArrowRight className="size-4" aria-hidden /></span>
-        </Link>
-      )}
+          <div className="h-live mt-8" data-open={live ? "" : undefined} inert={!live}>{live && <Resume key={live.id} session={live} />}</div>
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2">
-        <Start href="/interview" title="Interview" text="One interviewer, your resume, follow-up questions. 6 or 45 minutes.">
-          <PersonOrb hue={PERSONAS[0].hue} className="size-24 transition-transform duration-300 ease-out-soft group-hover:scale-105" />
-        </Start>
-        <Start href="/discussion" title="Group discussion" text="Three other candidates, one topic, a moderator. 5 to 12 minutes.">
-          <span className="flex -space-x-3 transition-[column-gap] duration-300">
-            {["kabir", "meera", "aarav"].map((k) => <PersonOrb key={k} hue={PEER_HUE[k]} className="size-16 ring-4 ring-bodhi-surface" />)}
-            <span className="grid size-16 place-items-center rounded-full border-2 border-dashed border-bodhi-clay bg-bodhi-surface pt-1 font-medium text-bodhi-clay-strong ring-4 ring-bodhi-surface">You</span>
-          </span>
-        </Start>
+          <div className="h-tiles">
+            <Tile href="/interview" title="Interview" text="One interviewer, your resume, follow-up questions. 6 or 45 minutes.">
+              <DeskScene who="priya" />
+            </Tile>
+            <Tile href="/discussion" title="Group discussion" text="Three other candidates, one topic, a moderator. 5 to 12 minutes.">
+              <span className="h-table"><TableScene peers={["kabir", "meera", "aarav"]} labels={false} youLit /></span>
+            </Tile>
+          </div>
+
+          <h2 className="c-heading mt-16 mb-4">Past sessions</h2>
+          {error ? (
+            <ErrorNote action={<Button kind="secondary" size="sm" onClick={load}>Try again</Button>}>{error}</ErrorNote>
+          ) : (
+            <Skeleton loading={!me} skeleton={<Waiting />}>
+              {past.length > 0
+                ? <ul className="c-rows c-panel">{past.map((s) => <Row key={s.id} session={s} />)}</ul>
+                : <div className="c-panel"><EmptyState title="Nothing yet">After each session you get a report here: what worked, what to change, and a stronger version of each answer.</EmptyState></div>}
+            </Skeleton>
+          )}
+        </Glide>
       </div>
-
-      <h2 className="mt-14 text-xl font-semibold">Past sessions</h2>
-      {error ? (
-        <div className="mt-4 flex flex-wrap items-center gap-3"><Problem>{error}</Problem><Button kind="quiet" onClick={load}>Try again</Button></div>
-      ) : !me ? (
-        <div className="mt-4 space-y-3" aria-label="Loading">{[0, 1, 2].map((i) => <div key={i} className="h-14 animate-pulse rounded-xl bg-bodhi-sunk" />)}</div>
-      ) : past.length === 0 ? (
-        <p className="mt-3 max-w-[60ch] text-bodhi-muted">Nothing yet. After each session you get a report here: what worked, what to change, and a stronger version of each answer.</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-bodhi-line border-y border-bodhi-line">
-          {past.map((s) => {
-            const row = (
-              <>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{s.title}</span>
-                  <span className="block text-bodhi-muted">{s.kind === "gd" ? "Group discussion" : "Interview"}, {when(s.started_at)}</span>
-                </span>
-                <span className="shrink-0 text-right tabular-nums">
-                  {s.status === "ended" ? <span className="text-bodhi-muted">Not finished</span> : s.score != null ? <span className="text-lg font-semibold">{Math.round(s.score)}<span className="text-base font-normal text-bodhi-muted"> / 100</span></span> : <span className="text-bodhi-muted">Report</span>}
-                </span>
-              </>
-            );
-            return (
-              <li key={s.id}>
-                {s.status === "report"
-                  ? <Link href={`/report/${s.id}`} className="-mx-3 flex items-center gap-4 rounded-xl px-3 py-3.5 transition-colors hover:bg-bodhi-sunk/60">{row}</Link>
-                  : <div className="flex items-center gap-4 py-3.5">{row}</div>}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Page>
-  );
-}
-
-function Start({ href, title, text, children }: { href: string; title: string; text: string; children: React.ReactNode }) {
-  return (
-    <Link href={href} className="group flex flex-col rounded-2xl border border-bodhi-line bg-bodhi-surface p-6 transition-colors hover:border-bodhi-clay">
-      <span className="flex h-28 items-center">{children}</span>
-      <span className="mt-5 text-2xl font-semibold">{title}</span>
-      <span className="mt-1 text-bodhi-muted">{text}</span>
-      <span className={buttonClass("quiet", "mt-6 self-start group-hover:border-bodhi-clay-strong group-hover:text-bodhi-clay-strong")}>Set up <ArrowRight className="size-4" aria-hidden /></span>
-    </Link>
+    </Frame>
   );
 }

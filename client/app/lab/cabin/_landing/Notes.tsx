@@ -10,8 +10,8 @@ import { Press } from "../report/_parts/Press";
 const FIRST = R.improvements[0];
 const ASKED = R.questions?.find((q) => q.topic === "Your part");
 
-/** Section 4: Priya across the desk, and the first sheet of a report, which she stamps when you get to it. */
-export function Notes() {
+/** Section 4: Priya across the desk, and the first sheet of a report, which she stamps when you get to it. `example` is the whole of that report. */
+export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
   const desk = useRef<HTMLDivElement>(null);
   const [stamped, setStamped] = useState(false);
   useEffect(() => {
@@ -54,7 +54,7 @@ export function Notes() {
               </Paper>
             </Press>
           </div>
-          <ButtonLink href="/lab/cabin/report" kind="secondary">Read the whole example</ButtonLink>
+          <ButtonLink href={example} kind="secondary">Read the whole example</ButtonLink>
         </div>
       </div>
     </section>

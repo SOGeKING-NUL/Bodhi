@@ -1,0 +1,56 @@
+/* Home only: the two scene tiles, the session to resume and the past ones. */
+.t-cabin {
+  .h-tiles { display: grid; gap: 24px; }
+  @media (min-width: 768px) { .h-tiles { grid-template-columns: 1fr 1fr; } }
+
+  /* A tile is one pressable block, so it has the thick lower edge and sinks like a button. */
+  .h-tile { display: flex; flex-direction: column; padding: 8px; box-shadow: 0 3px 0 var(--edge); transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), border-color var(--t-fast); }
+  .h-tile:active { transform: translateY(3px); box-shadow: 0 0 0 var(--edge); }
+  .h-tile-scene { display: grid; grid-template-rows: 100%; place-items: center; aspect-ratio: 1100 / 520; overflow: hidden; border-radius: var(--r-control); background: var(--s-wallLow); }
+  .h-tile-scene .c-scene { overflow: visible; border-radius: 0; }
+  .h-table { height: 88%; aspect-ratio: 516 / 462; }
+  .h-tile-text { display: flex; align-items: flex-end; gap: 16px; padding: 20px 16px 16px; }
+  .h-tile-go { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 28px; font-weight: 600; color: var(--text-2); transition: color var(--t-fast); }
+  .h-tile-go svg { width: 18px; height: 18px; transition: transform var(--t) var(--ease); }
+
+  /* On a phone both ways to start fit in the first view: the scene sits beside the words. */
+  @media (max-width: 640px) {
+    .h-tiles { gap: 16px; }
+    .h-tile { flex-direction: row; align-items: stretch; }
+    .h-tile-scene { grid-template-columns: 100%; flex: 0 0 124px; aspect-ratio: auto; min-height: 148px; }
+    .h-tile-scene > .c-scene { width: auto; max-width: none; height: 100%; }
+    .h-table { height: auto; width: 116px; }
+    .h-tile-text { flex: 1; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 8px 6px 16px; }
+    .h-tile-text .c-heading { font-size: 1.25rem; }
+    .h-tile-text .c-muted { font-size: .875rem; line-height: 1.45; }
+  }
+
+  /* The lamp is low until the tile has the pointer or the focus. */
+  .h-tile .c-scene-pool, .h-tile .c-scene-spot { opacity: .45; transition: opacity var(--t-slow) var(--ease); }
+  .h-tile:focus-visible .c-scene-pool, .h-tile:focus-visible .c-scene-spot { opacity: 1; }
+  .h-tile:focus-visible .h-tile-go { color: var(--act); }
+  /* Seen from above, someone who looks up comes a little towards you. It goes round the table, and back the same way. */
+  .h-table .c-peg-bob { transform-box: fill-box; transform-origin: center; transition: scale var(--t) var(--ease-back); }
+  .h-table g:nth-of-type(3) .c-peg-bob { transition-delay: 70ms; }
+  .h-table g:nth-of-type(4) .c-peg-bob { transition-delay: 140ms; }
+  .h-table g:nth-of-type(5) .c-peg-bob { transition-delay: 210ms; }
+  .h-tile:focus-visible .h-table .c-peg-bob { scale: 1.08; }
+  @media (hover: hover) and (pointer: fine) {
+    .h-tile:hover { border-color: var(--edge-2); }
+    .h-tile:hover .c-scene-pool, .h-tile:hover .c-scene-spot { opacity: 1; }
+    .h-tile:hover .h-tile-go { color: var(--act); }
+    .h-tile:hover .h-tile-go svg { transform: translateX(3px); }
+    .h-tile:hover .h-table .c-peg-bob { scale: 1.08; }
+  }
+
+  /* The live session opens in place: the rest slides down (Glide) while its edge uncovers it. */
+  .h-live { visibility: hidden; position: absolute; clip-path: inset(0 0 100%); transition: clip-path var(--t-slow) var(--ease-glide); }
+  .h-live[data-open] { visibility: visible; position: static; clip-path: inset(-9px -6px); }
+  /* Who it was with arrives a moment after the session does, in the place kept for them. */
+  .h-host { flex: none; width: 48px; height: 78px; }
+  .h-host .c-peg { transition: opacity var(--t); }
+  @starting-style { .h-host .c-peg { opacity: 0; } }
+
+  /* A session with no report leads nowhere, so its row does not light up. */
+  .h-still:hover { background: none; }
+}

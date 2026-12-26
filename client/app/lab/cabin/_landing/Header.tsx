@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { ThemeSwitch } from "../../_theme/ThemeSwitch";
 import { ButtonLink, Wordmark } from "../_ui";
 
-/** Clear over the scene, then the page colour with a hairline from the moment the scene lets go and starts to scroll. */
-export function Header() {
+/** Clear over the scene, then the page colour with a hairline from the moment the scene lets go and starts to scroll.
+    `home` is where signing in and starting lead; `top` is this page, for the wordmark: "/" as soon as `home` is not the lab's. */
+export function Header({ home = "/lab/cabin/home", top = home.startsWith("/lab/") ? "/lab/cabin" : "/" }: { home?: string; top?: string }) {
   const [solid, setSolid] = useState(false);
 
   useEffect(() => {
@@ -20,11 +21,11 @@ export function Header() {
   return (
     <header className="cl-header" data-solid={solid ? "" : undefined}>
       <div className="c-stage cl-header-row">
-        <Wordmark />
+        <Wordmark href={top} />
         <nav className="cl-header-nav" aria-label="Account">
           <ThemeSwitch />
-          <ButtonLink href="/lab/cabin/home" kind="quiet" size="sm" className="cl-signin">Sign in</ButtonLink>
-          <ButtonLink href="/lab/cabin/home" size="sm">Start practising</ButtonLink>
+          <ButtonLink href={home} kind="quiet" size="sm" className="cl-signin">Sign in</ButtonLink>
+          <ButtonLink href={home} size="sm">Start practising</ButtonLink>
         </nav>
       </div>
     </header>
