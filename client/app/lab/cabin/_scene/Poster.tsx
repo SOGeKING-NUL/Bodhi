@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { PAINT, SET, type SetName } from "../_ui/paint";
 import { BLIND, CHAIR_PARTS, CLOCK_AT, GLOW_FROM, DESK_Y, DOOR, DOOR_PARTS, FRONT, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POLISH, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
 import { frameAt } from "./timeline";
@@ -172,9 +173,11 @@ const DRAWING = [
   poly(wideRim, "z", SET.shade),
 ].join("");
 
+/** Once it has faded out it is taken off the page altogether: four hundred shapes that would otherwise be restyled with everything else. */
 export function Poster({ gone }: { gone?: boolean }) {
+  const [away, setAway] = useState(false);
   return (
-    <div className="cs-poster" data-gone={gone ? "" : undefined}>
+    <div className="cs-poster" data-gone={gone ? "" : undefined} hidden={away} onTransitionEnd={gone ? () => setAway(true) : undefined}>
       <style>{SHADES}</style>
       <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden dangerouslySetInnerHTML={{ __html: DRAWING }} />
     </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
 import { Cabin } from "./Cabin";
 import { useTheme } from "../../_theme/useTheme";
 import { MODEL, REACH, see } from "./Poster";
-import { below, effects, startTier, TIERS } from "./quality";
+import { effects, ladder, startTier } from "./quality";
 import { LAPTOP, SCREEN_AT, SCREEN_FACES } from "./set";
 import { frameAt, mix } from "./timeline";
 
@@ -30,12 +30,13 @@ const pos = new Vector3(), look = new Vector3(), to = new Vector3(), head = new 
 /** Between two sizes, so that a zoom feels even all the way. */
 const grow = (a: number, b: number, t: number) => a * (b / a) ** t;
 
-function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: StageProps & { onSlow?: () => void }) {
+function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: StageProps & { onSlow?: (average: number) => void }) {
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
   const onScreen = useRef(true);
   const drawn = useRef(false);
-  const last = useRef({ p: -1, cast: NaN, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
+  const last = useRef({ p: -1, cast: NaN, ax: -1, ay: -1, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
+  const cards = useRef<HTMLElement[] | null>(null);
   const pace = useRef({ frames: 0, spent: 0 });
 
   useEffect(() => {
@@ -55,7 +56,7 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
     if (onSlow && !still && delta < 0.25 && ++pace.current.frames > 12) {
       pace.current.spent += delta;
       if (pace.current.frames === 52) {
-        if (pace.current.spent / 40 > 1 / 30) onSlow();
+        if (pace.current.spent / 40 > 1 / 30) onSlow(pace.current.spent / 40);
         pace.current = { frames: 0, spent: 0 };
       }
     }
@@ -111,12 +112,17 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
     camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
     camera.updateMatrixWorld();
 
-    // tell the DOM where her head is, so her words can stand beside her
+    /* Tell the cards that stand beside her where her head is. Only those two cards, and only when it has moved a pixel:
+       set on the stage, the properties are inherited, and every element in it is restyled on every frame. */
     if (!phone && !still) {
       head.set(f.priya.x, f.priya.y + 1.22, f.priya.z).project(camera);
-      const stage = canvas.closest<HTMLElement>(".cs-stage");
-      stage?.style.setProperty("--ax", (((head.x + 1) / 2) * width).toFixed(1));
-      stage?.style.setProperty("--ay", (((1 - head.y) / 2) * height).toFixed(1));
+      const ax = Math.round(((head.x + 1) / 2) * width), ay = Math.round(((1 - head.y) / 2) * height);
+      if (ax !== was.ax || ay !== was.ay) {
+        was.ax = ax;
+        was.ay = ay;
+        cards.current ??= [...(canvas.closest(".cs-stage")?.querySelectorAll<HTMLElement>(".cs-said") ?? [])];
+        for (const card of cards.current) { card.style.setProperty("--ax", String(ax)); card.style.setProperty("--ay", String(ay)); }
+      }
     }
 
     if (!drawn.current) {
@@ -131,18 +137,27 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: Stag
 const FX = effects();
 
 /** The WebGL stage. Load it with next/dynamic and ssr: false; the poster stands in until onDrawn.
-    It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down while frames run slow:
-    first to a smaller shadow and fewer pixels, then to no shadow map at all, and last to one device pixel for each CSS pixel. */
-export default function Stage(props: StageProps) {
+    It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down its ladder while frames run slow.
+    A step is taken only if the one before it made the frames at least a sixth quicker: when it did not, it is the page that is slow,
+    not the picture, and fewer pixels will not help. It is memoised: the words over it change often, and it need not be drawn again for them. */
+function Stage(props: StageProps) {
   const theme = useTheme();
   const [start] = useState(() => startTier(!!props.phone));
-  const [level, setLevel] = useState({ tier: start.tier, bare: false });
-  const slower = useCallback(() => setLevel((l) => { const next = below(l.tier); return next ? { tier: next, bare: false } : { ...l, bare: true }; }), []);
-  const { dpr, shadow, soft } = TIERS[level.tier], size = FX.shadow ? shadow : 0;
+  const steps = useMemo(() => ladder(start.tier, !!props.phone), [start, props.phone]);
+  const [step, setStep] = useState(0);
+  const pace = useRef({ before: Infinity, done: false });
+  const slower = useCallback((average: number) => {
+    if (pace.current.done) return;
+    if (average > pace.current.before * 0.85) { pace.current.done = true; return; }
+    pace.current.before = average;
+    setStep((s) => Math.min(s + 1, steps.length - 1));
+  }, [steps]);
+  const { dpr, shadow, soft } = steps[Math.min(step, steps.length - 1)], size = FX.shadow ? shadow : 0;
   return (
-    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, level.bare ? 1 : props.phone && level.tier === "low" ? 1.5 : dpr]} frameloop="demand" camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={level.bare ? "bare" : level.tier}>
+    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop="demand" camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
       <Rig {...props} onSlow={start.fixed ? undefined : slower} />
       <Cabin progress={props.progress} still={props.still} shadow={size} soft={soft} theme={theme} />
     </Canvas>
   );
 }
+export default memo(Stage);

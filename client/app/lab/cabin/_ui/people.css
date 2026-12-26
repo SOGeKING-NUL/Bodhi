@@ -2,7 +2,6 @@
    Every picture is taken in one plain light, so the same file serves Day, Dusk and Night: later in the day the figures
    are dimmed a little with the room. The hop, the bob and the arcs are still theme.css's. */
 .t-cabin {
-  .c-fig-shadow { fill: #000; opacity: .11; }
   /* An interviewer's head is one picture per thing they can be doing, laid over the same body. */
   .c-fig-head { opacity: 0; transition: opacity 180ms var(--ease); }
   .c-fig-desk:is([data-state="idle"], [data-state="speaking"]) [data-is="calm"],
@@ -29,7 +28,6 @@
 [data-theme="dark"] .t-cabin .c-room-table { background-image: url(/room/table-dark.webp); }
 [data-theme="dusk"] .t-cabin .c-fig { filter: brightness(.95) saturate(.96); }
 [data-theme="dark"] .t-cabin .c-fig { filter: brightness(.86) saturate(.92); }
-[data-theme="dark"] .t-cabin .c-fig-shadow { opacity: .3; }
 
 @keyframes cabin-fig-talk { 0%, 34%, 100% { opacity: 0; } 50%, 84% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {

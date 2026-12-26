@@ -1,6 +1,6 @@
 /* What the scene may spend. Four effects can be switched in the address, for measuring: `?fx=noise,ao` leaves only those two on
    and `?fx=` turns all four off. The tier can be fixed there too: `?tier=low`. Left alone, the tier is guessed from the device,
-   and Stage.tsx steps it down if the frames run slow. */
+   and Stage.tsx steps down from it (see `ladder`) if the frames run slow. */
 
 /** noise: surfaces are patterned, not flat. rough: polished things catch the light of the window. ao: corners are shaded. shadow: the key light casts one. */
 export type Fx = "noise" | "rough" | "ao" | "shadow";
@@ -24,4 +24,10 @@ export function startTier(phone: boolean): { tier: Tier; fixed: boolean } {
   if (asked === "high" || asked === "mid" || asked === "low") return { tier: asked, fixed: true };
   return { tier: phone ? "low" : (navigator.hardwareConcurrency ?? 4) >= 8 ? "high" : "mid", fixed: false };
 }
-export const below = (tier: Tier): Tier | null => (tier === "high" ? "mid" : tier === "mid" ? "low" : null);
+/** What a device that runs slow is given in place of its tier, a step at a time: fewer pixels, and a smaller shadow map if it has one.
+    The shadow map is never switched off or on while the page runs: that rebuilds every lit shader, and the frame that does it takes a second. */
+export function ladder(tier: Tier, phone: boolean) {
+  const top = { ...TIERS[tier], dpr: phone && tier === "low" ? 1.5 : TIERS[tier].dpr }, small = Math.min(top.shadow, 512);
+  const steps = [top, ...(tier === "high" ? [TIERS.mid] : []), { dpr: 1.25, shadow: small, soft: 1.5 }, { dpr: 1, shadow: small, soft: 1.5 }];
+  return steps.filter((s, i) => i === 0 || s.dpr < top.dpr);
+}

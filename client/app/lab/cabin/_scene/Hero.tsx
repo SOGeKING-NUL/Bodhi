@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Play, Square } from "lucide-react";
-import { Component, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from "react";
 import { useSample } from "@/components/VoiceSample";
 import { Button, ButtonLink, Caption, Magnetic } from "../_ui";
 import { Mock } from "./Mock";
@@ -84,6 +84,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
   const screenRect = useRef<{ cx: number; cy: number; w: number } | null>(null);
   const [on, setOn] = useState("intro");
   const [drawn, setDrawn] = useState(false);
+  const handOver = useCallback(() => setDrawn(true), []); // always the same function, so the stage is not drawn again when the words change
   const is = (id: WordId) => on.split(" ").includes(id);
 
   useEffect(() => {
@@ -92,19 +93,25 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")];
     let target = 0, frame = 0, last = 0, lit = "intro", first = true;
 
+    /* A style is written only when its value has changed: for most of the scroll most blocks are simply off stage, and every write is a restyle. */
+    const written = new Map<string, string>();
+    const write = (el: HTMLElement, key: string, name: string, value: string) => {
+      if (written.get(key) === value) return;
+      written.set(key, value);
+      el.style.setProperty(name, value);
+    };
     const paint = (p: number) => {
       progress.current = p;
       wake.current();
       const now = new Set<string>();
-      for (const block of blocks) {
-        const id = block.dataset.w as WordId;
-        const k = shown(p, id);
-        block.style.setProperty("--k", k.toFixed(3));
-        block.style.setProperty("--d", p < (WORDS[id][0] + WORDS[id][1]) / 2 ? "1" : "-1");
+      blocks.forEach((block, i) => {
+        const id = block.dataset.w as WordId, k = shown(p, id);
+        write(block, "k" + i, "--k", k.toFixed(3));
+        write(block, "d" + i, "--d", p < (WORDS[id][0] + WORDS[id][1]) / 2 ? "1" : "-1");
         if (k > 0.5) now.add(id);
-      }
+      });
       // the picture gives way to the real editor
-      if (view.current) view.current.style.opacity = (1 - seg(p, 0.93, 0.985)).toFixed(3);
+      if (view.current) write(view.current, "view", "opacity", (1 - seg(p, 0.93, 0.985)).toFixed(3));
       const next = [...now].join(" ");
       if (next !== lit) setOn((lit = next));
     };
@@ -148,7 +155,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       <div ref={stage} className="cs-stage" onFocusCapture={reveal}>
         <div ref={view} className="cs-view">
           <Poster gone={drawn} />
-          <Quiet><Stage progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={() => setDrawn(true)} /></Quiet>
+          <Quiet><Stage progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={handOver} /></Quiet>
         </div>
         <Intro on={is("intro")} start={start} />
         <Words id="someone" on={is("someone")} {...SOMEONE} />

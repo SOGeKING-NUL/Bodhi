@@ -149,8 +149,12 @@ void main() {
   float rough = mix(clamp(dot(w, uRough) + 0.16 * (cloud(vAt * 48.0) - 0.5), 0.06, 1.0), 0.16, metal);
   float grain = rough * (1.0 - smoothstep(0.0008, 0.003, length(fwidth(vAt))));
   vec3 gp = vAt * 430.0;
-  float g0 = cloud(gp);
-  n = normalize(n - normalMatrix * (vec3(cloud(gp + vec3(0.7, 0.0, 0.0)), cloud(gp + vec3(0.0, 0.7, 0.0)), cloud(gp + vec3(0.0, 0.0, 0.7))) - g0) * 0.42 * grain);
+  // where the grain has faded out (a small figure, a phone's fewer pixels) its four samples are not taken at all
+  float g0 = 0.5;
+  if (grain > 0.02) {
+    g0 = cloud(gp);
+    n = normalize(n - normalMatrix * (vec3(cloud(gp + vec3(0.7, 0.0, 0.0)), cloud(gp + vec3(0.0, 0.7, 0.0)), cloud(gp + vec3(0.0, 0.0, 0.7))) - g0) * 0.42 * grain);
+  }
   paint *= 1.0 + (g0 - 0.5) * 0.07 * grain;
 
   vec3 key = vec3(0.0), keyFrom = vec3(0.0, 1.0, 0.0), sky = vec3(0.0);
