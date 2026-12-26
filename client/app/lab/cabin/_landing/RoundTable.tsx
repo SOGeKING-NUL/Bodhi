@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DISCUSSION_SETUP } from "../_data";
+import { TURN, useCalm } from "../_scene/calm";
 import { Caption, HoldKey, PEOPLE, TableScene, useNear, type PegId } from "../_ui";
 
 const PACE = 150; // ms a word, the Caption's own pace
@@ -20,7 +21,7 @@ const TURNS: { who: PegId; text: string }[] = [
 /** Section 3: the round table, with a hold key that works. Holding it cuts the speaker off, as in the room. */
 export function RoundTable() {
   const root = useRef<HTMLElement>(null);
-  const close = useNear(root); // near enough to draw the table, whose pictures cannot load lazily; until then its place is kept
+  const inReach = useNear(root), calm = useCalm(TURN.fetch), close = inReach || calm; // near enough to draw the table, whose pictures cannot load lazily, or time to spare; until then its place is kept
   const [turn, setTurn] = useState(0);
   const [holding, setHolding] = useState(false);
   const [running, setRunning] = useState(false); // on screen, and motion is welcome

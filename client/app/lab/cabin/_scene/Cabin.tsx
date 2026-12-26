@@ -5,8 +5,9 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { PAINT, setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
-import type { Pose } from "../_people/load";
+import { loadPart, type Pose } from "../_people/load";
 import { build, footprints, pictures, shadeCorners, tint, type Built } from "./build";
+import { settled, TURN, whenCalm } from "./calm";
 import { effects } from "./quality";
 import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TABLE_PARTS, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
 import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
@@ -220,12 +221,13 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
   const room = useRef<Group>(null), laptop = useRef<Group>(null), lid = useRef<Group>(null), screen = useRef<MeshBasicMaterial>(null);
   const pool = useRef<MeshBasicMaterial>(null), bulb = useRef<MeshBasicMaterial>(null);
   const lit = useRef<(MeshBasicMaterial | null)[]>([]), warmed = useRef(0);
-  /* She is not in the first picture: her meshes are asked for once it has been drawn, the standing body first and the sitting one as the scroll nears her chair. */
-  const [cast, setCast] = useState<readonly Pose[] | null>(null), asked = useRef(0);
+  /* She is not in the first picture: her meshes are asked for once it has been drawn, the standing body first, and the sitting one in a calm moment after that or as the scroll nears her chair. */
+  const [cast, setCast] = useState<readonly Pose[] | null>(null), asked = useRef(0), calm = useRef(false);
+  useEffect(() => whenCalm(TURN.body, () => loadPart("priya", "seated").then(() => { calm.current = true; invalidate(); })), [invalidate]);
 
   useFrame(({ clock }) => {
     const p = picture ? 0 : progress.current, f = picture ? staged(picture) : frameAt(p);
-    const want = picture ? 0 : p > 0.18 ? 2 : 1;
+    const want = picture ? 0 : p > 0.18 || calm.current ? 2 : 1;
     if (want > asked.current) { asked.current = want; setCast(want > 1 ? BOTH : STANDING); }
     const t = still ? 0 : clock.elapsedTime;
     if (!key.current || !sky.current || !room.current || !door.current || !priya.current || !sway.current || !weight.current || !herShade.current || !herChair.current || !yourChair.current || !laptop.current || !lid.current) return;
@@ -239,9 +241,11 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
     cone.emissive.set(SET.shade).multiplyScalar(0.45 * lamp);
     door.current.rotation.y = f.door;
     if (wedge.current) wedge.current.opacity = light.wedge * Math.min(1, -f.door / 1.2);
-    // Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does.
-    const here = weight.current.children.length > 0 && warmed.current < 2;
+    /* Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does, and once
+       more when her sitting body has come, which has to be sent to the graphics card too: so three frames with it, and two (her parts: a body and a head) without. */
+    const parts = weight.current.children[0]?.children.length ?? 0, here = parts > warmed.current;
     if (here) { warmed.current++; invalidate(); } // the scene may be at rest, and these frames must still be drawn
+    else if (parts > 1 && !still && !picture) settled(); // the start is over: what is wanted further down may be got ready
     priya.current.visible = !picture && (here || p > 0.095);
     priya.current.position.set(f.priya.x, f.priya.y, f.priya.z);
     priya.current.rotation.y = f.priya.yaw;
@@ -253,7 +257,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
     herShade.current.scale.setScalar(1 - Math.min(0.5, f.priya.y));
     // she nods as she speaks, her mouth moves, and now and then she blinks
     const talking = f.speaking > 0.5 && Math.sin(t * 11) + Math.sin(t * 17.3) > 0.3;
-    figure.current?.hold({ pose: f.priya.seated ? "seated" : "standing", nod: f.speaking * (0.06 + 0.04 * Math.sin(t * 5)), face: talking ? "speak" : t % 4.6 > 4.48 ? "blink" : "calm" });
+    figure.current?.hold({ pose: f.priya.seated || (warmed.current > 2 && here && p < 0.095) ? "seated" : "standing", nod: f.speaking * (0.06 + 0.04 * Math.sin(t * 5)), face: talking ? "speak" : t % 4.6 > 4.48 ? "blink" : "calm" });
     herChair.current.position.z = f.herChair;
     yourChair.current.position.set(f.yourChair.x, 0, f.yourChair.z);
     yourChair.current.rotation.y = f.yourChair.turn;

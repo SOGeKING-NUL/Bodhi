@@ -5,6 +5,7 @@ import { Play, Square } from "lucide-react";
 import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from "react";
 import { useSample } from "@/components/VoiceSample";
 import { Button, ButtonLink, Caption, Magnetic, PicturesReady } from "../_ui";
+import { TURN, useCalm, whenCalm } from "./calm";
 import { Mock } from "./Mock";
 import { Poster } from "./Poster";
 import { seg, shown, WORDS, type WordId } from "./timeline";
@@ -29,9 +30,9 @@ function useMedia(query: string) {
   );
 }
 
-function Intro({ on, start }: { on?: boolean; start: string }) {
+function Intro({ start }: { start: string }) {
   return (
-    <div className="cs-col" data-w="intro" data-on={on ? "" : undefined}>
+    <div className="cs-col" data-w="intro" data-on="">
       <h1 className="c-display">Take a seat.</h1>
       <p className="c-lead">Practise interviews and group discussions out loud. Your interviewer is an AI, and she is on her way in.</p>
       <div className="cs-cta">
@@ -47,22 +48,21 @@ const ALOUD = { title: "You answer out loud.", text: "She listens, then asks abo
 const HI = { text: "Hi, I'm Priya. Tell me about yourself.", aside: <>English, Hinglish or <span className="c-hindi" lang="hi">हिन्दी</span>.</> };
 const EDITOR = { text: "Open your editor. Talk me through it as you type.", aside: "A full interview for a coding role has a live coding round." };
 
-function Words({ id, on, title, text }: { id?: WordId; on?: boolean; title: string; text: string }) {
+function Words({ id, title, text }: { id?: WordId; title: string; text: string }) {
   return (
-    <div className={id && "cs-col"} data-w={id} data-on={on ? "" : undefined}>
+    <div className={id && "cs-col"} data-w={id}>
       <h2 className="c-title">{title}</h2>
       <p className="c-lead">{text}</p>
     </div>
   );
 }
 
-/** What Priya says, as a card. With `sample` it carries the control that plays her recorded voice. */
-function Said({ id, on = true, text, aside, sample }: { id?: WordId; on?: boolean; text: string; aside: ReactNode; sample?: boolean }) {
+/** What Priya says, as a card. With `sample` it carries the control that plays her recorded voice. The words arrive one by one each time it comes on stage (scene.css). */
+function Said({ id, text, aside, sample }: { id?: WordId; text: string; aside: ReactNode; sample?: boolean }) {
   const { playing, toggle } = useSample();
   return (
-    <div className="cs-said" data-w={id} data-on={on ? "" : undefined}>
-      {/* a new key when it comes on stage, so the words arrive one by one again */}
-      <Caption key={String(on)} size="md" speaker="Priya" text={text} />
+    <div className="cs-said" data-w={id}>
+      <Caption size="md" speaker="Priya" text={text} />
       <div className="cs-said-foot">
         {sample && (
           <Button kind="secondary" size="sm" aria-pressed={playing === "priya"} onClick={() => toggle("priya", "en")}>
@@ -81,44 +81,48 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
   const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), mock = useRef<HTMLDivElement>(null);
   const progress = useRef(0), wake = useRef(() => {});
   const screenRect = useRef<{ cx: number; cy: number; w: number } | null>(null);
-  const [on, setOn] = useState("intro");
   const [drawn, setDrawn] = useState(false);
-  const handOver = useCallback(() => setDrawn(true), []); // always the same function, so the stage is not drawn again when the words change
+  const handOver = useCallback(() => setDrawn(true), []);
   /* A phone short of memory can take the graphics context away. The poster comes back at once, and when the browser gives the context back the stage is started afresh. */
   const [life, setLife] = useState(0);
   const lost = useCallback(() => setDrawn(false), []), restored = useCallback(() => setLife((n) => n + 1), []);
-  const [pics, setPics] = useState(false); // the pictures in the editor panel wait until the scroll nears it
-  const is = (id: WordId) => on.split(" ").includes(id);
+  const [near, setNear] = useState(false), calm = useCalm(TURN.fetch); // the pictures in the editor panel wait for a calm moment, or until the scroll nears it
 
   useEffect(() => {
     const el = section.current, st = stage.current;
     if (!el || !st) return;
-    const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")];
-    let target = 0, frame = 0, last = 0, lit = "intro", first = true;
+    /* Which words are on stage, and how far in, is written straight onto their boxes. React is left out of it: drawing the hero again, and the browser
+       working out the style of all that changed, took longer than a frame on a weak laptop. Only what has changed is written: for most of the scroll most boxes are off stage. */
+    const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")].map((el) => { const id = el.dataset.w as WordId; return { el, id, middle: (WORDS[id][0] + WORDS[id][1]) / 2, k: NaN, d: 0, on: id === "intro" }; });
+    let target = 0, frame = 0, last = 0, first = true, seen = NaN;
 
-    /* A style is written only when its value has changed: for most of the scroll most blocks are simply off stage, and every write is a restyle. */
-    const written = new Map<string, string>();
-    const write = (el: HTMLElement, key: string, name: string, value: string) => {
-      if (written.get(key) === value) return;
-      written.set(key, value);
-      el.style.setProperty(name, value);
-    };
     const paint = (p: number) => {
       // once the picture has given way to the editor there is nothing left to draw: only the step across that line wakes the scene
       if (p < 0.985 || progress.current < 0.985) wake.current();
       progress.current = p;
-      const now = new Set<string>();
-      blocks.forEach((block, i) => {
-        const id = block.dataset.w as WordId, k = shown(p, id);
-        write(block, "k" + i, "--k", k.toFixed(3));
-        write(block, "d" + i, "--d", p < (WORDS[id][0] + WORDS[id][1]) / 2 ? "1" : "-1");
-        if (k > 0.5) now.add(id);
-      });
+      for (const b of blocks) {
+        const k = Math.round(shown(p, b.id) * 1000) / 1000, d = p < b.middle ? 1 : -1, on = k > 0;
+        if (k !== b.k) b.el.style.setProperty("--cs-k", String((b.k = k)));
+        if (d !== b.d) b.el.style.setProperty("--cs-d", String((b.d = d)));
+        if (on !== b.on) b.el.toggleAttribute("data-on", (b.on = on));
+      }
       // the picture gives way to the real editor
-      if (view.current) write(view.current, "view", "opacity", (1 - seg(p, 0.93, 0.985)).toFixed(3));
-      const next = [...now].join(" ");
-      if (next !== lit) setOn((lit = next));
+      const left = Math.round((1 - seg(p, 0.93, 0.985)) * 1000) / 1000;
+      if (left !== seen && view.current) view.current.style.opacity = String((seen = left));
     };
+    /* A dress rehearsal, in a calm moment. The first time the browser draws a soft shadow, a picture or a see-through layer it builds a program for the graphics
+       card, and it lays out and paints each box the first time that is shown: a frame or two each, in the middle of the scroll. So everything that is still to
+       come is drawn once now, too faint to change the colour of a single pixel. */
+    const rehearse = async () => {
+      const waiting = blocks.filter((b) => !b.on);
+      for (const { el } of waiting) { el.style.setProperty("--cs-k", "0.0015"); el.style.pointerEvents = "none"; el.toggleAttribute("data-on", true); }
+      if (view.current && progress.current < 0.93) view.current.style.opacity = "0.9985";
+      await new Promise((next) => setTimeout(next, 300));
+      for (const b of waiting) { b.el.style.pointerEvents = ""; b.el.toggleAttribute("data-on", b.on); b.k = NaN; }
+      seen = NaN;
+      paint(progress.current);
+    };
+    const unrehearse = whenCalm(TURN.rehearse, rehearse);
     const tick = (time: number) => {
       const dt = Math.min(0.05, (time - last) / 1000);
       last = time;
@@ -130,10 +134,10 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     };
     /* Where the section starts and how far the stage travels while pinned (it is as tall as the largest screen, and that, not the window, is the distance).
        Measured when the page is laid out or resized, not on every scroll event: asking the page for a box in the middle of a scroll makes it lay itself out first. */
-    let top = 0, travel = 1, near = false;
+    let top = 0, travel = 1, close = false;
     const read = () => {
       target = Math.min(1, Math.max(0, (scrollY - top) / travel));
-      if (!near && target > 0.6) { near = true; setPics(true); }
+      if (!close && target > 0.6) { close = true; setNear(true); }
       if (first) { first = false; paint(target); }
       else if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     };
@@ -149,14 +153,14 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     addEventListener("scroll", read, { passive: true });
     addEventListener("resize", measure);
     addEventListener("load", measure); // pictures and fonts that arrive late can move the section
-    return () => { removeEventListener("scroll", read); removeEventListener("resize", measure); removeEventListener("load", measure); cancelAnimationFrame(frame); };
+    return () => { unrehearse(); removeEventListener("scroll", read); removeEventListener("resize", measure); removeEventListener("load", measure); cancelAnimationFrame(frame); };
   }, []);
 
   /* Words that are off stage stay in the page for screen readers and the keyboard. Focus one and the scene scrolls to it. */
   const reveal = (e: FocusEvent) => {
     const id = (e.target as HTMLElement).closest<HTMLElement>("[data-w]")?.dataset.w as WordId | undefined;
     const el = section.current;
-    if (!id || !el || is(id)) return;
+    if (!id || !el || shown(progress.current, id) > 0) return;
     const at = id === "intro" ? 0 : (WORDS[id][0] + Math.min(1, WORDS[id][1])) / 2;
     scrollTo({ top: el.getBoundingClientRect().top + scrollY + at * (el.offsetHeight - (stage.current?.offsetHeight ?? innerHeight)) });
   };
@@ -168,13 +172,13 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
           <Poster gone={drawn} />
           <Quiet><Stage key={life} progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={handOver} onLost={lost} onRestored={restored} /></Quiet>
         </div>
-        <Intro on={is("intro")} start={start} />
-        <Words id="someone" on={is("someone")} {...SOMEONE} />
-        <Said id="hi" on={is("hi")} sample {...HI} />
-        <Words id="aloud" on={is("aloud")} {...ALOUD} />
-        <Said id="editor" on={is("editor")} {...EDITOR} />
-        <p className="cs-hint c-plate-type" data-w="intro" data-on={is("intro") ? "" : undefined} aria-hidden>Scroll to watch</p>
-        <PicturesReady value={pics}><Mock ref={mock} data-w="mock" data-on={is("mock") ? "" : undefined} /></PicturesReady>
+        <Intro start={start} />
+        <Words id="someone" {...SOMEONE} />
+        <Said id="hi" sample {...HI} />
+        <Words id="aloud" {...ALOUD} />
+        <Said id="editor" {...EDITOR} />
+        <p className="cs-hint c-plate-type" data-w="intro" data-on="" aria-hidden>Scroll to watch</p>
+        <PicturesReady value={near || calm}><Mock ref={mock} data-w="mock" /></PicturesReady>
       </div>
     </section>
   );
@@ -202,7 +206,7 @@ function Stills({ start, phone }: { start: string; phone: boolean }) {
     <section className="cs-scene" aria-label="The cabin">
       <div className="cs-stage cs-still-stage">
         <div className="cs-view"><Poster /></div>
-        <Intro on start={start} />
+        <Intro start={start} />
       </div>
       <div className="c-stage cs-rows">
         <div className="cs-row"><Still p={0.4} phone={phone} /><Words {...SOMEONE} /></div>

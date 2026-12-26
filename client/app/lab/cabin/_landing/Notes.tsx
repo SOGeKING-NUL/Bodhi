@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { INTERVIEW_REPORT as R, INTERVIEW_REPORT_DATE } from "../_data";
 import { Label, Paper, Sheet } from "../_paper/sheet";
+import { TURN, useCalm } from "../_scene/calm";
 import { ButtonLink, Nameplate, Peg, PicturesReady, useNear } from "../_ui";
 import { Cover } from "../report/_parts/EvaluationSheet";
 import { Press } from "../report/_parts/Press";
@@ -13,7 +14,7 @@ const ASKED = R.questions?.find((q) => q.topic === "Your part");
 /** Section 4: Priya across the desk, and the first sheet of a report, which she stamps when you get to it. `example` is the whole of that report. */
 export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
   const root = useRef<HTMLElement>(null), desk = useRef<HTMLDivElement>(null);
-  const near = useNear(root);
+  const near = useNear(root), calm = useCalm(TURN.fetch);
   const [stamped, setStamped] = useState(false);
   useEffect(() => {
     const mark = desk.current?.querySelector(".ev-score");
@@ -29,7 +30,7 @@ export function Notes({ example = "/lab/cabin/report" }: { example?: string }) {
         <p className="c-lead">After every session your grade arrives as a stamp on your evaluation sheet, with what to change first and a stronger version of each answer.</p>
       </div>
 
-      <div className="cl-marker"><PicturesReady value={near}><Peg who="priya" size={120} state={stamped ? "idle" : "thinking"} /></PicturesReady></div>
+      <div className="cl-marker"><PicturesReady value={near || calm}><Peg who="priya" size={120} state={stamped ? "idle" : "thinking"} /></PicturesReady></div>
       <div ref={desk} className="cl-desk">
         <div className="c-stage">
           <Nameplate name="Priya Sharma" />

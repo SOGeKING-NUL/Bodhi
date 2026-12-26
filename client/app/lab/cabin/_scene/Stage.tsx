@@ -123,8 +123,7 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onLost, onRest
     camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
     camera.updateMatrixWorld();
 
-    /* Tell the cards that stand beside her where her head is. Only those two cards, only while one of them shows, and only when it has moved a pixel:
-       set on the stage, the properties are inherited, and every element in it is restyled on every frame. */
+    /* Tell the cards that stand beside her where her head is. Only those two cards, only while one of them shows, and only when it has moved a pixel. */
     if (!phone && !still && (shown(progress.current, "hi") > 0 || shown(progress.current, "editor") > 0)) {
       head.set(f.priya.x, f.priya.y + 1.22, f.priya.z).project(camera);
       const ax = Math.round(((head.x + 1) / 2) * width), ay = Math.round(((1 - head.y) / 2) * height);
@@ -132,7 +131,7 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onLost, onRest
         was.ax = ax;
         was.ay = ay;
         cards.current ??= [...(canvas.closest(".cs-stage")?.querySelectorAll<HTMLElement>(".cs-said") ?? [])];
-        for (const card of cards.current) { card.style.setProperty("--ax", String(ax)); card.style.setProperty("--ay", String(ay)); }
+        for (const card of cards.current) { card.style.setProperty("--cs-ax", String(ax)); card.style.setProperty("--cs-ay", String(ay)); }
       }
     }
 
@@ -154,6 +153,8 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onLost, onRest
 }
 
 const FX = effects();
+/** Nothing in the scene can be pressed. Fiber's own handlers would read where the pointer is on every turn of the wheel, and to answer the page has to be laid out there and then. */
+const DEAF = () => ({ enabled: false, priority: 0 });
 
 /** Builds every shader the room uses before anything is drawn, all together and, where the browser can, off the main thread. The poster is still up. */
 function Shaders({ done }: { done: () => void }) {
@@ -199,7 +200,7 @@ function Live(props: StageProps) {
   const { dpr, shadow, soft } = steps[Math.min(step, steps.length - 1)], size = FX.shadow ? shadow : 0;
   if (!idle) return null;
   return (
-    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop={built ? "demand" : "never"} resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }}
+    <Canvas events={DEAF} flat shadows={size ? "percentage" : false} dpr={[1, dpr]} frameloop={built ? "demand" : "never"} resize={{ scroll: false }} camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }}
       onCreated={({ gl }) => { gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; }} data-tier={step ? `${start.tier}-${step}` : start.tier}>
       {/* the canvas and its graphics context come first, in a task of their own; the room goes into it when it is ready */}
       {made && (
