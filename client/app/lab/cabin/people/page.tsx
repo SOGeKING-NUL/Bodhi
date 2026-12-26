@@ -18,22 +18,24 @@ const POSES = [{ value: "standing", label: "Standing" }, { value: "seated", labe
 const FACES = [{ value: "calm", label: "At rest" }, { value: "speak", label: "Speaking" }, { value: "think", label: "Thinking" }] as const;
 const TURN = Math.PI * 2;
 const CAST: PegId[] = [...INTERVIEWERS, "moderator", ...PEERS];
+/** A woman, a man, a woman, a man: for telling them apart by outline. */
+const LINE_UP: PegId[] = ["priya", "rajesh", "meenakshi", "arjun", "meera", "aarav", "ananya", "kabir", "sana", "dev", "moderator"];
 /** What makes each of them themselves, before the nameplate says so. */
 const WEARS: Record<PegId, string> = {
-  priya: "Rose saree with a zari border, a low bun, a bindi, and a file in the crook of her arm.",
+  priya: "Rose saree with a zari border, a full low bun, jhumkas, gold bangles, a bindi, and a file in the crook of her arm.",
   rajesh: "Teal checked shirt with the sleeves folded, square glasses, a side parting, a pen in the pocket.",
   arjun: "Violet hoodie, hands in the pouch, headphones round his neck, a quiff and a day's stubble.",
-  meenakshi: "Leaf-green handloom saree, a long braid over one shoulder, round glasses, a bindi.",
+  meenakshi: "Leaf-green handloom saree, a long braid over one shoulder, round glasses, ear studs, a bindi.",
   moderator: "Bone kurta under a dark sleeveless jacket, grey hair and moustache, a lanyard, hands behind his back.",
   aarav: "Sky shirt, a backpack with one hand on the strap, hair falling over the forehead.",
   kabir: "Ochre khadi kurta, a full beard, a notebook held to the chest.",
   dev: "Plum checked shirt, curls, both hands in his pockets.",
-  meera: "Rose kurti, a knot of hair on top, a notebook.",
-  ananya: "Teal kurti, a fringe and a bun behind one ear, a backpack.",
-  sana: "Leaf kurti, long open hair, a notebook.",
+  meera: "Rose kurti, a knot of hair on top, ear studs, a thin chain, a notebook.",
+  ananya: "Teal kurti, a fringe and a bun behind one ear, jhumkas, bangles, a backpack.",
+  sana: "Leaf kurti, long open hair over both shoulders, a thin chain, a notebook.",
 };
 const NOT_YET = [
-  "Fingers. A hand is a mitten of clay with a thumb, and the lines between the fingers are paint.",
+  "Fingers. A hand is a mitten of clay with a thumb, and the lines between the fingers are paint. A thin chain at the neck is paint too.",
   "Motion beyond the head. A figure nods, tilts and turns its head; hair and cloth do not move.",
   "Only Priya is drawn live in the opening scene. Everyone else appears as pictures taken from their figurine.",
   "Priya's file when she sits. She holds it standing and it is gone once she is in the chair.",
@@ -172,6 +174,20 @@ export default function People() {
             <div className="pp-small"><TreatmentsSmall who="priya" /></div>
             <figcaption className="c-small c-faint">Left: the same three, turned. Right: the same three at the size of the interviewer shelf, where the eye is a few pixels wide.</figcaption>
           </figure>
+        </section>
+
+        <section className="pp-part" aria-labelledby="pp-outline">
+          <header>
+            <h2 id="pp-outline" className="c-heading">Told apart by outline</h2>
+            <p className="c-muted">
+              The women and the men are built on different bones. She has narrow sloping shoulders, a waist, hips, slim arms and a slim neck, and stands with her weight on one hip;
+              he has broad square shoulders, a straight trunk and a thick neck. The test is the second row: the same eleven filled in black, with no face, colour or cloth to go by.
+              Five are women and six are men.
+            </p>
+          </header>
+          <div className="pp-lineup" role="img" aria-label={`In order: ${LINE_UP.map((id) => PEOPLE[id].first).join(", ")}.`}>{LINE_UP.map((id) => <Peg key={id} who={id} size={120} />)}</div>
+          <div className="pp-lineup pp-outline" role="img" aria-label="The same eleven figures as black outlines.">{LINE_UP.map((id) => <Peg key={id} who={id} size={120} />)}</div>
+          <p className="pp-names" data-n="11" aria-hidden>{LINE_UP.map((id) => <span key={id}>{PEOPLE[id].first}</span>)}</p>
         </section>
 
         <section className="pp-part" aria-labelledby="pp-cast">

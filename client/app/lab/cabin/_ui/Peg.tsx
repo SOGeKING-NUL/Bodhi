@@ -2,7 +2,8 @@ import "./people.css";
 import { picture, type PegId, type PegState } from "./people";
 
 /* A person is a picture of their clay figurine, in the box the old peg stood in: 64 by 104, feet on y = 100, centred
-   on x = 32. The body and the head are two pictures of the same size, so that the head can tilt on the neck. */
+   on x = 32. The body and the head are two pictures of the same size, so that the head can tilt on the neck.
+   The body's picture has its own soft shadow at the feet. */
 /** Where the neck joint is in that box (see `stand` in people/views.ts). The head turns about it. */
 const NECK = { x: 32, y: 29.4 };
 
@@ -10,7 +11,6 @@ const NECK = { x: 32, y: 29.4 };
 export function PegArt({ who, state = "idle", hop }: { who: PegId; state?: PegState; hop?: number }) {
   return (
     <g className="c-peg-art" data-state={state}>
-      <ellipse className="c-fig-shadow" cx="32" cy="100.2" rx="17" ry="2.6" />
       {/* A new key restarts the hop. */}
       <g key={hop} className="c-peg-hop" data-hop={hop ? "" : undefined}>
         <g className="c-peg-bob c-fig">

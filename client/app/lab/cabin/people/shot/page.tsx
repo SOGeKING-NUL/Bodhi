@@ -8,11 +8,39 @@ import { PEOPLE, type PegId } from "../../_ui/people";
 import { DESK, VIEWS, type View, type ViewName } from "../views";
 
 /* One person on a clear ground, in the studio's light: what the pictures in public/people/pic are made from.
+   A body's picture carries its own soft shadow (see `shadow` in views.ts): it is the figure's own outline, blurred, so it is
+   soft at any size and costs the screens that show it nothing.
    ?who=priya&view=stand|desk|top|face  &layer=body|head  &face=calm|speak|think|blink  &nod= &turn= &tilt= (the head)  &yaw= (the figure)
    The page says when it is ready in window.__ready, and window.__shot() returns the picture as a WebP data URL. */
 
 const Stage = dynamic(() => import("../Sheets").then((m) => m.Posed), { ssr: false });
 declare global { interface Window { __ready?: boolean; __shot?: () => string } }
+
+/** Draws the figure's soft shadow, before the figure itself is drawn over it. */
+function shade(c: CanvasRenderingContext2D, figure: HTMLCanvasElement, { w, h, shadow }: View) {
+  const cut = document.createElement("canvas"), k = cut.getContext("2d");
+  if (!k || !shadow) return;
+  cut.width = w; cut.height = h;
+  k.drawImage(figure, 0, 0, w, h);
+  k.globalCompositeOperation = "source-in"; k.fillRect(0, 0, w, h); // the figure as a black shape
+  const line = shadow.line ?? 0;
+  c.save();
+  if (shadow.on === "floor") {
+    // what stands on the floor (shoes, a hem) laid flat on it, falling a little to the right: the light is from the upper left
+    c.filter = "blur(5px)"; c.globalAlpha = 0.46;
+    c.drawImage(cut, 0, line - 84, w, 90, 9, line - 10, w, 17);
+  } else if (shadow.on === "desk") {
+    // the forearms on the desk: only below its far edge, where there is a desk to fall on
+    c.beginPath(); c.rect(0, line, w, h - line); c.clip();
+    c.filter = "blur(5px)"; c.globalAlpha = 0.4;
+    c.drawImage(cut, 5, 8);
+  } else {
+    // seen from above the shadow is all round the figure, so that the picture can be turned to face any way
+    c.filter = "blur(7px)"; c.globalAlpha = 0.42;
+    c.drawImage(cut, 0, 0);
+  }
+  c.restore();
+}
 
 function Shot() {
   const q = useSearchParams(), num = (k: string, d = 0) => Number(q.get(k) ?? d);
@@ -29,6 +57,7 @@ function Shot() {
       const c = out.getContext("2d");
       if (!c) return "";
       c.imageSmoothingQuality = "high";
+      if (view.shadow && q.get("layer") !== "head") shade(c, gl, view);
       c.drawImage(gl, 0, 0, view.w, view.h);
       return out.toDataURL("image/webp", 0.9);
     };

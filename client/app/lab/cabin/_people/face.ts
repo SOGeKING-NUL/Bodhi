@@ -29,6 +29,8 @@ const CELL = 512;
 const W = 0.0265;
 type Pen = CanvasRenderingContext2D;
 const LASH = "#231815", RED = "#B24A5C", BROWN = "#9A5446";
+/** How much larger than the family's eye hers is, and his. The same numbers shape the lids in scripts/people/cast.mjs. */
+const HERS = 1.13, HIS = 0.95;
 
 const upper = (c: Pen) => { c.moveTo(-W, 0); c.quadraticCurveTo(0, 0.0176, W, 0); };
 const almond = (c: Pen) => { c.beginPath(); upper(c); c.quadraticCurveTo(0, -0.0136, -W, 0); c.closePath(); };
@@ -41,10 +43,10 @@ function eye(c: Pen, side: 1 | -1, look: Look, face: Face, how: Treatment) {
   c.scale(side, 1); // +x is now towards the ear
   c.lineCap = c.lineJoin = "round";
 
-  // brows: thick by the nose and fine at the tail, and a little heavier on a man
+  // brows: thick by the nose and fine at the tail. Hers are fine, arched and a little higher over a larger eye; his are heavy, low and nearly straight
   c.save();
-  c.translate(0, (doll ? 0.007 : 0) + (face === "think" ? 0.003 : 0));
-  if (!look.lady) { c.translate(0, 0.034); c.scale(1, 1.25); c.translate(0, -0.034); }
+  c.translate(0, (doll ? 0.007 : 0) + (face === "think" ? 0.003 : 0) + (look.lady ? 0.0024 : -0.0018));
+  c.translate(0, 0.034); c.rotate(look.lady ? 0.05 : -0.06); c.scale(1, look.lady ? 0.84 : 1.28); c.translate(0, -0.034);
   c.fillStyle = blend(look.hair, look.skin, 0.14);
   c.globalAlpha = how === "quiet" ? 0.8 : 0.94;
   c.beginPath(); c.moveTo(-0.0275, 0.0262); c.quadraticCurveTo(-0.0305, 0.03, -0.0265, 0.0338);
@@ -53,6 +55,7 @@ function eye(c: Pen, side: 1 | -1, look: Look, face: Face, how: Treatment) {
   c.restore();
 
   c.rotate(0.07); // the outer corner sits a little higher
+  c.scale(look.lady ? HERS : HIS, look.lady ? HERS : HIS); // as the lids are sculpted: see `eye` in scripts/people/cast.mjs
   if (doll) c.scale(1.3, 1.42);
   if (face === "blink") {
     c.strokeStyle = LASH; c.lineWidth = 0.0026;
@@ -81,7 +84,7 @@ function eye(c: Pen, side: 1 | -1, look: Look, face: Face, how: Treatment) {
   c.restore();
 
   const heavy = look.lady || doll;
-  c.strokeStyle = LASH; c.lineWidth = heavy ? 0.0031 : 0.0022;
+  c.strokeStyle = LASH; c.lineWidth = heavy ? 0.0033 : 0.0019;
   c.beginPath(); upper(c); c.stroke();
   if (heavy) { c.lineWidth = 0.0017; c.beginPath(); c.moveTo(W - 0.001, 0.0004); c.quadraticCurveTo(W + 0.003, 0.001, W + 0.0048, 0.0034); c.stroke(); } // kajal, drawn out a little
   c.globalAlpha = heavy ? 0.42 : 0.3; c.strokeStyle = heavy ? LASH : shade; c.lineWidth = 0.0011;
@@ -96,7 +99,7 @@ function mouth(c: Pen, look: Look, face: Face, how: Treatment) {
   c.save();
   c.translate(0, AT.mouth);
   c.lineCap = c.lineJoin = "round";
-  c.scale(1.16, 1);
+  c.scale(1.16, look.lady ? 1.18 : 0.86); // her lips are fuller, as they are sculpted
   if (open) { c.fillStyle = blend(PAINT.ink, low, 0.22); c.beginPath(); c.ellipse(0, -0.0018, 0.0175, 0.0062, 0, 0, 7); c.fill(); } // mid-word
   c.globalAlpha = how === "quiet" ? 0.72 : 1;
   c.fillStyle = low;

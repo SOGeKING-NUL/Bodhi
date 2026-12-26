@@ -33,6 +33,12 @@
   .pp-names { display: grid; margin: 8px auto 0; text-align: center; font-size: .875rem; line-height: 1.4; color: var(--text-2); }
   .pp-names[data-n="4"] { width: 90.9%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .pp-names[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pp-names[data-n="11"] { grid-template-columns: repeat(11, minmax(0, 1fr)); font-size: .75rem; }
+  /* The line-up, and under it the same people as outlines: filled in, to see whether a woman can be told from a man by shape alone. */
+  .pp-lineup { display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--edge-2); }
+  .pp-lineup + .pp-lineup { margin-top: 28px; }
+  .pp-lineup .c-peg { width: 100%; height: auto; margin-bottom: -3%; }
+  .pp-outline .c-peg { filter: brightness(0); opacity: .86; }
   /* The three treatments are named under their heads: a letter, a name, and the one thing that differs. */
   .pp-treats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 32px; margin-top: 12px; }
   .pp-treats > div { padding-top: 14px; border-top: 2px solid var(--edge); }
@@ -68,9 +74,13 @@
     .pp-part { padding-top: 64px; }
     .pp-ledger { grid-template-columns: minmax(0, 1fr); }
     .pp-names { font-size: .75rem; }
+    .pp-lineup, .pp-names[data-n="11"] { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 12px; }
+    .pp-lineup { border-bottom: 0; }
     .pp-treats { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
     .pp-aside { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
     .pp-cast { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
     .pp-cast .c-peg { width: 96px; height: 156px; }
   }
 }
+/* At night an outline is light on dark. */
+[data-theme="dark"] .t-cabin .pp-outline .c-peg { filter: brightness(0) invert(.84); }

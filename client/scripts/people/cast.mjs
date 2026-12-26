@@ -7,54 +7,57 @@ import { makeSaree } from "./saree.mjs";
 const both = (make) => ({ standing: make("standing"), seated: make("seated") });
 const saree = (id, s) => both((pose) => makeSaree(id, pose, s));
 const body = (id, s) => both((pose) => makeBody(id, pose, s));
-const MEN = { neck: 0.054, jaw: 1.04, chin: 1.08, brow: 0.8, nose: 1.1, lips: 0.85 }, WOMEN = { neck: 0.044, jaw: 0.92, chin: 0.9, brow: 0.3, nose: 0.9 };
+/* The two heads. Hers: a narrow jaw with soft corners, a small chin, round cheeks, a small nose, full lips, larger eyes,
+   a slim neck, almost no brow ridge. His: the opposite of each. A person then varies a little from their own. */
+const WOMEN = { neck: 0.039, jaw: 0.87, corner: 0.55, chin: 0.84, cheek: 1.35, brow: 0.15, nose: 0.8, lips: 1.2, eye: 1.13, earrings: "stud" };
+const MEN = { neck: 0.06, jaw: 1.05, corner: 1.14, chin: 1.12, cheek: 0.7, brow: 1, nose: 1.15, lips: 0.82, eye: 0.95 };
 
-const priyaHead = { ...WOMEN, hair: "bun", near: true };
+const priyaHead = { ...WOMEN, hair: "bun", earrings: "jhumka", near: true };
 export const PEOPLE = {
   priya: {
     head: makeHead("priya-head", priyaHead),
     // the same woman with eyes that are all paint, for the people page to set beside the sculpted ones
     alt: { painted: makeHead("priya-head-painted", { ...priyaHead, lids: false }) },
-    ...saree("priya", { carries: "file", near: true }),
+    ...saree("priya", { carries: "file", bangles: [0, 1], near: true }),
   },
   rajesh: {
-    head: makeHead("rajesh-head", { ...MEN, hair: "side", glasses: "square", near: true, age: 0.3, jaw: 1.06 }),
+    head: makeHead("rajesh-head", { ...MEN, hair: "side", glasses: "square", near: true, age: 0.3, jaw: 1.08 }),
     ...body("rajesh", { build: { ...MAN, belly: 0.35 }, top: "shirt", legs: "trousers", wear: ["pen"], near: true, arms: { standing: ["side", "pocket"], seated: ["desk", "desk"] } }),
   },
   arjun: {
-    head: makeHead("arjun-head", { ...MEN, hair: "quiff", near: true, jaw: 1, chin: 1, brow: 0.6, nose: 1 }),
-    ...body("arjun", { build: { ...MAN, waist: 0.128, chest: 0.154 }, top: "hoodie", legs: "trousers", wear: ["phones"], near: true, arms: { standing: ["pouch", "pouch"], seated: ["desk", "desk"] } }),
+    head: makeHead("arjun-head", { ...MEN, hair: "quiff", near: true, jaw: 1.02, chin: 1.06, brow: 0.8, nose: 1.05 }),
+    ...body("arjun", { build: { ...MAN, waist: 0.138, ribs: 0.158 }, top: "hoodie", legs: "trousers", wear: ["phones"], near: true, arms: { standing: ["pouch", "pouch"], seated: ["desk", "desk"] } }),
   },
   meenakshi: {
-    head: makeHead("meenakshi-head", { ...WOMEN, hair: "braid", glasses: "round", near: true, age: 0.3, jaw: 0.98, nose: 0.98 }),
-    ...saree("meenakshi", { carries: "braid", near: true }),
+    head: makeHead("meenakshi-head", { ...WOMEN, hair: "braid", glasses: "round", near: true, age: 0.3, jaw: 0.9, nose: 0.88, cheek: 1.2 }),
+    ...saree("meenakshi", { carries: "braid", bangles: [0], near: true }),
   },
   moderator: {
-    head: makeHead("moderator-head", { ...MEN, hair: "crop", thin: true, moustache: true, age: 1, brow: 1, nose: 1.2 }),
+    head: makeHead("moderator-head", { ...MEN, hair: "crop", thin: true, moustache: true, age: 1, nose: 1.25 }),
     ...body("moderator", { build: { ...MAN, belly: 0.7 }, top: "kurta", legs: "narrow", wear: ["jacket", "lanyard"], arms: { standing: ["back", "back"], seated: ["lap", "lap"] } }),
   },
   aarav: {
-    head: makeHead("aarav-head", { ...MEN, hair: "mop", jaw: 0.98, brow: 0.55, nose: 1 }),
-    ...body("aarav", { build: { ...MAN, waist: 0.126, chest: 0.152 }, top: "shirt", legs: "trousers", wear: ["pack"], arms: { standing: ["strap", "side"], seated: ["lap", "lap"] } }),
+    head: makeHead("aarav-head", { ...MEN, hair: "mop", jaw: 1, corner: 1.02, brow: 0.75, nose: 1.05 }),
+    ...body("aarav", { build: { ...MAN, waist: 0.136, ribs: 0.156 }, top: "shirt", legs: "trousers", wear: ["pack"], arms: { standing: ["strap", "side"], seated: ["lap", "lap"] } }),
   },
   kabir: {
     head: makeHead("kabir-head", { ...MEN, hair: "crop", beard: true }),
     ...body("kabir", { build: MAN, top: "kurta", legs: "narrow", wear: ["book"], arms: { standing: ["side", "hold"], seated: ["lap", "lap"] } }),
   },
   dev: {
-    head: makeHead("dev-head", { ...MEN, hair: "curls", jaw: 0.98, nose: 1.05 }),
-    ...body("dev", { build: { ...MAN, waist: 0.128, chest: 0.154 }, top: "shirt", legs: "trousers", arms: { standing: ["pocket", "pocket"], seated: ["lap", "lap"] } }),
+    head: makeHead("dev-head", { ...MEN, hair: "curls", jaw: 1.02, nose: 1.1 }),
+    ...body("dev", { build: { ...MAN, waist: 0.138, ribs: 0.158 }, top: "shirt", legs: "trousers", arms: { standing: ["pocket", "pocket"], seated: ["lap", "lap"] } }),
   },
   meera: {
     head: makeHead("meera-head", { ...WOMEN, hair: "topbun" }),
-    ...body("meera", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["book"], arms: { standing: ["side", "hold"], seated: ["lap", "lap"] } }),
+    ...body("meera", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["book"], bangles: [1], chain: 1.09, arms: { standing: ["side", "hold"], seated: ["lap", "lap"] } }),
   },
   ananya: {
-    head: makeHead("ananya-head", { ...WOMEN, hair: "fringe", jaw: 0.96 }),
-    ...body("ananya", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["pack"], arms: { standing: ["side", "strap"], seated: ["lap", "lap"] } }),
+    head: makeHead("ananya-head", { ...WOMEN, hair: "fringe", jaw: 0.9, earrings: "jhumka" }),
+    ...body("ananya", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["pack"], bangles: [0, 1], arms: { standing: ["side", "strap"], seated: ["lap", "lap"] } }),
   },
   sana: {
-    head: makeHead("sana-head", { ...WOMEN, hair: "open", chin: 0.95 }),
-    ...body("sana", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["book"], arms: { standing: ["side", "hold"], seated: ["lap", "lap"] } }),
+    head: makeHead("sana-head", { ...WOMEN, hair: "open", chin: 0.84 }),
+    ...body("sana", { build: WOMAN, top: "kurti", legs: "narrow", wear: ["book"], bangles: [0], chain: 1.09, arms: { standing: ["side", "hold"], seated: ["lap", "lap"] } }),
   },
 };

@@ -1,4 +1,7 @@
 /* One shader for every figurine: painted clay.
+   Depth comes from three things, none of which costs a texture: occlusion baked into every vertex, a fine grain worked
+   out per pixel (it roughens the light as well as the colour, and fades out when the figure is small), and a roughness
+   per material, itself a little uneven: matte clay and cloth, some gloss on hair, more on spectacles, zari and gold.
    Each vertex carries how far it is from up to four materials (aMat) and occlusion plus three pattern weights (aPat).
    The paint is decided per pixel from those, so edges, borders and motifs stay crisp at any distance. */
 
@@ -31,6 +34,8 @@ uniform vec4 uEdged;
 uniform vec4 uSkin;
 uniform vec4 uHair;
 uniform vec4 uShiny;
+uniform vec4 uRough;  // how matte each of the four materials is: 1 is dry clay, 0 is glass
+uniform mat3 normalMatrix;
 uniform float uHands; // 1 on a body: the lines between the fingers are painted where the mesh says a hand is
 uniform float uWeave; // how the cloth is painted: 0 zari and butis, 1 handloom with a plain border, 2 checks, 3 plain, 4 khadi
 uniform vec3 uZari;
@@ -70,7 +75,7 @@ void main() {
   }
   vec3 paint = uPaint[0] * w.x + uPaint[1] * w.y + uPaint[2] * w.z + uPaint[3] * w.w;
   float cloth = dot(w, uCloth), edged = dot(w, uEdged), skin = dot(w, uSkin), hair = dot(w, uHair);
-  float gloss = 1.0 + 2.2 * dot(w, uShiny);
+  float gloss = 1.0 + 1.2 * dot(w, uShiny), metal = 0.0;
   // a pattern is laid flat on whichever way the cloth faces
   vec2 across = abs(vFacing.y) > 0.7 ? vAt.xz : abs(vFacing.x) > abs(vFacing.z) ? vAt.zy : vAt.xy;
 
@@ -98,6 +103,7 @@ void main() {
     vec3 body = mix(paint, woven, 0.16 * near * cloth);
     paint = mix(paint, mix(body, gold, zari), edged);
     gloss += 1.6 * zari * edged * step(uWeave, 0.5);
+    metal = zari * edged * step(uWeave, 0.5);
   }
 
   if (uWeave > 1.5 && uWeave < 2.5) {
@@ -122,6 +128,11 @@ void main() {
     // the lines between the fingers: a mitten of clay, and the painter's brush
     float u = vPat.z * 4.0, on = smoothstep(0.55, 0.9, vPat.w) * step(0.4, u) * step(u, 3.6);
     paint *= 1.0 - 0.34 * under(0.075, abs(fract(u + 0.5) - 0.5)) * on * skin;
+    // a thin chain at the neck: the mesh marks where one may lie (a half in the last weight) and how far from it a point is
+    float zone = 1.0 - smoothstep(0.08, 0.3, abs(vPat.w - 0.5));
+    float link = under(0.026, abs(vPat.y - 0.5)) * zone * skin;
+    paint = mix(paint, uZari * (0.82 + 0.26 * sin(vAt.x * 1100.0)), link);
+    metal = max(metal, link);
   }
 
   if (uFaceOn > 0.5) {
@@ -133,6 +144,14 @@ void main() {
 
   // hand-painted: the colour is never quite even, and the brush ran mostly up and down
   paint *= 0.94 + 0.1 * cloud(vAt * 15.0) + 0.05 * cloud(vAt * vec3(70.0, 10.0, 70.0));
+
+  // roughness, never quite even; and the grain of the clay, which only the matte parts have
+  float rough = mix(clamp(dot(w, uRough) + 0.16 * (cloud(vAt * 48.0) - 0.5), 0.06, 1.0), 0.16, metal);
+  float grain = rough * (1.0 - smoothstep(0.0008, 0.003, length(fwidth(vAt))));
+  vec3 gp = vAt * 430.0;
+  float g0 = cloud(gp);
+  n = normalize(n - normalMatrix * (vec3(cloud(gp + vec3(0.7, 0.0, 0.0)), cloud(gp + vec3(0.0, 0.7, 0.0)), cloud(gp + vec3(0.0, 0.0, 0.7))) - g0) * 0.42 * grain);
+  paint *= 1.0 + (g0 - 0.5) * 0.07 * grain;
 
   vec3 key = vec3(0.0), keyFrom = vec3(0.0, 1.0, 0.0), sky = vec3(0.0);
   #if NUM_DIR_LIGHTS > 0
@@ -149,11 +168,11 @@ void main() {
   vec3 pooled = mix(paint * paint * vec3(1.25, 1.0, 0.92), paint, 0.25 + 0.75 * open);
   vec3 colour = pooled * (key * lit * mix(0.5, 1.0, open) + sky * mix(0.3, 1.0, open)) * RECIPROCAL_PI;
 
-  // a soft enamel sheen: one broad highlight from the key light, and a little sky on the turning edges
+  // the highlight from the key light, tight and bright where the surface is smooth and broad and faint where it is matte; and a little sky on the turning edges
   float facing = max(dot(n, normalize(keyFrom + v)), 0.0);
-  float sheen = (0.5 * pow(facing, 36.0) + 0.1 * pow(facing, 7.0)) * step(0.0, dot(n, keyFrom));
+  float sheen = (mix(1.5, 0.2, rough) * pow(facing, mix(140.0, 14.0, rough)) + 0.08 * pow(facing, 6.0)) * step(0.0, dot(n, keyFrom));
   float rim = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-  colour += (key * sheen * 0.3 * gloss + sky * rim * 0.22) * open * RECIPROCAL_PI;
+  colour += (key * sheen * 0.3 * gloss + sky * rim * mix(0.46, 0.2, rough)) * open * RECIPROCAL_PI;
 
   gl_FragColor = vec4(colour, 1.0);
   #include <colorspace_fragment>

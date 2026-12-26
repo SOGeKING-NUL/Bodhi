@@ -1,13 +1,14 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, MeshLambertMaterial, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type MeshBasicMaterial } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, MeshLambertMaterial, Vector3, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type MeshBasicMaterial } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PAINT, setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
 import { build, footprints, pictures, tint } from "./build";
-import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLASS, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
-import { artTexture, blobTexture, floorTexture, grainTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
+import { effects } from "./quality";
+import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
+import { artTexture, blobTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
 import { frameAt, mix } from "./timeline";
 
 export { LIGHT };
@@ -17,19 +18,45 @@ type Room = ReturnType<typeof setOf>;
    A shader takes a tenth of a second or more to build the first time it is used, and the first picture waits for all of them.
    So the room is drawn by three: every lit surface has a sheet and colours in its corners (plain paint has a white sheet),
    and everything unlit, see-through or not, is drawn as see-through with a sheet (a white one where it has no pattern). */
+const FX = effects();
+/** How polished each kind of surface is: how much of the window, the tube light and the bright room it mirrors. */
+const POLISH: Record<Kind, number> = { paint: 0.07, wood: 0.24, cloth: 0, steel: 0.55, floor: 0.3, glass: 1 };
+const ROOM_LIGHT = { uSky: { value: new Color() }, uGround: { value: new Color() }, uGlow: { value: new Color() }, uGlowFrom: { value: new Vector3(...GLOW_FROM).normalize() } };
+/** Lambert's shader with a sheen added. There is no map of reflections to look up, so the surface mirrors what a room is: bright above, darker below,
+    and brightest towards the window. The sheet doubles as the roughness map: its dark marks (the grain, the scuffs) are the rough places and mirror less. */
+function sheen(this: MeshLambertMaterial, shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }) {
+  Object.assign(shader.uniforms, ROOM_LIGHT, { uPolish: { value: this.userData.polish } });
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uPolish; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uGlow; uniform vec3 uGlowFrom;")
+    .replace("#include <envmap_fragment>", `{
+      vec3 eye = normalize( vViewPosition );
+      vec3 back = ( vec4( reflect( -eye, normal ), 0.0 ) * viewMatrix ).xyz;
+      float polish = uPolish * smoothstep( 0.5, 1.0, sampledDiffuseColor.g );
+      float graze = pow( 1.0 - max( dot( eye, normal ), 0.0 ), 3.0 );
+      vec3 seen = mix( uGround, uSky, smoothstep( -0.15, 0.5, back.y ) );
+      float lobe = pow( max( dot( back, uGlowFrom ), 0.0 ), 3.0 + 40.0 * polish );
+      outgoingLight += polish * ( ( 0.04 + 0.55 * graze ) * seen + lobe * uGlow );
+    }`);
+}
+/** A lit surface: `polish` is how much it mirrors. */
+function skin(map: CanvasTexture, polish: number) {
+  const m = new MeshLambertMaterial({ vertexColors: true, map, color: new Color().setScalar(map.userData.gain as number) });
+  m.userData.polish = polish;
+  if (FX.rough) m.onBeforeCompile = sheen;
+  return m;
+}
 let skins: (Record<Kind, MeshLambertMaterial> & { plain: CanvasTexture }) | undefined;
 const redraw = new Set<() => void>();
 function surfaces() {
   if (skins) return skins;
-  const skin = (map: CanvasTexture) => new MeshLambertMaterial({ vertexColors: true, map, color: new Color().setScalar(map.userData.gain as number) });
-  const floor = floorTexture(() => { skins?.floor.color.setScalar(floor.userData.gain as number); redraw.forEach((wake) => wake()); });
-  const plain = plainTexture();
-  return (skins = { plain, paint: skin(plain), wood: skin(grainTexture()), cloth: skin(weaveTexture()), steel: skin(sheenTexture()), floor: skin(floor) });
+  const plain = plainTexture(), sheet = (make: () => CanvasTexture) => (FX.noise ? make() : plain), grain = sheet(grainTexture);
+  const floor = FX.noise ? floorTexture(() => { skins?.floor.color.setScalar(floor.userData.gain as number); redraw.forEach((wake) => wake()); }) : plain;
+  return (skins = { plain, paint: skin(sheet(mottleTexture), POLISH.paint), wood: skin(grain, POLISH.wood), cloth: skin(sheet(weaveTexture), 0), steel: skin(sheet(sheenTexture), POLISH.steel), floor: skin(floor, POLISH.floor), glass: skin(grain, POLISH.glass) });
 }
 
 /** Parts of set.ts as a handful of meshes: one for each kind of surface. */
-export function Parts({ parts, shadows, set }: { parts: Part[]; shadows: boolean; set: Room }) {
-  const built = useMemo(() => build(parts), [parts]);
+export function Parts({ parts, shadows, set, shaded }: { parts: Part[]; shadows: boolean; set: Room; shaded?: boolean }) {
+  const built = useMemo(() => build(parts, shaded && FX.ao), [parts, shaded]);
   const skin = surfaces();
   useLayoutEffect(() => tint(built, { ...PAINT, ...set }), [built, set]);
   useEffect(() => () => built.forEach((b) => b.geometry.dispose()), [built]);
@@ -102,7 +129,9 @@ function usePalette() {
   }, () => lab()?.dataset.palette ?? "", () => "");
 }
 
-export function Cabin({ progress, still, shadows, theme }: { progress: { current: number }; still?: boolean; shadows: boolean; theme: Theme }) {
+/** `shadow` is the size of the key light's shadow map (0: it casts none, and the soft shadows painted on the floor stand alone); `soft` is how far its edge is blurred. */
+export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { progress: { current: number }; still?: boolean; shadow: number; soft?: number; theme: Theme }) {
+  const shadows = shadow > 0;
   usePalette(); // setOf reads the option off the page: this only makes the room paint itself again when it changes
   const SET = setOf(theme), light = LIGHT[theme];
   const invalidate = useThree((s) => s.invalidate), canvas = useThree((s) => s.gl.domElement), width = useThree((s) => s.size.width);
@@ -129,11 +158,25 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
   useEffect(() => { redraw.add(invalidate); return () => { redraw.delete(invalidate); }; }, [invalidate]);
   const [cool, warm, bulbOff, bulbOn] = useMemo(() => [LIGHT[theme].cool, LIGHT[theme].warm, SET.metalDark, SET.lampHot].map((c) => new Color(c)), [theme, SET]);
   const plain = surfaces().plain;
-  const cone = useMemo(() => new MeshLambertMaterial({ vertexColors: true, map: plain }), [plain]);
+  const cone = useMemo(() => skin(plain, 0.3), [plain]);
+  // what the polished surfaces mirror changes with the time of day
+  useLayoutEffect(() => {
+    ROOM_LIGHT.uSky.value.set(light.over).multiplyScalar(0.9);
+    ROOM_LIGHT.uGround.value.set(light.under).multiplyScalar(0.35);
+    ROOM_LIGHT.uGlow.value.set(theme === "dark" ? SET.tube : light.over).multiplyScalar(light.glow);
+  }, [light, theme, SET]);
   useEffect(() => () => cone.dispose(), [cone]);
   useLayoutEffect(() => { cone.color.set(SET.shade); }, [cone, SET]);
 
   const key = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
+  // a shadow map of another size: the old one is thrown away and the next frame draws the new one
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const lit = key.current?.shadow;
+    if (lit?.map) { lit.map.dispose(); lit.map = null; }
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [shadow, gl, invalidate]);
   const door = useRef<Group>(null), wedge = useRef<MeshBasicMaterial>(null);
   const priya = useRef<Group>(null), sway = useRef<Group>(null), weight = useRef<Group>(null), figure = useRef<FigurineHandle>(null);
   const herShade = useRef<Group>(null), herChair = useRef<Group>(null), yourChair = useRef<Group>(null);
@@ -182,11 +225,11 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
   return (
     <>
       <hemisphereLight ref={sky} args={[light.over, light.under, 1]} />
-      <directionalLight ref={key} position={[KEY_FROM[0], KEY_FROM[1], KEY_FROM[2]]} castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03}>
+      <directionalLight ref={key} position={[KEY_FROM[0], KEY_FROM[1], KEY_FROM[2]]} castShadow={shadows} shadow-mapSize={[shadow || 512, shadow || 512]} shadow-radius={blur} shadow-bias={-0.0004} shadow-normalBias={0.03}>
         <orthographicCamera attach="shadow-camera" args={[-5, 5, 5, -5, 1, 20]} />
       </directionalLight>
 
-      <Parts parts={STILL} shadows={shadows} set={SET} />
+      <Parts parts={STILL} shadows={shadows} set={SET} shaded />
       <Shade geometry={SHADE.room} map={soft.blob} opacity={light.blob} />
       {art && <mesh geometry={PICTURES} renderOrder={4} receiveShadow={shadows}><meshLambertMaterial map={art.sheet} transparent depthWrite={false} /></mesh>}
 
@@ -235,12 +278,6 @@ export function Cabin({ progress, still, shadows, theme }: { progress: { current
           )}
         </group>
       </group>
-
-      {/* the sheet of glass on the desk */}
-      <mesh position={[0, (GLASS.min[1] + GLASS.max[1]) / 2, 0]} renderOrder={3}>
-        <boxGeometry args={[GLASS.max[0] - GLASS.min[0], GLASS.max[1] - GLASS.min[1], GLASS.max[2] - GLASS.min[2]]} />
-        <meshBasicMaterial map={plain} color={SET.glass} transparent opacity={0.34} depthWrite={false} />
-      </mesh>
 
       {/* the lamp's shade and bulb, and its light on the desk */}
       <group position={[LAMP_AT[0], LAMP_AT[1], LAMP_AT[2]]} rotation={[0, LAMP_TURN, 0]}>

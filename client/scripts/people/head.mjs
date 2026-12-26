@@ -1,5 +1,8 @@
 // One head for the whole cast, so that they are a family: the same skull and the same places for the eyes, nose and
 // mouth, with the build, the age, the hair and what is worn on the face changed per person.
+// A woman's head and a man's are different skulls, not one head in two wigs: hers has a narrow jaw with soft corners, a
+// small chin, round cheeks, a small nose, full lips, larger eyes and a slim neck; his has a heavy brow, a broad square
+// jaw, a bigger nose and a thick neck. See WOMEN and MEN in cast.mjs.
 // An adult's head, not a doll's: eyes at mid-height under a brow ridge, lids that lie over the eye, a nose with a
 // bridge, two lips, cheekbones and a jaw. The neck joint is the origin, so the head can turn, tilt and nod on it.
 // Only colour is painted at runtime (iris, lash line, brows, lips); where it goes is in landmarks.json.
@@ -18,9 +21,9 @@ const [EX, EY] = F.eye;
 function base(x, y, z, s) {
   let d = ellipsoid(x, y - 0.25, z + 0.014, 0.129, 0.138, 0.15);
   d = smin(d, ellipsoid(x, y - 0.165, z - 0.024, 0.104 * s.jaw, 0.128, 0.108), 0.06);
-  d = smin(d, ellipsoid(abs(x) - 0.06 * s.jaw, y - 0.102, z - 0.006, 0.034 * s.jaw, 0.038, 0.05), 0.05);
-  d = smin(d, ellipsoid(abs(x) - 0.046, y - 0.136, z - 0.064, 0.034, 0.042, 0.04), 0.05 * s.cheek); // the soft of the cheek
-  d = smin(d, ellipsoid(x, y - 0.064, z - 0.078, 0.04 * s.chin, 0.03, 0.034), 0.045);
+  d = smin(d, ellipsoid(abs(x) - 0.06 * s.jaw, y - 0.102, z - 0.006, 0.034 * s.jaw * s.corner, 0.038 * s.corner, 0.05), 0.05); // the corner of the jaw: square on him, soft on her
+  d = smin(d, ellipsoid(abs(x) - 0.046, y - 0.136, z - 0.064, 0.03 + 0.004 * s.cheek, 0.038 + 0.004 * s.cheek, 0.036 + 0.004 * s.cheek), 0.05 * s.cheek); // the soft of the cheek
+  d = smin(d, ellipsoid(x, y - 0.064, z - 0.078, 0.04 * s.chin, 0.026 + 0.004 * s.chin, 0.034), 0.045);
   return smin(d, roundCone(x, y, z, 0, -0.02, 0, 0, 0.1, -0.004, s.neck, s.neck), 0.03);
 }
 /** How far forward the bare skull comes at a point of the face. Features are set on it, not at fixed depths. */
@@ -34,21 +37,22 @@ function front(s, x, y) {
 function skullOf(s) {
   const ze = front(s, EX, EY), zb = front(s, 0, F.brow), bend = (zb - front(s, 0.09, F.brow)) / 0.0081; // the brow follows the skull round
   const zn = front(s, 0, 0.228), zt = front(s, 0, F.nose), zm = front(s, 0, F.mouth), zc = front(s, 0.07, 0.176);
-  const N = s.nose, L = s.lips, old = s.age;
+  const N = s.nose, L = s.lips, old = s.age, K = s.eye;
   return (x, y, z) => {
     const ax = abs(x);
     let d = base(x, y, z, s);
     d = smin(d, ellipsoid(ax - 0.07, y - 0.176, z - (zc - 0.022), 0.034, 0.026, 0.03), 0.04); // cheekbones
     d = smin(d, ellipsoid(ax - 0.044, y - F.brow - 0.003, z - (zb - bend * ax * ax - 0.009), 0.05, 0.0115, 0.004 + 0.016 * s.brow), 0.026); // the brow ridge
 
-    const ex = ax - EX, ey = y - EY - 0.07 * (ax - EX); // the outer corner sits a little higher
+    // the eye, K times the size of the family's (hers is larger): measured in its own units, about its own middle
+    const ex = (ax - EX) / K, ey = (y - EY) / K - 0.07 * ex, ez = (z - ze) / K; // the outer corner sits a little higher
     if (s.lids) {
-      d = carve(d, ellipsoid(ex + 0.002, ey - 0.001, z - (ze + 0.018), 0.039, 0.023, 0.026), 0.02); // the socket under the brow
-      d = smin(d, ellipsoid(ex, ey, z - (ze - 0.022), 0.03, 0.0185, 0.022), 0.006); // the eye, shut in its lids
-      const above = ey - 0.0088 + 12.5 * ex * ex; // the upper lid lies over it and stops at the lash line
-      d = smin(d, smax(ellipsoid(ex, ey, z - (ze - 0.022), 0.0325, 0.021, 0.0248), -above, 0.003), 0.002);
-      d = smin(d, ellipsoid(ex, ey + 0.0135 + 0.002 * old, z - (ze - 0.0125), 0.024, 0.005 + 0.003 * old, 0.009), 0.014); // the lower lid, a soft roll
-    } else d = carve(d, ellipsoid(ex, ey, z - (ze + 0.021), 0.04, 0.027, 0.026), 0.03); // only a shallow hollow: this eye is all paint
+      d = carve(d, K * ellipsoid(ex + 0.002, ey - 0.001, ez - 0.018, 0.039, 0.023, 0.026), 0.02); // the socket under the brow
+      d = smin(d, K * ellipsoid(ex, ey, ez + 0.022, 0.03, 0.0185, 0.022), 0.006); // the eye, shut in its lids
+      const above = K * (ey - 0.0088 + 12.5 * ex * ex); // the upper lid lies over it and stops at the lash line
+      d = smin(d, smax(K * ellipsoid(ex, ey, ez + 0.022, 0.0325, 0.021, 0.0248), -above, 0.003), 0.002);
+      d = smin(d, K * ellipsoid(ex, ey + 0.0135 + 0.002 * old, ez + 0.0125, 0.024, 0.005 + 0.003 * old, 0.009), 0.014); // the lower lid, a soft roll
+    } else d = carve(d, K * ellipsoid(ex, ey, ez - 0.021, 0.04, 0.027, 0.026), 0.03); // only a shallow hollow: this eye is all paint
 
     d = smin(d, roundCone(x, y, z, 0, 0.226, zn - 0.006, 0, F.nose + 0.006, zt + 0.015 * N, 0.009, 0.012 * N), 0.022); // the bridge
     d = smin(d, ellipsoid(x, y - F.nose, z - (zt + 0.0145 * N), 0.0145 * N, 0.0125, 0.0135), 0.012); // the tip
@@ -83,11 +87,14 @@ const dome = (x, y, z) => smin(ellipsoid(x, y - 0.25, z + 0.014, 0.129, 0.138, 0
 
 /** The face and the ears, which hair leaves clear: under a hairline that is highest in the middle (`line`) and comes down
     at the temples, hair lies only behind a line just in front of the ear; and from the top of the ear down, only behind the ear. */
-const clear = (x, y, z, line, temple = 0) => min(max(y - line + 4.2 * x * x, 0.024 + temple + 0.55 * max(y - 0.225, 0) - z), max(y - 0.226, -0.044 - z));
-/** A cap of hair: `thick` over the skull, the hairline at `line` on the forehead, down to `nape` at the back. */
-function cap(x, y, z, { thick, line, nape, temple = 0 }) {
-  return smax(carve(dome(x, y, z) - thick, clear(x, y, z, line, temple), 0.022), nape - y, 0.02);
+const clear = (x, y, z, line, temple = 0, ear = 0.226) => min(max(y - line + 4.2 * x * x, 0.024 + temple + 0.55 * max(y - 0.225, 0) - z), max(y - ear, -0.044 - z));
+/** A cap of hair: `thick` over the skull, the hairline at `line` on the forehead, down to `nape` at the back. `ear` is how far down the ear it comes. */
+function cap(x, y, z, { thick, line, nape, temple = 0, ear }) {
+  return smax(carve(dome(x, y, z) - thick, clear(x, y, z, line, temple, ear), 0.022), nape - y, 0.02);
 }
+/** A woman's hair has body: thicker over the crown and fullest at the sides, where it covers the top of the ear. */
+const full = (x, y, base) => base + 0.007 * smooth(0.27, 0.36, y) * smooth(0.005, 0.05, abs(x)) + 0.012 * smooth(0.34, 0.24, y) * smooth(0.06, 0.11, abs(x));
+const HERS = { temple: 0.012, ear: 0.198 };
 /** A coil of hair (a flattened ring with a knot in the middle), leaning back by `tip`. Returns the distance and the angle along the coil. */
 function coil(x, y, z, [cx, cy, cz], tip, size) {
   const by = y - cy, bz = z - cz, c = cos(tip), s = sin(tip), px = x - cx, py = c * by - s * bz, pz = (s * by + c * bz) / 0.82;
@@ -103,36 +110,38 @@ const fallen = (x, y, z) => 64 * z + 24 * x;
 /** Strands that run from the forehead back over the crown. */
 const swept = (x, y, z) => 70 * x + 26 * z;
 
-const LOW = [0, 0.085, -0.148], TOP = [0, 0.41, -0.055], SIDE = [0.098, 0.105, -0.105];
+const LOW = [-0.052, 0.078, -0.138], TOP = [0, 0.415, -0.05], SIDE = [0.104, 0.1, -0.1];
 /** Each style is [form(x, y, z), comb(x, y, z) or null]. The comb gives an angle that stays the same along a strand. */
 const HAIR = {
-  // parted in the middle, combed back and coiled low on the neck
+  // parted in the middle, combed back with some body, and coiled into a full bun low on the neck, a little to one side so that it shows from the front
   bun: [(x, y, z) => {
-    const d = cap(x, y, z, { thick: 0.016 + 0.006 * smooth(0.29, 0.38, y) * smooth(0.005, 0.05, abs(x)), line: 0.302, nape: 0.085 });
-    return smin(carve(d, parting(x, y, z, 0), 0.012), coil(x, y, z, LOW, 0.42, 0.72)[0], 0.022);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, LOW, 0.42, 0.72); return d < 0.004 ? a : round(LOW)(x, y, z); }],
+    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.017), line: 0.3, nape: 0.085 });
+    return smin(carve(d, parting(x, y, z, 0), 0.012), coil(x, y, z, LOW, 0.42, 0.92)[0], 0.026);
+  }, (x, y, z) => { const [d, a] = coil(x, y, z, LOW, 0.42, 0.92); return d < 0.004 ? a : round(LOW)(x, y, z); }],
   // the same, drawn back to the nape where a braid begins (the braid itself lies on the body)
   braid: [(x, y, z) => {
-    const d = cap(x, y, z, { thick: 0.016 + 0.006 * smooth(0.29, 0.38, y) * smooth(0.005, 0.05, abs(x)), line: 0.304, nape: 0.075 });
-    return smin(carve(d, parting(x, y, z, 0), 0.012), ellipsoid(x - 0.02, y - 0.085, z + 0.128, 0.045, 0.04, 0.035), 0.03);
+    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.017), line: 0.302, nape: 0.075 });
+    return smin(carve(d, parting(x, y, z, 0), 0.012), ellipsoid(x + 0.02, y - 0.085, z + 0.128, 0.05, 0.042, 0.036), 0.03);
   }, round([0, 0.08, -0.14])],
-  // a knot on top of the head
+  // a full knot on top of the head
   topbun: [(x, y, z) => {
-    const d = cap(x, y, z, { thick: 0.012, line: 0.316, nape: 0.1 });
-    return smin(d, coil(x, y, z, TOP, -1.2, 0.8)[0], 0.02);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, TOP, -1.2, 0.8); return d < 0.004 ? a : 12 * atan2(z - TOP[2], TOP[1] - y); }],
+    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.014), line: 0.31, nape: 0.1 });
+    return smin(d, coil(x, y, z, TOP, -1.2, 0.95)[0], 0.022);
+  }, (x, y, z) => { const [d, a] = coil(x, y, z, TOP, -1.2, 0.95); return d < 0.004 ? a : 12 * atan2(z - TOP[2], TOP[1] - y); }],
   // a fringe cut straight across the brows, and a bun behind one ear
   fringe: [(x, y, z) => {
-    let d = cap(x, y, z, { thick: 0.014, line: 0.33, nape: 0.095 });
-    d = smin(d, smax(dome(x, y, z) - 0.017, max(0.262 + 0.05 * abs(x) - y, 0.03 - z), 0.008), 0.012);
-    return smin(d, coil(x, y, z, SIDE, 0.3, 0.62)[0], 0.02);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, SIDE, 0.3, 0.62); return d < 0.004 ? a : fallen(x, y, z); }],
-  // long and open, tucked behind the ears, down to the shoulder blades
+    let d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.015), line: 0.33, nape: 0.095 });
+    d = smin(d, smax(dome(x, y, z) - 0.018, max(0.262 + 0.05 * abs(x) - y, 0.03 - z), 0.008), 0.012);
+    return smin(d, coil(x, y, z, SIDE, 0.3, 0.74)[0], 0.022);
+  }, (x, y, z) => { const [d, a] = coil(x, y, z, SIDE, 0.3, 0.74); return d < 0.004 ? a : fallen(x, y, z); }],
+  // long and open: down to the shoulder blades behind, and a lock over the front of each shoulder
   open: [(x, y, z) => {
-    let d = cap(x, y, z, { thick: 0.017 + 0.006 * smooth(0.29, 0.38, y) * smooth(0.005, 0.05, abs(x)), line: 0.304, nape: 0.06 });
+    let d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.018), line: 0.302, nape: 0.06 });
     d = carve(d, parting(x, y, z, 0.012), 0.012);
-    const w = 0.118 + 0.02 * smooth(0.1, -0.2, y), fall = ellipsoid(x, (y + 0.02) * 0.62, z + 0.098 - 0.06 * smooth(0.12, -0.2, y), w, 0.16, 0.05);
-    return smin(d, fall - 0.004 * cos(x * 95) * smooth(0.14, 0, y), 0.03);
+    const w = 0.122 + 0.02 * smooth(0.1, -0.2, y), fall = ellipsoid(x, (y + 0.02) * 0.62, z + 0.098 - 0.06 * smooth(0.12, -0.2, y), w, 0.16, 0.05);
+    d = smin(d, fall - 0.004 * cos(x * 95) * smooth(0.14, 0, y), 0.03);
+    const ax = abs(x), lock = smin(roundCone(ax, y, z, 0.128, 0.19, -0.03, 0.124, 0.03, 0.02, 0.03, 0.03), roundCone(ax, y, z, 0.124, 0.03, 0.02, 0.1, -0.15, 0.1, 0.03, 0.02), 0.03);
+    return smin(d, lock - 0.003 * cos(z * 110 + ax * 60) * smooth(0.16, 0.05, y), 0.028);
   }, fallen],
   // a man's short hair with a side parting
   side: [(x, y, z) => {
@@ -190,9 +199,15 @@ function frames(x, y, z, kind, ze, zn) {
   return min(d, capsule(ax, y, z, 0.081, EY + 0.006, ze + 0.001, 0.133, EY + 0.014, -0.012, 0.0032));
 }
 
-const BUILD = { jaw: 1, chin: 1, cheek: 1, brow: 0.5, nose: 1, lips: 1, age: 0, lids: true, neck: 0.049 };
+/** A drop at the lobe of each ear: a stud, or a stud with a small bell under it (a jhumka). */
+function earrings(x, y, z, kind) {
+  const ax = abs(x) - 0.133, d = sphere(ax, y - 0.166, z + 0.004, 0.0085);
+  return kind === "jhumka" ? smin(d, ellipsoid(ax, y - 0.148, z + 0.004, 0.0105, 0.0115, 0.0105), 0.006) : d;
+}
 
-/** A head recipe. `s` is { hair, glasses?, beard?, moustache?, thin?, near?, ...BUILD }; `near` is for people seen close. */
+const BUILD = { jaw: 1, chin: 1, corner: 1, cheek: 1, brow: 0.5, nose: 1, lips: 1, eye: 1, age: 0, lids: true, neck: 0.049 };
+
+/** A head recipe. `s` is { hair, glasses?, beard?, moustache?, earrings?, thin?, near?, ...BUILD }; `near` is for people seen close. */
 export function makeHead(name, spec) {
   const s = { ...BUILD, ...spec }, skull = skullOf(s), [form, comb] = HAIR[s.hair];
   const ze = front(s, EX, EY), zn = front(s, 0, 0.228), zm = front(s, 0, F.mouth);
@@ -203,17 +218,17 @@ export function makeHead(name, spec) {
     max: [0.2, 0.5, 0.2],
     cell,
     fine: [{ min: [-0.08, 0.098, 0.075], max: [0.08, 0.258, 0.2], cell: s.near ? 0.0052 : 0.006 }],
-    mats: ["skin", "hair", "frames", "none"],
+    mats: ["skin", "hair", "frames", "gold"],
     parts(x, y, z, out) {
       const k = 0.0014 * noise(x * 13, y * 13 + 5, z * 13); // pressed by fingers, never quite even
       const skin = skull(x, y, z);
       out[0] = skin + k;
       out[1] = min(form(x, y, z, s), whiskers(x, y, z, skin, s, zm)) + k;
       out[2] = s.glasses ? frames(x, y, z, s.glasses, ze, zn) : 1;
-      out[3] = 1;
+      out[3] = s.earrings ? earrings(x, y, z, s.earrings) : 1;
       return out;
     },
-    join: (o) => smin(smin(o[0], o[1], 0.006), o[2], 0.0015),
+    join: (o) => smin(smin(smin(o[0], o[1], 0.006), o[2], 0.0015), o[3], 0.003),
     /** [unused, then the comb angle as a cosine and a sine, so the shader can paint strands across any seam; both a half where hair is not combed] */
     extra(x, y, z) {
       if (!comb) return [0, 0.5, 0.5];

@@ -161,7 +161,7 @@ const TOPS = {
   shirt: { thick: 0.011, hem: 0.76, flare: 0.004, reach: 0, sleeve: 0.92, roll: 0.007, neck: 0.056, neckAt: 1.168, collar: "points" },
   hoodie: { thick: 0.02, hem: 0.74, flare: 0.006, reach: 0, sleeve: 1.93, roll: 0.006, neck: 0.078, neckAt: 1.158, collar: "hood" },
   kurta: { thick: 0.012, hem: 0.44, flare: 0.022, reach: 0.36, sleeve: 1.9, roll: 0, neck: 0.062, neckAt: 1.158, collar: "band" },
-  kurti: { thick: 0.01, hem: 0.5, flare: 0.04, reach: 0.3, sleeve: 1.5, roll: 0, neck: 0.07, neckAt: 1.15, collar: null },
+  kurti: { thick: 0.01, hem: 0.5, flare: 0.03, reach: 0.3, sleeve: 1.5, roll: 0, neck: 0.07, neckAt: 1.15, collar: null },
 };
 
 /**

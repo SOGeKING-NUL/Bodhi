@@ -42,6 +42,21 @@ function surface(w: number, h: number, draw: Draw) {
 /** Plain paint, and anything else with no pattern. It has a sheet all the same, so that every surface is drawn by one shader. */
 export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); });
 
+/** Paint: the faint unevenness of a wall painted by hand, large and soft, with a little grain in it. Three sizes of noise, each joining up at its edges. */
+export const mottleTexture = () => surface(128, 128, (c, w) => {
+  const rnd = dice(11), img = c.createImageData(w, w), ease = (t: number) => t * t * (3 - 2 * t);
+  const fields = [[4, 0.5], [9, 0.3], [32, 0.2]].map(([n, weight]) => ({ n, weight, at: Array.from({ length: n * n }, rnd) }));
+  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    let v = 0;
+    for (const { n, weight, at } of fields) {
+      const fx = (x / w) * n, fy = (y / w) * n, i = Math.floor(fx), j = Math.floor(fy), u = ease(fx - i), t = ease(fy - j), p = (a: number, b: number) => at[(b % n) * n + (a % n)];
+      v += weight * ((p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - t) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * t);
+    }
+    img.data.set([255 * (0.9 + 0.1 * v), 255 * (0.9 + 0.1 * v), 255 * (0.9 + 0.1 * v), 255], (y * w + x) * 4);
+  }
+  c.putImageData(img, 0, 0);
+});
+
 /** Wood: grain running along the sheet, some of it fine, a few dark streaks. Every line is drawn three times so the sheet joins up. */
 export const grainTexture = () => surface(512, 128, (c, w, h) => {
   const rnd = dice(7);
@@ -78,6 +93,9 @@ export const sheenTexture = () => surface(256, 16, (c, w, h) => {
   for (const [at, v] of [[0, 0.82], [0.2, 1], [0.3, 0.95], [0.58, 0.74], [0.8, 0.9], [1, 0.82]]) g.addColorStop(at, grey(v));
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
+  // and the fine lines the roller left in the enamel
+  const rnd = dice(5);
+  for (let i = 0; i < 70; i++) { c.fillStyle = grey(rnd() > 0.5 ? 1 : 0, 0.05 * rnd()); c.fillRect(rnd() * w, 0, 1 + rnd() * 2, h); }
 });
 
 /** The floor is the page's own mosaic (public/tex, drawn by scripts/mosaic.py), with the strips that divide a real one into squares.

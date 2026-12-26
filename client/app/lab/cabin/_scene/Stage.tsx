@@ -1,11 +1,12 @@
 "use client";
 
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Vector3, type PerspectiveCamera } from "three";
 import { Cabin } from "./Cabin";
 import { useTheme } from "../../_theme/useTheme";
 import { MODEL, REACH, see } from "./Poster";
+import { below, effects, startTier, TIERS } from "./quality";
 import { LAPTOP, SCREEN_AT, SCREEN_FACES } from "./set";
 import { frameAt, mix } from "./timeline";
 
@@ -29,12 +30,13 @@ const pos = new Vector3(), look = new Vector3(), to = new Vector3(), head = new 
 /** Between two sizes, so that a zoom feels even all the way. */
 const grow = (a: number, b: number, t: number) => a * (b / a) ** t;
 
-function Rig({ progress, wake, screenRect, still, phone, onDrawn }: StageProps) {
+function Rig({ progress, wake, screenRect, still, phone, onDrawn, onSlow }: StageProps & { onSlow?: () => void }) {
   const invalidate = useThree((s) => s.invalidate);
   const canvas = useThree((s) => s.gl.domElement);
   const onScreen = useRef(true);
   const drawn = useRef(false);
-  const last = useRef({ p: -1, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
+  const last = useRef({ p: -1, cast: NaN, w: 0, h: 0, box: { x: 0, y: 0, w: 0, h: 0 } });
+  const pace = useRef({ frames: 0, spent: 0 });
 
   useEffect(() => {
     if (wake) wake.current = () => invalidate();
@@ -43,11 +45,20 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn }: StageProps) 
     return () => { watch.disconnect(); if (wake) wake.current = () => {}; };
   }, [wake, invalidate, canvas]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     const camera = state.camera as PerspectiveCamera;
     const { width, height } = state.size;
     const f = frameAt(progress.current);
     const was = last.current;
+
+    // Too slow? Forty frames are timed (after a dozen that build shaders, and never across a pause); under thirty a second, the scene is asked to spend less.
+    if (onSlow && !still && delta < 0.25 && ++pace.current.frames > 12) {
+      pace.current.spent += delta;
+      if (pace.current.frames === 52) {
+        if (pace.current.spent / 40 > 1 / 30) onSlow();
+        pace.current = { frames: 0, spent: 0 };
+      }
+    }
 
     if (was.w !== width || was.h !== height) {
       // the poster's own box, so that the 3D picture opens exactly where the drawing is
@@ -57,9 +68,13 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn }: StageProps) 
       was.h = height;
       was.p = -1;
     }
-    // nothing that throws a shadow moves on the clock, so the shadows are only drawn again when the scene has moved on
+    /* The shadow map is drawn once and kept. It is drawn again only on a frame where something that throws a shadow has moved:
+       the door, her, a chair, the laptop. Not when only the camera moves, and never on the clock. */
+    const cast = f.door * 1.1 + f.priya.x * 2.3 + f.priya.y * 3.7 + f.priya.z * 5.3 + f.priya.yaw * 7.1 + f.priya.lean * 1.7 + f.priya.tip * 2.9 + f.priya.squash * 11 + (f.priya.seated ? 37 : 0)
+      + f.herChair * 13 + f.yourChair.x * 17 + f.yourChair.turn * 19 + f.lid * 23 + f.laptopTurn * 29 + f.laptopZ * 31;
     state.gl.shadowMap.autoUpdate = false;
-    state.gl.shadowMap.needsUpdate = was.p !== progress.current;
+    if (was.cast !== cast) state.gl.shadowMap.needsUpdate = true;
+    was.cast = cast;
     was.p = progress.current;
 
     /* The model view. k is the size of the picture (px for a tangent of 1) and (cx, cy) is where the point the camera looks at lands. */
@@ -113,14 +128,21 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn }: StageProps) 
   return null;
 }
 
-/** The WebGL stage. Load it with next/dynamic and ssr: false; the poster stands in until onDrawn. */
+const FX = effects();
+
+/** The WebGL stage. Load it with next/dynamic and ssr: false; the poster stands in until onDrawn.
+    It starts on the tier quality.ts picks for the device and, unless the address fixed one, steps down while frames run slow:
+    first to a smaller shadow and fewer pixels, then to no shadow map at all, and last to one device pixel for each CSS pixel. */
 export default function Stage(props: StageProps) {
-  const shadows = !props.phone;
   const theme = useTheme();
+  const [start] = useState(() => startTier(!!props.phone));
+  const [level, setLevel] = useState({ tier: start.tier, bare: false });
+  const slower = useCallback(() => setLevel((l) => { const next = below(l.tier); return next ? { tier: next, bare: false } : { ...l, bare: true }; }), []);
+  const { dpr, shadow, soft } = TIERS[level.tier], size = FX.shadow ? shadow : 0;
   return (
-    <Canvas flat shadows={shadows} dpr={[1, props.phone ? 1.5 : 1.75]} frameloop="demand" camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }}>
-      <Rig {...props} />
-      <Cabin progress={props.progress} still={props.still} shadows={shadows} theme={theme} />
+    <Canvas flat shadows={size ? "percentage" : false} dpr={[1, level.bare ? 1 : props.phone && level.tier === "low" ? 1.5 : dpr]} frameloop="demand" camera={{ near: 0.1, far: 80 }} gl={{ antialias: true, alpha: true }} data-tier={level.bare ? "bare" : level.tier}>
+      <Rig {...props} onSlow={start.fixed ? undefined : slower} />
+      <Cabin progress={props.progress} still={props.still} shadow={size} soft={soft} theme={theme} />
     </Canvas>
   );
 }
