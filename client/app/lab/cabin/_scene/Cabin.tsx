@@ -7,9 +7,10 @@ import type { Theme } from "../../_theme/useTheme";
 import { Figurine, type FigurineHandle } from "../_people/Figurine";
 import { build, footprints, pictures, tint } from "./build";
 import { effects } from "./quality";
-import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
-import { artTexture, blobTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
-import { frameAt, mix } from "./timeline";
+import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TABLE_PARTS, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
+import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
+import { frameAt, mix, type Frame } from "./timeline";
+import { HER_CHAIR_AT, type Layer } from "./views";
 
 export { LIGHT };
 type Room = ReturnType<typeof setOf>;
@@ -128,8 +129,22 @@ function usePalette() {
   }, () => lab()?.dataset.palette ?? "", () => "");
 }
 
-/** `shadow` is the size of the key light's shadow map (0: it casts none, and the soft shadows painted on the floor stand alone); `soft` is how far its edge is blurred. */
-export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { progress: { current: number }; still?: boolean; shadow: number; soft?: number; theme: Theme }) {
+/** What the polished surfaces mirror changes with the time of day. */
+function useRoomLight(theme: Theme, set: Room) {
+  useLayoutEffect(() => {
+    const light = LIGHT[theme];
+    ROOM_LIGHT.uSky.value.set(light.over).multiplyScalar(0.9);
+    ROOM_LIGHT.uGround.value.set(light.under).multiplyScalar(0.35);
+    ROOM_LIGHT.uGlow.value.set(theme === "dark" ? set.tube : light.over).multiplyScalar(light.glow);
+  }, [theme, set]);
+}
+
+/** The room as the flat scenes' backdrops show it: nobody in, the lamp on, her chair drawn up to the desk; or only the laptop, open, hers or turned to you. */
+const staged = (layer: Layer): Frame => ({ ...frameAt(0), herChair: HER_CHAIR_AT, lid: (LAPTOP.open * Math.PI) / 180, screen: 1, laptopTurn: layer === "yours" ? 0 : Math.PI, laptopZ: LAPTOP.z0 + (layer === "yours" ? LAPTOP.slide : 0) });
+
+/** `shadow` is the size of the key light's shadow map (0: it casts none, and the soft shadows painted on the floor stand alone); `soft` is how far its edge is blurred.
+    With `picture` the scene holds still for a backdrop (see views.ts) and `onArt` says when what is written in the room has been drawn. */
+export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture, onArt }: { progress: { current: number }; still?: boolean; shadow: number; soft?: number; theme: Theme; picture?: Layer; onArt?: () => void }) {
   const shadows = shadow > 0;
   usePalette(); // setOf reads the option off the page: this only makes the room paint itself again when it changes
   const SET = setOf(theme), light = LIGHT[theme];
@@ -142,14 +157,16 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
     const draw = (f: Awaited<ReturnType<typeof pageFonts>>) => {
       if (gone) return;
       const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock");
-      const next = { sheet: artTexture("Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock) : null };
+      // a backdrop has no name on its plate: the scene writes in whoever is sitting there
+      const next = { sheet: artTexture(picture ? "" : "Priya Sharma", f, SET, theme), screen: mock ? screenTexture(mock) : picture === "yours" ? codeTexture(SET) : null };
       made = Object.values(next).filter((t) => t !== null);
       setArt(next);
       invalidate();
+      onArt?.();
     };
     pageFonts().then((f) => ("requestIdleCallback" in window ? requestIdleCallback(() => draw(f), { timeout: 1500 }) : setTimeout(() => draw(f), 250)));
     return () => { gone = true; made.forEach((t) => t.dispose()); };
-  }, [invalidate, theme, SET, canvas, width]); // the screen copies the mock, so it is drawn again when the layout changes
+  }, [invalidate, theme, SET, canvas, width, picture, onArt]); // the screen copies the mock, so it is drawn again when the layout changes
   const soft = useMemo(() => ({ pool: poolTexture(), blob: blobTexture(), sun: sunTexture() }), []);
   const view = useMemo(() => viewTexture(SET, ROOFS, WIDE, TALL, theme === "light"), [SET, theme]);
   useEffect(() => () => Object.values(soft).forEach((t) => t.dispose()), [soft]);
@@ -158,12 +175,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
   const [cool, warm, bulbOff, bulbOn] = useMemo(() => [LIGHT[theme].cool, LIGHT[theme].warm, SET.metalDark, SET.lampHot].map((c) => new Color(c)), [theme, SET]);
   const plain = surfaces().plain;
   const cone = useMemo(() => skin(plain, 0.3), [plain]);
-  // what the polished surfaces mirror changes with the time of day
-  useLayoutEffect(() => {
-    ROOM_LIGHT.uSky.value.set(light.over).multiplyScalar(0.9);
-    ROOM_LIGHT.uGround.value.set(light.under).multiplyScalar(0.35);
-    ROOM_LIGHT.uGlow.value.set(theme === "dark" ? SET.tube : light.over).multiplyScalar(light.glow);
-  }, [light, theme, SET]);
+  useRoomLight(theme, SET);
   useEffect(() => () => cone.dispose(), [cone]);
   useLayoutEffect(() => { cone.color.set(SET.shade); }, [cone, SET]);
 
@@ -179,15 +191,18 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
   const door = useRef<Group>(null), wedge = useRef<MeshBasicMaterial>(null);
   const priya = useRef<Group>(null), sway = useRef<Group>(null), weight = useRef<Group>(null), figure = useRef<FigurineHandle>(null);
   const herShade = useRef<Group>(null), herChair = useRef<Group>(null), yourChair = useRef<Group>(null);
-  const laptop = useRef<Group>(null), lid = useRef<Group>(null), screen = useRef<MeshBasicMaterial>(null);
+  const room = useRef<Group>(null), laptop = useRef<Group>(null), lid = useRef<Group>(null), screen = useRef<MeshBasicMaterial>(null);
   const pool = useRef<MeshBasicMaterial>(null), bulb = useRef<MeshBasicMaterial>(null);
   const lit = useRef<(MeshBasicMaterial | null)[]>([]), warmed = useRef(0);
 
   useFrame(({ clock }) => {
-    const p = progress.current, f = frameAt(p);
+    const p = picture ? 0 : progress.current, f = picture ? staged(picture) : frameAt(p);
     const t = still ? 0 : clock.elapsedTime;
-    if (!key.current || !sky.current || !door.current || !priya.current || !sway.current || !weight.current || !herShade.current || !herChair.current || !yourChair.current || !laptop.current || !lid.current) return;
-    const lamp = mix(light.lit, 1, f.lamp);
+    if (!key.current || !sky.current || !room.current || !door.current || !priya.current || !sway.current || !weight.current || !herShade.current || !herChair.current || !yourChair.current || !laptop.current || !lid.current) return;
+    const lamp = picture ? 1 : mix(light.lit, 1, f.lamp);
+    room.current.visible = picture !== "theirs" && picture !== "yours";
+    laptop.current.visible = picture !== "room";
+    yourChair.current.visible = !picture;
     key.current.color.lerpColors(cool, warm, lamp);
     key.current.intensity = mix(light.key[0], light.key[1], lamp);
     sky.current.intensity = mix(light.sky[0], light.sky[1], lamp);
@@ -197,13 +212,13 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
     // Until the door opens she is behind the wall and is not drawn. She is drawn twice as soon as she has loaded, so her paint is ready when it does.
     const here = weight.current.children.length > 0 && warmed.current < 2;
     if (here) warmed.current++;
-    priya.current.visible = here || p > 0.095;
+    priya.current.visible = !picture && (here || p > 0.095);
     priya.current.position.set(f.priya.x, f.priya.y, f.priya.z);
     priya.current.rotation.y = f.priya.yaw;
     sway.current.rotation.set(f.priya.tip, 0, f.priya.lean);
     weight.current.scale.set(1 / Math.sqrt(f.priya.squash), f.priya.squash, 1 / Math.sqrt(f.priya.squash));
     // her shadow stays on the floor as she hops, and leaves it as she climbs into her chair
-    herShade.current.visible = p > 0.095 && !f.priya.seated && f.priya.z > -ROOM - 0.2;
+    herShade.current.visible = !picture && p > 0.095 && !f.priya.seated && f.priya.z > -ROOM - 0.2;
     herShade.current.position.set(f.priya.x, 0, f.priya.z);
     herShade.current.scale.setScalar(1 - Math.min(0.5, f.priya.y));
     // she nods as she speaks, her mouth moves, and now and then she blinks
@@ -216,7 +231,7 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
     laptop.current.rotation.y = f.laptopTurn;
     lid.current.rotation.x = -f.lid;
     screen.current?.color.setScalar(mix(0.1, 1, f.screen));
-    if (pool.current) pool.current.opacity = light.pool * lamp;
+    if (pool.current) pool.current.opacity = picture ? 0 : light.pool * lamp; // in a backdrop the scene lays the pool on itself, to say who is speaking
     bulb.current?.color.lerpColors(bulbOff, bulbOn, Math.min(1, lamp * 1.6));
     lit.current.forEach((m, i) => { if (m) m.opacity = 0.62 + 0.38 * Math.sin(t * (0.45 + i * 0.22) + i * 2.1); });
   });
@@ -228,41 +243,57 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
         <orthographicCamera attach="shadow-camera" args={[-5, 5, 5, -5, 1, 20]} />
       </directionalLight>
 
-      <Parts parts={STILL} shadows={shadows} set={SET} shaded />
-      <Shade geometry={SHADE.room} map={soft.blob} opacity={light.blob} />
-      {art && <mesh geometry={PICTURES} renderOrder={4} receiveShadow={shadows}><meshLambertMaterial map={art.sheet} transparent depthWrite={false} /></mesh>}
+      <group ref={room}>
+        <Parts parts={STILL} shadows={shadows} set={SET} shaded />
+        <Shade geometry={SHADE.room} map={soft.blob} opacity={light.blob} />
+        {art && <mesh geometry={PICTURES} renderOrder={4} receiveShadow={shadows}><meshLambertMaterial map={art.sheet} transparent depthWrite={false} /></mesh>}
 
-      {/* outside the window, and the windows over there that are lit once the sun has gone */}
-      <group position={[-ROOM - 0.23, (VIEW.y0 + VIEW.y1) / 2, (VIEW.z0 + VIEW.z1) / 2]} rotation={[0, Math.PI / 2, 0]}>
-        <mesh><planeGeometry args={[WIDE, TALL]} /><meshBasicMaterial map={view} transparent /></mesh>
-        {theme !== "light" && LIT.map((g, i) => <mesh key={i} geometry={g} position={[0, 0, 0.004]}><meshBasicMaterial ref={(m) => { lit.current[i] = m; }} map={plain} color={i ? SET.lightCool : SET.lightWarm} transparent /></mesh>)}
-      </group>
-      {light.sun > 0 && <mesh geometry={SUNLIGHT} renderOrder={2}><meshBasicMaterial map={soft.sun} color={SET.sun} transparent opacity={light.sun} blending={AdditiveBlending} depthWrite={false} /></mesh>}
+        {/* outside the window, and the windows over there that are lit once the sun has gone */}
+        <group position={[-ROOM - 0.23, (VIEW.y0 + VIEW.y1) / 2, (VIEW.z0 + VIEW.z1) / 2]} rotation={[0, Math.PI / 2, 0]}>
+          <mesh><planeGeometry args={[WIDE, TALL]} /><meshBasicMaterial map={view} transparent /></mesh>
+          {theme !== "light" && LIT.map((g, i) => <mesh key={i} geometry={g} position={[0, 0, 0.004]}><meshBasicMaterial ref={(m) => { lit.current[i] = m; }} map={plain} color={i ? SET.lightCool : SET.lightWarm} transparent /></mesh>)}
+        </group>
+        {light.sun > 0 && <mesh geometry={SUNLIGHT} renderOrder={2}><meshBasicMaterial map={soft.sun} color={SET.sun} transparent opacity={light.sun} blending={AdditiveBlending} depthWrite={false} /></mesh>}
 
-      {/* the tube light, and at night its glow on the wall */}
-      <mesh position={[-ROOM + 0.066, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.019, 0.019, TUBE.z1 - TUBE.z0, 10]} />
-        <meshBasicMaterial map={plain} color={light.tube ? SET.tube : SET.tin} transparent />
-      </mesh>
-      {light.tube > 0 && (
-        <mesh position={[-ROOM + 0.05, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[0, Math.PI / 2, 0]} renderOrder={5}>
-          <planeGeometry args={[(TUBE.z1 - TUBE.z0) * 1.7, 1]} />
-          <meshBasicMaterial map={soft.pool} color={SET.tube} transparent opacity={0.4 * light.tube} depthWrite={false} blending={AdditiveBlending} />
+        {/* the tube light, and at night its glow on the wall */}
+        <mesh position={[-ROOM + 0.066, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.019, 0.019, TUBE.z1 - TUBE.z0, 10]} />
+          <meshBasicMaterial map={plain} color={light.tube ? SET.tube : SET.tin} transparent />
         </mesh>
-      )}
+        {light.tube > 0 && (
+          <mesh position={[-ROOM + 0.05, TUBE.y, (TUBE.z0 + TUBE.z1) / 2]} rotation={[0, Math.PI / 2, 0]} renderOrder={5}>
+            <planeGeometry args={[(TUBE.z1 - TUBE.z0) * 1.7, 1]} />
+            <meshBasicMaterial map={soft.pool} color={SET.tube} transparent opacity={0.4 * light.tube} depthWrite={false} blending={AdditiveBlending} />
+          </mesh>
+        )}
 
-      {/* door: hinged on its left, a lit corridor behind it, a wedge of that light on the floor */}
-      <mesh position={[(DOOR.x0 + DOOR.x1) / 2, DOOR.h / 2, -ROOM - 0.3]}><planeGeometry args={[DOOR.x1 - DOOR.x0 + 0.6, DOOR.h]} /><meshBasicMaterial map={plain} color={SET.lightWarm} transparent /></mesh>
-      <group ref={door} position={[DOOR.x0, 0, DOOR.z + DOOR.thick / 2]}><Parts parts={DOOR_PARTS} shadows={shadows} set={SET} /></group>
-      <mesh geometry={WEDGE} renderOrder={2}><meshBasicMaterial ref={wedge} map={soft.blob} color={SET.lamp} transparent opacity={0} depthWrite={false} /></mesh>
+        {/* door: hinged on its left, a lit corridor behind it, a wedge of that light on the floor */}
+        <mesh position={[(DOOR.x0 + DOOR.x1) / 2, DOOR.h / 2, -ROOM - 0.3]}><planeGeometry args={[DOOR.x1 - DOOR.x0 + 0.6, DOOR.h]} /><meshBasicMaterial map={plain} color={SET.lightWarm} transparent /></mesh>
+        <group ref={door} position={[DOOR.x0, 0, DOOR.z + DOOR.thick / 2]}><Parts parts={DOOR_PARTS} shadows={shadows} set={SET} /></group>
+        <mesh geometry={WEDGE} renderOrder={2}><meshBasicMaterial ref={wedge} map={soft.blob} color={SET.lamp} transparent opacity={0} depthWrite={false} /></mesh>
 
-      {/* chairs */}
-      <group ref={herChair}><Parts parts={CHAIR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
-      <group ref={yourChair}><Parts parts={VISITOR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
+        {/* chairs */}
+        <group ref={herChair}><Parts parts={CHAIR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
+        <group ref={yourChair}><Parts parts={VISITOR_PARTS} shadows={shadows} set={SET} /><Shade geometry={SHADE.chair} map={soft.blob} opacity={light.blob} /></group>
 
-      {/* Priya */}
-      <group ref={priya}><group ref={sway}><group ref={weight}><Figurine ref={figure} who="priya" shadows={shadows} /></group></group></group>
-      <group ref={herShade}><Shade geometry={SHADE.her} map={soft.blob} opacity={light.blob * 1.2} /></group>
+        {/* Priya */}
+        <group ref={priya}><group ref={sway}><group ref={weight}><Figurine ref={figure} who="priya" shadows={shadows} /></group></group></group>
+        <group ref={herShade}><Shade geometry={SHADE.her} map={soft.blob} opacity={light.blob * 1.2} /></group>
+
+        {/* the lamp's shade and bulb, and its light on the desk */}
+        <group position={[LAMP_AT[0], LAMP_AT[1], LAMP_AT[2]]} rotation={[0, LAMP_TURN, 0]}>
+          <group position={[0, 0.03, 0]} rotation={[0, 0, 0.42]}>
+            <group position={[0, 0.5, 0]} rotation={[0, 0, -1.25]}>
+              <mesh position={[0, -0.05, 0]} geometry={LAMPSHADE} material={cone} castShadow={shadows} receiveShadow={shadows} />
+              <mesh position={[0, -0.07, 0]}><sphereGeometry args={[0.055, 16, 12]} /><meshBasicMaterial ref={bulb} map={plain} transparent /></mesh>
+            </group>
+          </group>
+        </group>
+        <mesh position={[POOL_AT[0], POOL_AT[1], POOL_AT[2]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
+          <circleGeometry args={[0.47, 40]} />
+          <meshBasicMaterial ref={pool} map={soft.pool} color={SET.lamp} transparent opacity={0} depthWrite={false} blending={AdditiveBlending} />
+        </mesh>
+      </group>
 
       {/* laptop: its own +z is the side you type from */}
       <group ref={laptop} position={[LAPTOP.x, DESK_Y, LAPTOP.z0]}>
@@ -277,20 +308,24 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme }: { prog
           )}
         </group>
       </group>
+    </>
+  );
+}
 
-      {/* the lamp's shade and bulb, and its light on the desk */}
-      <group position={[LAMP_AT[0], LAMP_AT[1], LAMP_AT[2]]} rotation={[0, LAMP_TURN, 0]}>
-        <group position={[0, 0.03, 0]} rotation={[0, 0, 0.42]}>
-          <group position={[0, 0.5, 0]} rotation={[0, 0, -1.25]}>
-            <mesh position={[0, -0.05, 0]} geometry={LAMPSHADE} material={cone} castShadow={shadows} receiveShadow={shadows} />
-            <mesh position={[0, -0.07, 0]}><sphereGeometry args={[0.055, 16, 12]} /><meshBasicMaterial ref={bulb} map={plain} transparent /></mesh>
-          </group>
-        </group>
-      </group>
-      <mesh position={[POOL_AT[0], POOL_AT[1], POOL_AT[2]]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={5}>
-        <circleGeometry args={[0.47, 40]} />
-        <meshBasicMaterial ref={pool} map={soft.pool} color={SET.lamp} transparent opacity={0} depthWrite={false} blending={AdditiveBlending} />
-      </mesh>
+/** The discussion's round table from above, for TableScene's backdrop: the table, its five chairs and what is on it, on a clear ground that only catches their shadow. */
+export function RoundTable({ theme }: { theme: Theme }) {
+  usePalette();
+  const SET = setOf(theme), light = LIGHT[theme];
+  useRoomLight(theme, SET);
+  return (
+    <>
+      <hemisphereLight args={[light.over, light.under, light.sky[0]]} />
+      {/* the same light as the cabin's, from higher up: seen from above, a long shadow reads as a low sun */}
+      <directionalLight position={[KEY_FROM[0] * 0.45, KEY_FROM[1] * 1.15, KEY_FROM[2] * 0.45]} color={light.cool} intensity={light.key[0]} castShadow shadow-mapSize={[2048, 2048]} shadow-radius={6} shadow-bias={-0.0004} shadow-normalBias={0.03}>
+        <orthographicCamera attach="shadow-camera" args={[-4, 4, 4, -4, 1, 20]} />
+      </directionalLight>
+      <Parts parts={TABLE_PARTS} shadows set={SET} shaded />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[12, 12]} /><shadowMaterial transparent opacity={0.2} /></mesh>
     </>
   );
 }

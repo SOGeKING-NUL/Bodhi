@@ -354,6 +354,20 @@ export const DOOR_PARTS: Part[] = [
   at([DW / 2, 1.72, DT + 0.009], [0.3, 0.075, 0.003], "metal", { kind: "steel", ease: 0.002, fine: true }),
 ];
 
+/* The discussion's round table, laid out as TableScene lays it out: 127 of its units to the metre, your chair nearest you, the others round from your left. */
+const SEATS = [90, 162, 234, 306, 18].map((deg) => (deg * Math.PI) / 180), TABLE_R = 118 / 127, SEAT_R = 190 / 127, TABLE_Y = 0.75;
+export const TABLE_PARTS: Part[] = [
+  at([0, 0.36, 0], [0.34, 0.72, 0.34], "deskLeg", { ...tube, kind: "wood", fine: true }),
+  at([0, TABLE_Y - 0.05, 0], [TABLE_R * 2 - 0.1, 0.03, TABLE_R * 2 - 0.1], "deskLeg", { ...tube, kind: "wood", fine: true }),
+  at([0, TABLE_Y - 0.02, 0], [TABLE_R * 2, 0.04, TABLE_R * 2], "desk", { ...tube, kind: "wood" }),
+  // a steel tray with the water jug and four tumblers, and a sheet of paper before each chair
+  at([0, TABLE_Y + 0.006, 0], [0.44, 0.012, 0.44], "tin", { ...tube, kind: "steel" }),
+  at([0.02, TABLE_Y + 0.11, -0.02], [0.14, 0.2, 0.14], "tin", { ...tube, kind: "steel", taper: 0.8 }),
+  ...[0.5, 2.1, 3.6, 5.1].map((a) => at([0.02 + Math.cos(a) * 0.15, TABLE_Y + 0.057, -0.02 + Math.sin(a) * 0.15], [0.068, 0.09, 0.068], "tin", { ...tube, kind: "steel", taper: 1.2, fine: true })),
+  ...SEATS.map((a) => at([Math.cos(a) * 0.677, TABLE_Y + 0.001, Math.sin(a) * 0.677], [0.236, 0.002, 0.173], "paper", { turn: [0, -(a + Math.PI / 2), 0], ease: 0, fine: true })),
+  ...SEATS.flatMap((a) => place(VISITOR_PARTS, [Math.cos(a) * SEAT_R, 0, Math.sin(a) * SEAT_R], Math.atan2(-Math.cos(a), -Math.sin(a)))),
+];
+
 /** Where the big things stand, as [x0, z0, x1, z1]: each gets a soft shadow on the floor under it. */
 export const FOOTPRINTS: [number, number, number, number][] = [
   [-1.24, -0.52, 1.24, 0.52],

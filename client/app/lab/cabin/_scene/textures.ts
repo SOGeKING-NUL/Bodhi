@@ -292,6 +292,19 @@ export const artTexture = (name: string, f: Fonts, set: Room, theme: Theme) => p
   });
 });
 
+/** A screen of code, for the picture of the laptop turned to you: lines, two of them marked. */
+export const codeTexture = (set: Room) => paint(320, 200, (c, w, h) => {
+  c.fillStyle = set.screen;
+  c.fillRect(0, 0, w, h);
+  [[20, 0.36], [20, 0.62], [40, 0.4], [40, 0.66], [40, 0.3], [20, 0.5], [40, 0.58], [20, 0.24]].forEach(([x, share], i) => {
+    c.fillStyle = set.codeLine;
+    c.fillRect(x, 24 + i * 21, w * share, 7);
+    if (i === 1 || i === 4) { c.fillStyle = set.lamp; c.fillRect(x + w * share + 10, 24 + i * 21, 34, 7); }
+  });
+  c.fillStyle = set.paperLine;
+  c.fillRect(0, h - 4, w, 4);
+});
+
 /** The laptop screen: the DOM mock that takes over from it, copied word by word from where the browser has put it.
     So the two lie exactly on top of each other when one fades into the other, at any width. A tall mock (phones) is cut off at the bottom. */
 export const screenTexture = (mock: Element) => paint(1600, 1000, (c, w, h) => {

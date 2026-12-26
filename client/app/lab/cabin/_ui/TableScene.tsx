@@ -2,6 +2,7 @@ import { useId } from "react";
 import "./people.css";
 import { SET } from "./paint";
 import { PEOPLE, picture, type PegId } from "./people";
+import { TABLE_VIEW } from "../_scene/views";
 
 const CX = 320, CY = 262, R = 190;
 /* Clockwise from your chair at the bottom: a peer, the moderator, two more peers. */
@@ -47,12 +48,9 @@ export function TableScene({ peers, speaking = null, youLit, present, labels = t
       </defs>
       {(at ?? (youLit && you)) && <circle className="c-scene-spot" cx={(at || you).x} cy={(at || you).y} r="92" fill={`url(#${pool})`} />}
 
-      <circle cx={CX} cy={CY + 8} r="118" fill={SET.deskLeg} />
-      <circle cx={CX} cy={CY} r="118" fill={SET.desk} />
-      {[you, ...others].map((s) => (
-        <rect key={s.deg} x="-15" y="-11" width="30" height="22" rx="2" fill={SET.paper} opacity={s === you && !lit ? 0.35 : 0.92}
-          transform={`translate(${polar(s.deg, 86).x} ${polar(s.deg, 86).y}) rotate(${s.deg + 90})`} />
-      ))}
+      {/* The table, its five chairs and what is on it: a picture of the 3D set from straight above, on a clear ground, so the page's floor is its floor
+          (scripts/room-pictures.mjs; one for each time of day, picked in people.css). */}
+      <foreignObject x={TABLE_VIEW.x} y={TABLE_VIEW.y} width={TABLE_VIEW.w} height={TABLE_VIEW.h}><div className="c-room c-room-table" /></foreignObject>
 
       {/* your chair, outlined in lamp */}
       <g transform={`translate(${you.x} ${you.y})`} fill={SET.lamp} fillOpacity={lit ? 0.22 : 0} stroke="var(--lamp-mark)" strokeWidth="2.5">
@@ -64,8 +62,6 @@ export function TableScene({ peers, speaking = null, youLit, present, labels = t
         const id = who[i], on = speaking === id;
         return (
           <g key={id} transform={`translate(${s.x} ${s.y})`}>
-            <path d="M-38 16 A41 41 0 0 0 38 16" transform={`rotate(${s.deg - 90})`} fill="none" stroke={SET.chair} strokeWidth="9" strokeLinecap="round" />
-            <circle r="33" fill={SET.chairShade} />
             {(!present || present.includes(id)) && (
               <g className="c-peg-art" data-state={on ? "speaking" : "idle"}>
                 {/* turned to face the middle of the table */}

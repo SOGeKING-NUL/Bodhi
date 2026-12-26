@@ -45,6 +45,7 @@ function shade(c: CanvasRenderingContext2D, figure: HTMLCanvasElement, { w, h, s
 function Shot() {
   const q = useSearchParams(), num = (k: string, d = 0) => Number(q.get(k) ?? d);
   const who = (q.get("who") ?? "priya") as PegId, name = (q.get("view") ?? "stand") as ViewName, view: View = VIEWS[name] ?? VIEWS.stand;
+  const layer = (q.get("layer") as "body" | "head" | null) ?? undefined;
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -57,21 +58,21 @@ function Shot() {
       const c = out.getContext("2d");
       if (!c) return "";
       c.imageSmoothingQuality = "high";
-      if (view.shadow && q.get("layer") !== "head") shade(c, gl, view);
+      if (view.shadow && layer !== "head") shade(c, gl, view);
       c.drawImage(gl, 0, 0, view.w, view.h);
       return out.toDataURL("image/webp", 0.9);
     };
     // two frames, so that what is read back is the figure and not the empty stage
     const id = requestAnimationFrame(() => requestAnimationFrame(() => { window.__ready = true; }));
     return () => cancelAnimationFrame(id);
-  }, [ready, view]);
+  }, [ready, view, layer]);
 
   if (!(who in PEOPLE)) return <p>Nobody is called {who}.</p>;
   return (
     <div ref={box} style={{ width: view.w, height: view.h, background: q.get("ground") ?? "transparent" }}>
       <Stage
         who={who} view={view} desk={view.desk ? DESK : undefined} yaw={num("yaw", view.yaw)}
-        layer={(q.get("layer") as "body" | "head" | null) ?? undefined} face={(q.get("face") as Face | null) ?? "calm"} treatment={(q.get("treat") as Treatment | null) ?? undefined}
+        layer={layer} face={(q.get("face") as Face | null) ?? "calm"} treatment={(q.get("treat") as Treatment | null) ?? undefined}
         nod={num("nod")} turn={num("turn")} tilt={num("tilt")} onReady={() => setReady(true)}
       />
     </div>

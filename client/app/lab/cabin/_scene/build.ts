@@ -76,11 +76,11 @@ function nettedBox(h: V3, cell = 0.34): Solid {
 }
 
 const ROUND = new Map<string, BufferGeometry>();
-/** A tube or a dome one unit across and one high, standing on y = -0.5. */
-function round(shape: "tube" | "dome", taper: number) {
-  const key = shape + taper;
+/** A tube or a dome one unit across and one high, standing on y = -0.5. A wide one has more sides, or it shows them. */
+function round(shape: "tube" | "dome", taper: number, wide: boolean) {
+  const key = shape + taper + wide;
   let g = ROUND.get(key);
-  if (!g) ROUND.set(key, (g = shape === "tube" ? new CylinderGeometry(0.5 * Math.min(1, taper), 0.5 * Math.min(1, 1 / taper), 1, 18) : new SphereGeometry(0.5, 16, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1).translate(0, -0.5, 0)));
+  if (!g) ROUND.set(key, (g = shape === "tube" ? new CylinderGeometry(0.5 * Math.min(1, taper), 0.5 * Math.min(1, 1 / taper), 1, wide ? 56 : 18) : new SphereGeometry(0.5, 16, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 2, 1).translate(0, -0.5, 0)));
   return g;
 }
 
@@ -98,11 +98,13 @@ function add(heap: Heap, p: Part) {
     heap.uv.push(u, w);
   };
   if (p.shape) {
-    const g = round(p.shape, p.taper ?? 1), at = g.attributes.position, normal = g.attributes.normal, uv = g.attributes.uv;
+    const g = round(p.shape, p.taper ?? 1, Math.max(size[0], size[2]) > 0.6), at = g.attributes.position, normal = g.attributes.normal, uv = g.attributes.uv;
     for (let i = 0; i < at.count; i++) {
       // a squashed tube: its normals lean the other way
       const n: V3 = [normal.getX(i) / size[0], normal.getY(i) / size[1], normal.getZ(i) / size[2]], l = Math.hypot(...n);
-      put([at.getX(i) * size[0], at.getY(i) * size[1], at.getZ(i) * size[2]], [n[0] / l, n[1] / l, n[2] / l], uv.getX(i) + off, kind === "steel" ? uv.getY(i) : (uv.getY(i) * size[1]) / tv);
+      // on a round top that is not steel the sheet is laid flat, as on a table; round a side it is wrapped
+      const flat = kind !== "steel" && Math.abs(normal.getY(i)) > 0.9;
+      put([at.getX(i) * size[0], at.getY(i) * size[1], at.getZ(i) * size[2]], [n[0] / l, n[1] / l, n[2] / l], flat ? (at.getX(i) * size[0]) / tu + off : uv.getX(i) + off, flat ? (at.getZ(i) * size[2]) / tv : kind === "steel" ? uv.getY(i) : (uv.getY(i) * size[1]) / tv);
     }
     for (let i = 0; i < (g.index?.count ?? 0); i++) heap.index.push(base + (g.index?.getX(i) ?? 0));
   } else {

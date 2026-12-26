@@ -10,7 +10,23 @@
   .c-fig-desk[data-state="thinking"] [data-is="think"] { opacity: 1; }
   /* Speaking: the same head with the mouth open comes and goes over the calm one. */
   .c-fig-desk[data-state="speaking"] [data-is="speak"] { animation: cabin-fig-talk 660ms ease-in-out infinite; }
+
+  /* The room behind the people: pictures of the 3D cabin (made by scripts/room-pictures.mjs, kept in public/room), one for each time of day.
+     They are backgrounds, picked here, so that only the one in use is fetched. */
+  .c-room { width: 100%; height: 100%; background: center / 100% 100% no-repeat; }
+  .c-room-desk { background-image: url(/room/desk-light.webp); }
+  .c-room-theirs { background-image: url(/room/laptop-theirs-light.webp); }
+  .c-room-yours { background-image: url(/room/laptop-yours-light.webp); }
+  .c-room-table { background-image: url(/room/table-light.webp); }
 }
+[data-theme="dusk"] .t-cabin .c-room-desk { background-image: url(/room/desk-dusk.webp); }
+[data-theme="dusk"] .t-cabin .c-room-theirs { background-image: url(/room/laptop-theirs-dusk.webp); }
+[data-theme="dusk"] .t-cabin .c-room-yours { background-image: url(/room/laptop-yours-dusk.webp); }
+[data-theme="dusk"] .t-cabin .c-room-table { background-image: url(/room/table-dusk.webp); }
+[data-theme="dark"] .t-cabin .c-room-desk { background-image: url(/room/desk-dark.webp); }
+[data-theme="dark"] .t-cabin .c-room-theirs { background-image: url(/room/laptop-theirs-dark.webp); }
+[data-theme="dark"] .t-cabin .c-room-yours { background-image: url(/room/laptop-yours-dark.webp); }
+[data-theme="dark"] .t-cabin .c-room-table { background-image: url(/room/table-dark.webp); }
 [data-theme="dusk"] .t-cabin .c-fig { filter: brightness(.95) saturate(.96); }
 [data-theme="dark"] .t-cabin .c-fig { filter: brightness(.86) saturate(.92); }
 [data-theme="dark"] .t-cabin .c-fig-shadow { opacity: .3; }

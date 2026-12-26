@@ -1,0 +1,14 @@
+{
+ "desk-light": 32250,
+ "desk-dusk": 30526,
+ "desk-dark": 30358,
+ "laptop-theirs-light": 2354,
+ "laptop-theirs-dusk": 2352,
+ "laptop-theirs-dark": 2400,
+ "laptop-yours-light": 3990,
+ "laptop-yours-dusk": 4046,
+ "laptop-yours-dark": 4254,
+ "table-light": 37124,
+ "table-dusk": 35056,
+ "table-dark": 35744
+}
