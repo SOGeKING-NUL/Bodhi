@@ -37,8 +37,8 @@ html:has([data-lab][data-theme="dark"]),
 
 /* The page is a mosaic floor (scripts/mosaic.py draws it). It scrolls with the page, and panels sit on it as plain surfaces.
    Not in Viva: there the words lie straight on the page, and chips behind small type make it harder to read. */
-html:has(.lab) body, [data-lab] :is(.t-cabin, .t-admit) { background-image: var(--b-floor); background-size: 720px; }
-@media print { html:has(.lab) body, [data-lab] :is(.t-cabin, .t-admit) { background-image: none; } }
+html:has(.lab) body, [data-lab] .t-cabin { background-image: var(--b-floor); background-size: 720px; }
+@media print { html:has(.lab) body, [data-lab] .t-cabin { background-image: none; } }
 
 /* Changing variant opens the new one as a circle from the switch that was pressed (useTheme.ts sets the clip-path). */
 html:has([data-lab])::view-transition-old(root),

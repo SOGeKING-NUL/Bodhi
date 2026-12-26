@@ -5,44 +5,41 @@ import "./lab.css";
 
 export const metadata: Metadata = { title: "Bodhi: the design" };
 
-// Scaffolding: the way into the design being built. Cabin is the product; Admit stays as the source of its paperwork.
-const DIRECTIONS = [
-  { slug: "cabin", name: "Cabin", idea: "The product. A model of an office: the interviewer walks in, sits down and turns the laptop to you. At the end your evaluation sheet is stamped." },
-  { slug: "admit", name: "Admit", idea: "Where the paperwork comes from: the admit card and the stamped evaluation sheet that Cabin now borrows." },
-];
-const SHOTS = [["", "landing", "Landing"], ["/session", "session", "Interview room"], ["/report", "report", "Report"]];
-const PAGES = [
-  ["/kit", "UI pack"], ["/home", "Home"], ["/interview", "Interview setup"], ["/discussion", "Discussion setup"], ["/gd", "Discussion room"], ["/report/gd", "Discussion report"],
+// Scaffolding: the way into the design. The real site uses the same parts with real data; these screens use made-up data so every state can be seen without a server.
+const GROUPS: { id: string; name: string; idea: string; links: [string, string][] }[] = [
+  {
+    id: "site", name: "The real site", idea: "What ships. Past the landing it needs the server running.",
+    links: [["/", "Landing"], ["/example", "Example report"], ["/home", "Home"], ["/interview", "Interview setup"], ["/discussion", "Discussion setup"]],
+  },
+  {
+    id: "system", name: "The design system", idea: "Every part in one place, and the eleven people.",
+    links: [["/lab/cabin/kit", "UI kit"], ["/lab/cabin/people", "People"]],
+  },
+  {
+    id: "screens", name: "Screens with made-up data", idea: "Each has a switch at the bottom left for its states: loading, empty, error, paused and the rest.",
+    links: [
+      ["/lab/cabin", "Landing"], ["/lab/cabin/home", "Home"], ["/lab/cabin/interview", "Interview setup"], ["/lab/cabin/discussion", "Discussion setup"],
+      ["/lab/cabin/session", "Interview room"], ["/lab/cabin/gd", "Discussion room"], ["/lab/cabin/report", "Interview report"], ["/lab/cabin/report/gd", "Discussion report"],
+    ],
+  },
 ];
 
 export default function Lab() {
   return (
     <main className="lab">
       <header>
-        <h1>Cabin, with Admit&apos;s paperwork</h1>
+        <h1>Cabin</h1>
         <ThemeSwitch />
       </header>
-      <p>Click a picture to open that screen, then click through from there. Try the colour options at the bottom right of any page, and light or dark at the top. The people, scores and conversations are made up, and nothing here talks to the server. The pictures below are from the first green version.</p>
+      <p>An office you walk into: the interviewer comes in, sits down and turns the laptop to you, and at the end your evaluation sheet is stamped. Day, dusk or night at the top right.</p>
 
-      <p><Link href="/lab/figures" style={{ color: "var(--b-green)", fontWeight: 600, textDecoration: "underline" }}>Compare the four routes to the human figures</Link></p>
-
-      {DIRECTIONS.map((d) => (
-        <section key={d.slug} aria-labelledby={d.slug}>
+      {GROUPS.map((g) => (
+        <section key={g.id} aria-labelledby={g.id}>
           <div className="lab-head">
-            <h2 id={d.slug}>{d.name}</h2>
-            <p>{d.idea}</p>
+            <h2 id={g.id}>{g.name}</h2>
+            <p>{g.idea}</p>
           </div>
-          <ul className="lab-shots">
-            {SHOTS.map(([path, file, label]) => (
-              <li key={file}>
-                <Link href={`/lab/${d.slug}${path}`}>
-                  <span className="lab-shot" style={{ backgroundImage: `url(/lab/${d.slug}-${file}.jpg)` }} />
-                  {label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <ul className="lab-links">{PAGES.map(([path, label]) => <li key={path}><Link href={`/lab/${d.slug}${path}`}>{label}</Link></li>)}</ul>
+          <ul className="lab-links">{g.links.map(([href, label]) => <li key={href}><Link href={href}>{label}</Link></li>)}</ul>
         </section>
       ))}
     </main>
