@@ -164,9 +164,10 @@
     .booklet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--form-rule); border-left: 1px solid var(--form-rule); }
     .booklet > div { padding: 10px 12px 8px; border-right: 1px solid var(--form-rule); border-bottom: 1px solid var(--form-rule); }
     .booklet > :last-child { grid-column: 1 / -1; background: var(--form-tint); }
+    .booklet > :nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; } /* an odd round out has the row to itself */
     @media (min-width: 768px) {
       .booklet { grid-template-columns: repeat(var(--cells), minmax(0, 1fr)); }
-      .booklet > :last-child { grid-column: auto; }
+      .booklet > :last-child, .booklet > :nth-last-child(2):nth-child(odd) { grid-column: auto; }
     }
 
     /* share of the talking, on a strip; the notch is an even share */

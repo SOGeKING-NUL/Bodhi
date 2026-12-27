@@ -22,7 +22,7 @@ export default function CabinLanding() {
     <div className={landingFonts}>
       <Header />
       <main>
-        <div id="scene"><Hero /></div>
+        <div id="scene"><Hero /><i className="cl-near" aria-hidden /></div>
         <div className="cl-rest">
           <Rounds />
           <Across />

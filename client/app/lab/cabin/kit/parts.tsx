@@ -49,7 +49,7 @@ export type ReadColour = (name: string) => string;
 const lab = () => document.querySelector<HTMLElement>("[data-lab]");
 const watchPalette = (changed: () => void) => { const w = new MutationObserver(changed); const el = lab(); if (el) w.observe(el, { attributeFilter: ["data-palette"] }); return () => w.disconnect(); };
 /** The colour option the page is in, or "" until there is a page to ask. */
-const usePalette = () => useSyncExternalStore(watchPalette, () => lab()?.dataset.palette ?? "green", () => "");
+const usePalette = () => useSyncExternalStore(watchPalette, () => lab()?.dataset.palette ?? "kajal", () => "");
 
 /** The palette as it is at one time of day, read out of the page's own style sheets, so there is no second copy of any colour here. */
 function paletteAt(time: Theme, palette: string): CSSProperties {

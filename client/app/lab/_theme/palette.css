@@ -1,42 +1,55 @@
-/* One palette for the whole product, in two variants. Every direction maps its own names onto these and adds no
-   colour of its own. What each colour is allowed to do is written down in docs/redesign/COLOUR.md.
-   green  the primary: what you press, what is chosen, links, stamps, scores
+/* The one palette of the whole product: Kajal, charcoal on stone, at three times of day. Every screen maps its own names onto these and adds no
+   colour of its own.
+   green  the primary: what you press, what is chosen, links, stamps, scores. It is charcoal; the name is from the first colour, which was green.
    gold   the secondary: "look here", meaning who is speaking or what is live, and highlights
-   red    errors and ending or deleting something; never a mark or a grade */
+   red    errors and ending or deleting something; never a mark or a grade
+   The colours that were not chosen are in palettes.css, which only the lab loads. */
 html:has([data-lab]) {
   color-scheme: light;
-  --b-canvas: #ECF6E8; --b-canvas-2: #DAEBD6; --b-sheet: #FBFEFA; --b-control: #E3EFE0;
-  --b-line: #C8DAC5; --b-line-2: #728974;
-  --b-ink: #1A261F; --b-ink-2: #46574C; --b-ink-3: #5E6F63;
-  --b-green: #246540; --b-green-hi: #1A5634; --b-green-deep: #124227; --b-green-soft: #C8EACC; --b-on-green: #FBFEFA;
+  --b-canvas: #F5F2EC; --b-canvas-2: #EAE5DB; --b-sheet: #FDFDFB; --b-control: #EEEBE3;
+  --b-line: #D8D3C9; --b-line-2: #868177;
+  --b-ink: #25231E; --b-ink-2: #55524C; --b-ink-3: #6D6A63;
+  --b-green: #292622; --b-green-hi: #1D1A16; --b-green-deep: #0E0C09; --b-green-soft: #E2DFDC; --b-on-green: #FEFDFA;
   --b-gold: #F6B84D; --b-gold-hi: #FAC463; --b-gold-deep: #CE8C27; --b-gold-mark: #B97A1F; --b-gold-soft: #FDEBC1; --b-gold-ink: #7D4F12; --b-on-gold: #2A2011;
   --b-red: #A23937; --b-red-soft: #FDE2DF; --b-on-red: #FFFBF8;
-  --b-shade: 26 38 31; /* shadows: rgb(var(--b-shade) / .2) */
-  --b-veil: rgb(26 38 31 / .46);
-  --b-wipe: #246540; --b-on-wipe: #FBFEFA; /* a whole row or panel filled on hover */
+  --b-shade: 37 35 30; /* shadows: rgb(var(--b-shade) / .2) */
+  --b-veil: rgb(37 35 30 / .46);
+  --b-wipe: #292622; --b-on-wipe: #FEFDFA; /* a whole row or panel filled on hover */
   --b-floor: url(/tex/mosaic-light.svg);
   --b-pool: 62%; --b-hl: 48%; /* how strong the gold is as light on a surface, and as a highlighter over words */
 }
 
-/* The dark variant, and any part of a light page that has the lights down (a live room in Viva). */
-html:has([data-lab][data-theme="dark"]),
-[data-lab] [data-surface="record"] {
+/* Dusk, the middle of the three times of day: the day with the sun gone. Every surface is a step dimmer, words and buttons a step darker to keep their contrast. */
+html:has([data-lab][data-theme="dusk"]) {
+  --b-canvas: #DCD9D3; --b-canvas-2: #D0CCC3; --b-sheet: #EBE9E6; --b-control: #D5D1CA;
+  --b-line: #BEBAB2; --b-line-2: #767168;
+  --b-ink: #201E1A; --b-ink-2: #494640; --b-ink-3: #595650;
+  --b-green: #221F1B; --b-green-hi: #161310; --b-green-deep: #090705; --b-green-soft: #CBC8C5; --b-on-green: #F8F7F4;
+  --b-gold: #EDB24D; --b-gold-hi: #F2BE62; --b-gold-deep: #C68627; --b-gold-mark: #9B5F00; --b-gold-soft: #EDDBB0; --b-gold-ink: #6B4102; --b-on-gold: #2A2011;
+  --b-red: #932B2A; --b-red-soft: #ECCECB; --b-on-red: #FDF9F6;
+  --b-shade: 32 30 26; --b-veil: rgb(32 30 26 / .5);
+  --b-wipe: #221F1B; --b-on-wipe: #F8F7F4;
+  --b-floor: url(/tex/mosaic-light.svg);
+  --b-pool: 54%; --b-hl: 46%;
+}
+
+/* Night. */
+html:has([data-lab][data-theme="dark"]) {
   color-scheme: dark;
-  --b-canvas: #2C2F2D; --b-canvas-2: #242725; --b-sheet: #363A38; --b-control: #424744;
-  --b-line: #4C514D; --b-line-2: #869189;
-  --b-ink: #E8ECE9; --b-ink-2: #B8C0BA; --b-ink-3: #A1AAA3;
-  --b-green: #8DD0A1; --b-green-hi: #A1DFB3; --b-green-deep: #5E9C73; --b-green-soft: #395442; --b-on-green: #112318;
+  --b-canvas: #2F2E2D; --b-canvas-2: #262625; --b-sheet: #3A3937; --b-control: #464543;
+  --b-line: #51504D; --b-line-2: #8F8D89;
+  --b-ink: #ECEBE9; --b-ink-2: #BFBDBA; --b-ink-3: #A9A7A3;
+  --b-green: #E8E2DA; --b-green-hi: #F8F3EB; --b-green-deep: #B4AFA8; --b-green-soft: #4E4D4A; --b-on-green: #1F1E1C;
   --b-gold: #F1C272; --b-gold-hi: #F5CE87; --b-gold-deep: #C89348; --b-gold-mark: #F1C272; --b-gold-soft: #5C4C31; --b-gold-ink: #F3CD87; --b-on-gold: #2A2011;
   --b-red: #F3A099; --b-red-soft: #5A3B39; --b-on-red: #2D1716;
-  --b-shade: 10 12 11;
-  --b-veil: rgb(16 18 17 / .62);
-  --b-wipe: #395442; --b-on-wipe: #E8ECE9;
+  --b-shade: 12 11 10;
+  --b-veil: rgb(18 17 16 / .62);
+  --b-wipe: #4E4D4A; --b-on-wipe: #ECEBE9;
   --b-floor: url(/tex/mosaic-dark.svg);
   --b-pool: 24%; --b-hl: 30%;
 }
 
-/* The page is a mosaic floor (scripts/mosaic.py draws it). It scrolls with the page, and panels sit on it as plain surfaces.
-   Not in Viva: there the words lie straight on the page, and chips behind small type make it harder to read. */
+/* The page is a mosaic floor (scripts/mosaic.py draws it). It scrolls with the page, and panels sit on it as plain surfaces. */
 html:has(.lab) body, [data-lab] .t-cabin { background-image: var(--b-floor); background-size: 720px; }
 @media print { html:has(.lab) body, [data-lab] .t-cabin { background-image: none; } }
 
@@ -46,10 +59,10 @@ html:has([data-lab])::view-transition-new(root) { animation: none; mix-blend-mod
 
 /* Paper is always light, whatever is on screen. */
 @media print {
-  html:has([data-lab][data-theme]), [data-lab] [data-surface="record"] {
+  html:has([data-lab][data-theme]) {
     color-scheme: light;
-    --b-canvas: white; --b-canvas-2: #EEF4EC; --b-sheet: white; --b-control: #EEF4EC; --b-line: #C8DAC5; --b-line-2: #728974;
-    --b-ink: #1A261F; --b-ink-2: #46574C; --b-ink-3: #5E6F63; --b-green: #246540; --b-green-soft: #E1F2E3; --b-on-green: white;
+    --b-canvas: white; --b-canvas-2: #EAE5DB; --b-sheet: white; --b-control: #EEEBE3; --b-line: #D8D3C9; --b-line-2: #868177;
+    --b-ink: #25231E; --b-ink-2: #55524C; --b-ink-3: #6D6A63; --b-green: #292622; --b-green-soft: #E2DFDC; --b-on-green: white;
     --b-gold: #F6B84D; --b-gold-soft: #FDEBC1; --b-gold-ink: #7D4F12; --b-gold-mark: #B97A1F; --b-red: #A23937;
   }
 }

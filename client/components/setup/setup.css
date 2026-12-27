@@ -62,3 +62,6 @@
   }
 }
 @keyframes cabin-topic { from { opacity: 0; transform: translateY(6px); } }
+
+/* What the keyboard moves to is scrolled clear of the bar that stays at the bottom. */
+html:has(.s-end) { scroll-padding-bottom: 136px; }

@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
+"use client"; // not for the browser's sake: React forgets a tree level when the content of a server page is late, and every useId below then differs from the server's
+
 import { INTERVIEW_REPORT, INTERVIEW_REPORT_DATE } from "@/app/lab/cabin/_data";
 import { ButtonLink } from "@/app/lab/cabin/_ui";
 import { Frame } from "@/components/Frame";
 import { ReportView } from "@/components/report/ReportView";
-
-export const metadata: Metadata = { title: "A specimen report" };
 
 /** The whole of the specimen that lies on the landing page, for anyone who has not signed in. */
 export default function Example() {

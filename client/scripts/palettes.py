@@ -1,4 +1,5 @@
-"""Colour options for the owner to choose from. Each keeps the lightness of every role in the first (green) palette, so
+"""The colour options that were not chosen, for the lab. The owner chose Kajal: its values are in app/lab/_theme/palette.css, and are only checked here.
+Each option keeps the lightness of every role in the first (green) palette, so
 contrast holds, and changes only hue and strength. Writes app/lab/_theme/palettes.css and prints a contrast check.
 Run: python scripts/palettes.py"""
 import math
@@ -50,6 +51,8 @@ def dark(p):
         "wipe": (.420, min(.045 * k, .05), H), "on-wipe": (.940, .006 * t, N),
     }
 
+GREEN_LIGHT = "--b-canvas: #ECF6E8; --b-canvas-2: #DAEBD6; --b-sheet: #FBFEFA; --b-control: #E3EFE0; --b-line: #C8DAC5; --b-line-2: #728974; --b-ink: #1A261F; --b-ink-2: #46574C; --b-ink-3: #5E6F63; --b-green: #246540; --b-green-hi: #1A5634; --b-green-deep: #124227; --b-green-soft: #C8EACC; --b-on-green: #FBFEFA; --b-wipe: #246540; --b-on-wipe: #FBFEFA;"
+GREEN_DARK = "--b-canvas: #2C2F2D; --b-canvas-2: #242725; --b-sheet: #363A38; --b-control: #424744; --b-line: #4C514D; --b-line-2: #869189; --b-ink: #E8ECE9; --b-ink-2: #B8C0BA; --b-ink-3: #A1AAA3; --b-green: #8DD0A1; --b-green-hi: #A1DFB3; --b-green-deep: #5E9C73; --b-green-soft: #395442; --b-on-green: #112318; --b-wipe: #395442; --b-on-wipe: #E8ECE9;"
 GREEN = dict(label="Pista", note="Bottle green, as built first.", hue=155, c=1.0, L=.455, paper=(138, 1.0), room=(150, 1.0))
 
 def dusk(p):
@@ -71,9 +74,9 @@ DUSK_EXTRA = "--b-floor: url(/tex/mosaic-light.svg); --b-pool: 54%; --b-hl: 46%;
 PAIRS = [("ink", "canvas"), ("ink-2", "canvas"), ("ink-2", "control"), ("ink-3", "canvas"), ("ink-3", "sheet"), ("green", "canvas"), ("green", "sheet"), ("green", "control"), ("green", "green-soft"), ("on-green", "green"), ("on-green", "green-hi"), ("on-wipe", "wipe"), ("ink", "green-soft")]
 GOLD = {"light": ("#7D4F12", "#F6B84D", "#2A2011", "#A23937"), "dark": ("#F3CD87", "#F1C272", "#2A2011", "#F3A099")}  # gold-ink, gold, on-gold, red
 
-css = ["/* Written by scripts/palettes.py: the colour options for the owner to choose from (the picker is _theme/PalettePicker.tsx),",
-       "   and dusk, the middle of the three times of day, for every option including the first green.",
-       "   Once a colour is chosen, copy its values into palette.css and delete the rest, the picker and the other options. */"]
+css = ["/* Lab only. Written by scripts/palettes.py: the colours that were not chosen, at the three times of day (the picker is PalettePicker.tsx).",
+       "   Kajal, the one that was, is in palette.css, which is all that the site loads. */",
+       f'html:has([data-lab][data-palette="green"]) {{ {GREEN_LIGHT} }}', f'html:has([data-lab][data-palette="green"][data-theme="dark"]) {{ {GREEN_DARK} }}']
 for name, p in PALETTES.items():
     for variant, make in (("light", light), ("dark", dark)):
         vals = {k: oklch(*v) for k, v in make(p).items()}
@@ -83,14 +86,14 @@ for name, p in PALETTES.items():
         clipped = [k for k, v in vals.items() if v[1]]
         print(f"{name:6} {variant:5} primary {vals['green'][0]} canvas {vals['canvas'][0]} sheet {vals['sheet'][0]}  low: {bad or 'none'}  clipped: {clipped or 'none'}")
         sel = f'html:has([data-lab][data-palette="{name}"]' + ('[data-theme="dark"])' if variant == "dark" else ")")
-        css.append(f"{sel} {{ " + " ".join(f"--b-{k}: {v[0]};" for k, v in vals.items()) + " }")
+        if name != "kajal": css.append(f"{sel} {{ " + " ".join(f"--b-{k}: {v[0]};" for k, v in vals.items()) + " }")
 for name, p in {"green": GREEN, **PALETTES}.items():
     vals = {k: oklch(*v) for k, v in dusk(p).items()}
     bad = [f"{a}/{b} {contrast(vals[a][0], vals[b][0]):.1f}" for a, b in PAIRS + DUSK_PAIRS if contrast(vals[a][0], vals[b][0]) < 4.5]
     mark = contrast(vals["gold-mark"][0], vals["canvas"][0])
     print(f"{name:6} dusk  primary {vals['green'][0]} canvas {vals['canvas'][0]} sheet {vals['sheet'][0]}  low: {bad or 'none'}  gold mark on canvas {mark:.1f}")
-    sel = 'html:has([data-lab][data-theme="dusk"])' if name == "green" else f'html:has([data-lab][data-palette="{name}"][data-theme="dusk"])'
-    css.append(f"{sel} {{ " + " ".join(f"--b-{k}: {v[0]};" for k, v in vals.items()) + " " + DUSK_EXTRA + " }")
+    sel = f'html:has([data-lab][data-palette="{name}"][data-theme="dusk"])'
+    if name != "kajal": css.append(f"{sel} {{ " + " ".join(f"--b-{k}: {v[0]};" for k, v in vals.items()) + " " + DUSK_EXTRA + " }")
 open("app/lab/_theme/palettes.css", "w", encoding="utf8", newline="\n").write("\n".join(css) + "\n")
 import json
 json.dump({n: {k: p[k] for k in ("label", "note", "hue", "room")} | {"swatch": oklch(*light(p)["green"])[0]} for n, p in PALETTES.items()}, open("app/lab/_theme/palettes.json", "w", encoding="utf8"), indent=1)

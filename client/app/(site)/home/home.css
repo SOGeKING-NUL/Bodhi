@@ -9,6 +9,8 @@
   .h-tile-scene { display: grid; grid-template-rows: 100%; place-items: center; aspect-ratio: 1100 / 520; overflow: hidden; border-radius: var(--r-control); background: var(--s-wallLow); }
   .h-tile-scene .c-scene { overflow: visible; border-radius: 0; }
   .h-table { height: 88%; aspect-ratio: 516 / 462; }
+  /* The table stands on the room's rug, seen from above: the weave, and the stripe that runs round it. */
+  .h-tile-scene:has(> .h-table) { background: repeating-linear-gradient(0deg, rgb(var(--b-shade) / .07) 0 1px, transparent 1px 3px), repeating-linear-gradient(90deg, rgb(var(--b-shade) / .05) 0 1px, transparent 1px 4px), var(--s-rug); outline: 5px solid var(--s-rugLine); outline-offset: -16px; box-shadow: inset 0 0 0 24px var(--s-rug), inset 0 0 0 26px var(--s-rugLine); }
   .h-tile-text { display: flex; align-items: flex-end; gap: 16px; padding: 20px 16px 16px; }
   .h-tile-go { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 28px; font-weight: 600; color: var(--text-2); transition: color var(--t-fast); }
   .h-tile-go svg { width: 18px; height: 18px; transition: transform var(--t) var(--ease); }
@@ -20,6 +22,7 @@
     .h-tile-scene { grid-template-columns: 100%; flex: 0 0 124px; aspect-ratio: auto; min-height: 148px; }
     .h-tile-scene > .c-scene { width: auto; max-width: none; height: 100%; }
     .h-table { height: auto; width: 116px; }
+    .h-tile-scene:has(> .h-table) { outline: 3px solid var(--s-rugLine); outline-offset: -8px; box-shadow: none; }
     .h-tile-text { flex: 1; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 8px 8px 6px 16px; }
     .h-tile-text .c-heading { font-size: 1.25rem; }
     .h-tile-text .c-muted { font-size: .875rem; line-height: 1.45; }

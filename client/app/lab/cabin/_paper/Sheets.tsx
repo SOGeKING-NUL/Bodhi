@@ -70,7 +70,7 @@ function Marking({ r }: { r: Report }) {
 /** The interviewer strikes out a filler word that opens an answer. */
 function Spoken({ text }: { text: string }) {
   const filler = /^(Basically|Actually|Matlab),? /.exec(text)?.[0].trim();
-  return <p className="typed mt-3">{filler && <><s className="struck">{filler}</s>{" "}</>}{filler ? text.slice(filler.length + 1) : text}</p>;
+  return <p className="typed mt-3 whitespace-pre-wrap [overflow-wrap:anywhere]">{filler && <><s className="struck">{filler}</s>{" "}</>}{filler ? text.slice(filler.length + 1) : text}</p>;
 }
 
 function Answers({ r }: { r: Report }) {

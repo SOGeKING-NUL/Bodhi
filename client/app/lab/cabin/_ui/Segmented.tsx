@@ -13,7 +13,7 @@ export interface SegmentedProps<T extends string> {
   className?: string;
 }
 
-/** House pattern 4: one green pill that glides to the chosen option, front edge first. */
+/** House pattern 4: one block that glides to the chosen option, front edge first. */
 export function Segmented<T extends string>({ label, options, value, onChange, full, className }: SegmentedProps<T>) {
   const root = useRef<HTMLDivElement>(null);
   const lamp = useRef<HTMLDivElement>(null);

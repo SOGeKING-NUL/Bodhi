@@ -24,7 +24,7 @@ export default function Landing() {
     <div className={landingFonts}>
       <Header home={START} />
       <main>
-        <div id="scene"><Hero start={START} /></div>
+        <div id="scene"><Hero start={START} /><i className="cl-near" aria-hidden /></div>
         <div className="cl-rest">
           <Rounds />
           <Across />

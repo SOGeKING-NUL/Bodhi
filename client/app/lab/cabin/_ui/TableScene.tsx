@@ -77,7 +77,7 @@ export function TableScene({ peers, speaking = null, youLit, present, labels = t
         const on = i === 0 ? lit : speaking === who[i - 1];
         return (
           <g key={s.deg} transform={`translate(${s.x - w / 2} ${up ? s.y - 86 : s.y + 56})`}>
-            <rect width={w} height="29" rx="3" fill={SET.plate} />
+            <rect width={w} height="29" rx="4" fill="var(--panel)" />
             <rect width={w} height="1.5" fill={SET.lamp} opacity={on ? 1 : 0.55} />
             <text className="c-scene-name c-scene-name-sm" data-lit={on ? "" : undefined} x={w / 2} y="19.5" textAnchor="middle">{text}</text>
           </g>

@@ -15,7 +15,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "n
 function Tile({ href, title, text, children }: { href: string; title: string; text: string; children: ReactNode }) {
   return (
     <Link href={href} className="h-tile c-panel c-hops">
-      <span className="h-tile-scene">{children}</span>
+      <span className="h-tile-scene" aria-hidden>{children}</span>
       <span className="h-tile-text">
         <span className="min-w-0 flex-1">
           <span className="c-heading block">{title}</span>
