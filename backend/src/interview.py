@@ -26,7 +26,7 @@ from src.state import QUICK_ROUNDS, ROUND_BUDGET, ROUNDS, budget
 log = logging.getLogger("bodhi.interview")
 
 CONNECTED = "[The call has just connected. Begin.]"
-RECONNECTED = "[The call dropped and has just reconnected. Acknowledge it in a few words and repeat your last question briefly.]"
+RECONNECTED = "[The call dropped and has just reconnected. Acknowledge it in a few words. If they have not answered your last question yet, repeat it briefly. If they have, ask your next one.]"
 CODE_DONE = "[They have finished writing and are waiting for you to look at their code.]"
 # What a silence gets, in this order. The last step depends on where in the interview they are.
 REASSURE = "[They have said nothing for a while. In one short line, let them know there is no hurry. Do not repeat the question and do not ask a new one.]"
@@ -126,7 +126,7 @@ def last_question(messages: list) -> str:
         if prompt is not None and text_of(prompt.content).startswith(REASSURE):
             continue
         said.insert(0, text)
-        if "?" in text or len(said) == 3:
+        if len(said) == 3 or any(dialogue.asks_something(s) or "?" in s for s in dialogue.split(text)):
             break
     return " ".join(said)
 
@@ -142,6 +142,7 @@ class Turn:
         self.human = human
         self.spoken = bool(theirs) or CODE_DONE in parts   # the candidate did this, as opposed to one of our notes
         self.hinted = False           # an answer given after a hint
+        self.shown = False            # the screen already stands where this turn leads
         self.edited = False           # what was voiced is not word for word what the model wrote
         self.code = code              # editor contents this turn was shown
         self.result: dict | None = None
@@ -203,8 +204,8 @@ class InterviewSession(LiveSession):
         self.session["state"] = {**self.state, "messages": messages_to_dict(self.state["messages"])}
         del self.session["state"]["setup"]
 
-    async def _send_state(self) -> None:
-        s, quick = self.state, self.session["setup"].get("quick", False)
+    async def _send_state(self, state: dict | None = None) -> None:
+        s, quick = state or self.state, self.session["setup"].get("quick", False)
         await self.send(
             type="state", round=s["round"], elapsed=round(self.session.get("elapsed", 0)),
             rounds=[{"id": r, "label": ROUND_BUDGET[r]["label"]} for r in s["rounds"]],
@@ -286,6 +287,10 @@ class InterviewSession(LiveSession):
         try:
             try:
                 await self._think(turn, sentences)
+                if turn.result["round"] != self.state["round"]:
+                    # Shown while they are told about it: "it is on your screen" must be true when it is said.
+                    turn.shown = True
+                    await self._send_state(turn.result)
             except asyncio.CancelledError:
                 raise
             except Exception:  # noqa: BLE001 - never leave the candidate in silence
@@ -447,6 +452,8 @@ class InterviewSession(LiveSession):
             # They are still mid-sentence, so the full stop the recogniser added is wrong.
             self.pending = [*turn.parts[:-1], turn.parts[-1].rstrip(".।"), *self.pending]
         await self.send(type="stop", turn=turn.utt.id)
+        if turn.shown:
+            await self._send_state()
 
     def _settle(self, cut: bool) -> None:
         """Make the current turn part of the conversation."""
@@ -498,6 +505,8 @@ class InterviewSession(LiveSession):
         if words and not typed:
             self.session.setdefault("answers", []).append(speech.measure(turn.theirs, seconds))
         question = last_question(turn.start["messages"])
+        if kind == "code" and (problem := self.session["setup"].get("problem")):
+            question = f"{problem['title']}. {problem['statement']}"    # finished code answers the problem, not whatever was asked while they wrote
         if rnd in ("intro", "wrapup") or not question:
             return
         entries = self.session.setdefault("scores", [])

@@ -43,7 +43,7 @@ def test_from_join_to_report():
         report = w.report(sid)
         assert [(t["who"], t["text"]) for t in report["transcript"]][:3] == [
             ("interviewer", HELLO), ("you", STUDIES), ("interviewer", REDIS)]
-        assert [q["question"] for q in report["questions"]] == [REDIS]
+        assert [q["question"] for q in report["questions"]] == ["Why did you choose Redis for the cache?"], "the question, not all we said"
         assert w.storage.rows[sid]["ended_at"] and w.storage.rows[sid]["overall_score"] == report["overall_score"]
 
         with w.join(sid) as b:
@@ -124,10 +124,14 @@ def test_a_tool_call_written_as_text_is_made_and_never_shown():
 def test_without_a_voice_the_interview_goes_on_in_captions():
     with fakes.world(voice_down=True) as w:
         with w.join(w.new_interview(HELLO, REDIS)) as b:
+            told = b.until("voice")
+            assert told["ok"] is False and "read" in told["message"]
             assert b.hear() == HELLO
+            fakes.TTS.down = False
             b.speak(STUDIES)
+            assert b.until("voice")["ok"] is True
             assert b.hear() == REDIS
-        assert b.sound == 0
+        assert b.sound > 0
 
 
 def test_a_failing_model_does_not_leave_silence():

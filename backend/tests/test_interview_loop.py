@@ -8,7 +8,7 @@ from unittest.mock import patch
 from evals import harness
 from evals.cases import CASES, CHECKS, GOOD, Candidate, Interviewer
 from evals.harness import ScriptedModel, make_session, run_call
-from src import dialogue, interview, judge, problems
+from src import dialogue, interview, judge, problems, report
 from src.services.llm import text_of
 
 
@@ -98,8 +98,11 @@ def test_writing_the_code_after_a_hint_counts_as_an_answer():
 
     session = technical(Script())
     session["state"]["round"] = "dsa"
+    session["setup"]["problem"] = {"title": "Odd one", "statement": "Return the first odd number.", "example": ""}
     call = call_with(Script("I don't know sir.", write), session=session, limit=60)
     (entry,) = call.session["scores"]
+    assert entry["question"] == "Odd one. Return the first odd number.", "code is marked against the problem"
+    assert report.their_part(entry["answer"]) == ("", "def f(xs): return xs"), "our own note is not their answer"
     assert "def f" in entry["answer"] and entry["hinted"] and not entry.get("gave_up") and call.room.state["stuck"] == 0
 
 
@@ -237,6 +240,9 @@ def test_the_problem_is_chosen_late_and_then_stays():
     assert len({t[0] for t in seen["dsa"]}) == 1 and seen["behavioral"][-1] == seen["dsa"][0] == [call.session["setup"]["problem"]["title"]]
     shown = [m["problem"]["title"] for m in call.sent if m["type"] == "state" and m["problem"]]
     assert set(shown) == {seen["dsa"][0][0]}
+    first = next(i for i, m in enumerate(call.sent) if m["type"] == "state" and m["problem"])
+    then = next(m["type"] for m in call.sent[first:] if m["type"] in ("say_end", "final"))
+    assert then == "say_end", "the problem comes up while they are being told about it, not after"
 
 
 # ── silence, mute, typing ─────────────────────────────────────────

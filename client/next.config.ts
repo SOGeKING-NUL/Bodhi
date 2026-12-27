@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "https://karush2807-bodhi-backend.hf.space";
+const { NEXT_PUBLIC_API_URL } = process.env;
+const BACKEND_URL = process.env.BACKEND_URL || NEXT_PUBLIC_API_URL || "https://karush2807-bodhi-backend.hf.space"; // the fallback is for `next dev` alone
 
 const nextConfig: NextConfig = {
   // A check build can run beside `next dev` when it is given its own folder.
@@ -20,4 +22,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default function config(phase: string): NextConfig {
+  // Both addresses are fixed at build time, so a build without them would talk to somebody else's server for good.
+  if (phase === PHASE_PRODUCTION_BUILD && !NEXT_PUBLIC_API_URL)
+    throw new Error("Set NEXT_PUBLIC_API_URL to the address of the Bodhi backend before building, e.g. https://api.example.com. See client/README.md.");
+  return nextConfig;
+}

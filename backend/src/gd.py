@@ -34,6 +34,7 @@ MODERATOR = {"name": "Prof. Kulkarni", "voice": "mani"}
 
 SUMMARY_AT = 75          # seconds left when the moderator asks for a summary
 INVITE_AFTER = 80        # seconds without the human before the moderator turns to them
+BRUSH_SEC = 0.25         # a key held no longer than this was only brushed
 MAX_HOLD = 90            # one person may not hold the floor longer than this
 
 LINES = {
@@ -41,6 +42,7 @@ LINES = {
         "open": "Good morning everyone. Your topic is: {topic}. You have about {minutes} minutes. Anyone may begin. Please keep it to one person at a time.",
         "resume": "We lost the connection for a moment. Please carry on from where you were.",
         "invite": "{name}, we have not heard much from you. What is your view?",
+        "add": "{name}, would you like to add something here?",
         "long": "Thank you, {name}. Let us hear from the others as well.",
         "summary": "We are almost out of time. {name}, would you like to summarise the discussion?",
         "close": "Thank you everyone. That is the end of the discussion.",
@@ -49,6 +51,7 @@ LINES = {
         "open": "Good morning everyone. Aap logon ka topic hai: {topic}. Aapke paas lagbhag {minutes} minute hain. Koi bhi shuru kar sakta hai. Ek time pe ek hi person bole, please.",
         "resume": "Connection thodi der ke liye chala gaya tha. Jahan the wahin se continue kijiye.",
         "invite": "{name}, aapne abhi tak zyada nahi bola. Aapka kya view hai?",
+        "add": "{name}, aap yahan kuch add karna chahenge?",
         "long": "Thank you, {name}. Ab baaki logon ko bhi sunte hain.",
         "summary": "Time lagbhag khatam ho raha hai. {name}, kya aap discussion ko summarise karenge?",
         "close": "Thank you everyone. Discussion yahin khatam karte hain.",
@@ -57,6 +60,7 @@ LINES = {
         "open": "Good morning everyone. आप लोगों का topic है: {topic}. आपके पास लगभग {minutes} मिनट हैं। कोई भी शुरू कर सकता है। एक समय पर एक ही व्यक्ति बोले।",
         "resume": "Connection थोड़ी देर के लिए चला गया था। जहाँ थे वहीं से continue कीजिए।",
         "invite": "{name}, आपने अभी तक ज़्यादा नहीं बोला। आपका क्या view है?",
+        "add": "{name}, क्या आप यहाँ कुछ जोड़ना चाहेंगे?",
         "long": "धन्यवाद, {name}. अब बाकी लोगों को भी सुनते हैं।",
         "summary": "समय लगभग ख़त्म हो रहा है। {name}, क्या आप discussion को summarise करेंगे?",
         "close": "धन्यवाद everyone. Discussion यहीं ख़त्म करते हैं।",
@@ -111,6 +115,7 @@ class GDSession(LiveSession):
         self.holding = False
         self.hold_started = 0.0
         self.hold_seconds = 0.0
+        self.brushed = False
         self.pressed = asyncio.Event()       # the human wants, or has, the floor
         self.final = asyncio.Event()
         self.heard: list[str] = []
@@ -181,7 +186,7 @@ class GDSession(LiveSession):
             gap = random.uniform(0.6, 1.8)
             if time.monotonic() - since_human > INVITE_AFTER:
                 self.session["invited"] = self.session.get("invited", 0) + 1
-                await self._say("moderator", line["invite"].format(name=name))
+                await self._say("moderator", line["add" if sum(t["who"] == "you" for t in self.turns) > 1 else "invite"].format(name=name))
                 await self._human_turn(9)
                 since_human = time.monotonic()
                 continue
@@ -230,7 +235,7 @@ class GDSession(LiveSession):
         try:
             while not (utt.played or utt.overdue()):
                 if self.pressed.is_set() and speaker != "moderator":
-                    await asyncio.sleep(0.25)
+                    await asyncio.sleep(BRUSH_SEC)
                     if self.holding:
                         cut = True
                         break
@@ -311,7 +316,10 @@ class GDSession(LiveSession):
 
     async def _release(self) -> None:
         self.holding = False
-        self.hold_seconds += time.monotonic() - self.hold_started
+        held = time.monotonic() - self.hold_started
+        self.brushed = held <= BRUSH_SEC
+        if not self.brushed:
+            self.hold_seconds += held
         await self.stt.stop()
 
     async def on_stt(self, event: dict) -> None:
@@ -319,7 +327,7 @@ class GDSession(LiveSession):
         if event.get("event") == "transcript.partial" and text:
             await self.send(type="partial", text=" ".join([*self.heard, text]))
         elif event.get("event") == "transcript.final":
-            if text:
+            if text and (self.holding or not self.brushed):   # out of a quarter second of room noise the recogniser makes a name
                 self.heard.append(text)
             if not self.holding:
                 self.final.set()

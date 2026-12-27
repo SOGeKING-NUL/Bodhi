@@ -26,6 +26,8 @@ export interface Call {
   mine: string;
   /** Why your voice does not reach them, while it does not: then you can type. Empty when all is well. */
   deaf: string;
+  /** Why there is no sound from them, while there is none: then you read. Empty when all is well. */
+  silent: string;
   muted: boolean;
   /** You are holding the key, in a discussion. */
   holding: boolean;
@@ -55,7 +57,7 @@ export function useCall({ id, kind }: Pick<SessionInfo, "id" | "kind">): Call {
 
   return {
     link: live.link, notice: live.notice, room: live.room, said: caption, speaking: live.speaking, thinking: settled && !live.speaking,
-    mine: live.mine, deaf: live.deaf, muted: live.muted, holding: live.holding, hearing: live.hearing, leave: live.leave, mute: setMuted, hold: live.hold,
+    mine: live.mine, deaf: live.deaf, silent: live.silent, muted: live.muted, holding: live.holding, hearing: live.hearing, leave: live.leave, mute: setMuted, hold: live.hold,
     join: useCallback((mic?: Mic) => void join(mic), [join]),
     code: useCallback((text: string, done: boolean) => send({ type: "code", text, done }), [send]),
     answer: useCallback((text: string) => send({ type: "answer", text }), [send]),

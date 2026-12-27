@@ -81,7 +81,7 @@ export function Discussion({ info, call, camera }: RoomProps) {
               ) : said && (
                 <Caption key="said" speaker={nameOf(said.speaker)} text={said.text} pace={speaking ? 185 : 0} className={speaking ? "" : "g-said"} />
               )}
-              {call.notice && link === "live" && !holding && <p key="notice" role="status" className="c-small g-notice">{call.notice}</p>}
+              {(call.notice || call.silent) && link === "live" && !holding && <p key="notice" role="status" className="c-small g-notice">{call.notice || call.silent}</p>}
             </div>
             <div className="g-key"><HoldKey holding={holding} onHold={hold} disabled={link !== "live"} /></div>
           </>

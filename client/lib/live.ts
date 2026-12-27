@@ -32,6 +32,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   const [mine, setMine] = useState("");                     // the candidate's words as they are recognised
   const [answered, setAnswered] = useState(false);          // the last thing recognised was a finished sentence of theirs
   const [deaf, setDeaf] = useState("");                     // why they cannot hear us, while speech recognition is down
+  const [silent, setSilent] = useState("");                 // why we cannot be heard, while speech synthesis is down
   const [muted, setMutedState] = useState(false);
   const [holding, setHolding] = useState(false);
   const [notice, setNotice] = useState("");
@@ -42,6 +43,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   const texts = useRef(new Map<string, { speaker: string; text: string }>());
   const open = useRef(false);                               // should microphone audio be sent
   const held = useRef(false);
+  const heldSince = useRef(0);
   const releasing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closing = useRef(false);
   const tries = useRef(0);
@@ -65,7 +67,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
       if (e.data instanceof ArrayBuffer) return p.audio(e.data);
       const m = JSON.parse(e.data);
       switch (m.type) {
-        case "config": p.rate = m.sample_rate; tries.current = 0; setLink("live"); setNotice(""); setDeaf("");
+        case "config": p.rate = m.sample_rate; tries.current = 0; setLink("live"); setNotice(""); setDeaf(""); setSilent("");
           if (!holdToTalk && !open.current) send({ type: "mute", on: true }); // a new line does not know
           break;
         case "state": setRoom(m); break;
@@ -75,6 +77,7 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
         case "partial": case "final": setMine(m.text); setAnswered(m.type === "final"); setNotice(""); break;
         case "not_heard": setNotice("We couldn't hear that. Move closer to the microphone and try again."); break;
         case "hearing": setDeaf(m.ok ? "" : m.message); break;
+        case "voice": setSilent(m.ok ? "" : m.message); break;
         case "floor_taken": held.current = open.current = false; setHolding(false); break;
         case "idle": closing.current = true; setLink("paused"); break;
         case "error": setNotice(m.message); closing.current = true; setLink("lost"); break;
@@ -147,16 +150,18 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
     held.current = down;
     setHolding(down);
     if (down) {
+      heldSince.current = performance.now();
       clearTimeout(releasing.current);
       setMine("");
       setNotice("");
       send({ type: "hold", down: true }); // before any audio, so the server opens the turn first
       open.current = true;
     } else {
-      // Keep sending for a moment: people let go on their last syllable.
-      releasing.current = setTimeout(() => { open.current = false; send({ type: "hold", down: false }); }, 250);
+      // Keep sending for a moment: people let go on their last syllable. Not after a brush of the key,
+      // which the server would then take for a wish to speak (BRUSH_SEC in backend/src/gd.py).
+      releasing.current = setTimeout(() => { open.current = false; send({ type: "hold", down: false }); }, performance.now() - heldSince.current < 200 ? 0 : 250);
     }
   }, [send]);
 
-  return { link, room, caption, speaking, mine, answered, deaf, muted, holding, notice, join, leave, send, setMuted, hold, hearing };
+  return { link, room, caption, speaking, mine, answered, deaf, silent, muted, holding, notice, join, leave, send, setMuted, hold, hearing };
 }

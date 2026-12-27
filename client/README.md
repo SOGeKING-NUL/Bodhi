@@ -15,7 +15,7 @@ npm run dev
 | `BACKEND_URL` | Where `/api` requests are forwarded, e.g. `http://localhost:8000` |
 | `NEXT_PUBLIC_API_URL` | The same address as the browser sees it; live calls connect to it directly |
 
-If neither address is set, the client talks to the hosted backend. Both are read at build time.
+Both are read at build time. `next build` stops if `NEXT_PUBLIC_API_URL` is missing; `BACKEND_URL` defaults to it. `next dev` without either talks to the hosted backend.
 
 ## Pages
 

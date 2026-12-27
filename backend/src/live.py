@@ -3,7 +3,8 @@
 Messages (JSON unless noted)
   server -> browser: config, state, say {turn, seq, speaker, text} followed by binary
       PCM-16 for that sentence, say_end {turn}, stop {turn}, partial, final, idle, end, error,
-      hearing {ok, message}: speech recognition was lost (offer typing) or is back
+      hearing {ok, message}: speech recognition was lost (offer typing) or is back,
+      voice {ok, message}: our sound was lost (captions only) or is back
   browser -> server: binary PCM-16 16 kHz microphone audio, playing {turn, seq},
       played {turn}, code {text, done}, event {kind}, for discussions hold {down}, and for
       interviews mute {on} (again after every reconnect while muted), answer {text}, typing
@@ -66,6 +67,7 @@ class LiveSession:
         self.store = store
         self.api_key = api_key
         self.on_end = on_end            # called once, when the session finishes by itself
+        self.silent = False             # speech synthesis is down, so they read us
         self.stt: SarvamSTT | None = None
         self._send_lock = asyncio.Lock()
         self._tasks: set[asyncio.Task] = set()
@@ -147,6 +149,12 @@ class LiveSession:
         async with self._send_lock:
             await self.ws.send_text(json.dumps(message, ensure_ascii=False))
 
+    async def _voice(self, ok: bool) -> None:
+        """Tell them, once each way, that our sound has gone or is back."""
+        if self.silent is ok:
+            self.silent = not ok
+            await self.send(type="voice", ok=ok, message="" if ok else "The sound is not working right now. You can read what is said, and we carry on.")
+
     async def _receive(self) -> None:
         while True:
             m = await self.ws.receive()
@@ -211,7 +219,7 @@ class LiveSession:
                 announced += 1
                 await self.send(type="say", turn=utt.id, seq=announced, speaker=utt.speaker, text=utt.sentences[announced])
 
-        for attempt in (1, 2):
+        for attempt in (1,) if self.silent else (1, 2):
             first = announced + 1  # on a retry, carry on from the first sentence not yet voiced
 
             async def feed():
@@ -231,6 +239,7 @@ class LiveSession:
                         if gate:
                             await gate()
                         utt.started = time.monotonic()
+                        await self._voice(True)
                     await announce(first + seq)
                     utt.bytes += len(pcm)
                     async with self._send_lock:
@@ -240,6 +249,7 @@ class LiveSession:
                 log.warning("[%s] speech synthesis attempt %d: %r", self.session["id"], attempt, exc)
         else:
             # No voice is not a reason to lose the session: finish this turn as captions.
+            await self._voice(False)
             while not utt.complete:
                 s = await sentences.get()
                 utt.complete = s is None

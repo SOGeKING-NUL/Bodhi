@@ -22,11 +22,26 @@ def words(text: str) -> list[str]:
     return _WORD.findall(text.lower())
 
 
+_SOUNDS = str.maketrans(dict(zip("कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसहं", "kkggnccjjnttddnttddnppbbmyrlvssshn")))
+
+
+def _consonants(word: str) -> str:
+    """How a word sounds without its vowels, the same for "क्योंकि" and "kyonki". Rough on purpose."""
+    if word.isascii():
+        word = re.sub(r"ch+", "C", word.replace("cch", "ch"))
+        word = re.sub(r"([bdgjkpst])h+", r"\1", word).replace("x", "ks").translate(str.maketrans("cCfzwq", "kcpjvk"))
+    out = re.sub(r"[^bcdghjklmnprstvy]", "", word.replace("ँ", "ं").translate(_SOUNDS))
+    out = re.sub(r"(.)\1+", r"\1", out)
+    return out.rstrip("nhv") or out.rstrip("n") or out
+
+
 def is_echo(heard: str, bot_text: str) -> bool:
-    """The microphone picked up our own voice: most of what was heard is what we are saying."""
+    """The microphone picked up our own voice: most of what was heard is what we are saying.
+    In a Hinglish call the recogniser's first guesses are in Devanagari while our words are in Roman script."""
     h = words(heard)
     b = set(words(bot_text))
-    return bool(h) and sum(w in b for w in h) / len(h) >= 0.7
+    by_sound = {_consonants(w) for w in b if w.isascii()}
+    return bool(h) and sum(w in b or not w.isascii() and _consonants(w) in by_sound for w in h) / len(h) >= 0.7
 
 
 def is_interruption(heard: str, bot_text: str) -> bool:

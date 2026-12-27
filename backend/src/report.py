@@ -6,7 +6,7 @@ from collections import Counter
 
 from pydantic import BaseModel, Field
 
-from src import judge
+from src import dialogue, judge
 from src.personas import persona
 from src.prompts import EXPERIENCE_NOTE
 from src.services.llm import ask
@@ -76,6 +76,12 @@ def attention(events: list[dict]) -> list[dict]:
     return [{"label": label, "count": counts[kind]} for kind, label in EVENT_LABELS.items() if counts[kind]]
 
 
+def their_part(text: str) -> tuple[str, str]:
+    """A stored reply -> what they said and the code they showed, without our bracketed notes."""
+    said, _, code = text.partition("[Code on their screen]")
+    return " ".join(line for line in said.splitlines() if not line.startswith("[")).strip(), code.strip()
+
+
 def transcript(messages: list[dict]) -> list[dict]:
     """Saved LangChain messages -> who said what, without our bracketed notes."""
     from langchain_core.messages import messages_from_dict
@@ -87,12 +93,11 @@ def transcript(messages: list[dict]) -> list[dict]:
         if m.type == "ai" and text:
             out.append({"who": "interviewer", "text": text})
         elif m.type == "human":
-            said, _, code = text.partition("[Code on their screen]")
-            said = " ".join(line for line in said.splitlines() if not line.startswith("["))
-            if said.strip():
-                out.append({"who": "you", "text": said.strip()})
-            if code.strip():
-                out.append({"who": "code", "text": code.strip()})
+            said, code = their_part(text)
+            if said:
+                out.append({"who": "you", "text": said})
+            if code:
+                out.append({"who": "code", "text": code})
     return out
 
 
@@ -117,7 +122,7 @@ async def build_interview_report(session: dict) -> dict:
         if s and s["scorable"]:
             questions.append({
                 "round": e["round"], "label": ROUND_BUDGET[e["round"]]["label"], "topic": s["topic"],
-                "question": e["question"], "answer": e["answer"], "score": judge.composite(s),
+                "question": dialogue.only_question(e["question"]), "answer": "\n\n".join(x for x in their_part(e["answer"]) if x), "score": judge.composite(s),
                 "marks": {k: s[k] for k in judge.WEIGHTS}, "feedback": s["feedback"], "stronger_answer": s["stronger_answer"],
             })
     rounds = []

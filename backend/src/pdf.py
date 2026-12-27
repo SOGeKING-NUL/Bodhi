@@ -25,6 +25,11 @@ def _t(text) -> str:
     return escape(str(text or "").encode("cp1252", "ignore").decode("cp1252"))
 
 
+def _whole(score: float) -> int:
+    """Halves go up, as they do on the web report: round() would print 28 for 28.5."""
+    return int(score + 0.5)
+
+
 def render(report: dict) -> bytes:
     buf = io.BytesIO()
     title = report.get("topic") or " at ".join(x for x in (report.get("role"), report.get("company")) if x)
@@ -34,7 +39,7 @@ def render(report: dict) -> bytes:
     out = [Paragraph(_t(title), TITLE), Spacer(1, 4), Paragraph(" &middot; ".join(_t(m) for m in meta if m), META), Spacer(1, 12)]
 
     if report.get("overall_score") is not None:
-        out.append(Paragraph(f"{round(report['overall_score'])}<font size=12 color='#7A6F66'> / 100 &nbsp; {_t(report['band'])}</font>", SCORE))
+        out.append(Paragraph(f"{_whole(report['overall_score'])}<font size=12 color='#7A6F66'> / 100 &nbsp; {_t(report['band'])}</font>", SCORE))
         out.append(Spacer(1, 6))
     if report.get("headline"):
         out.append(Paragraph(f"<b>{_t(report['headline'])}</b>", BODY))
@@ -43,7 +48,7 @@ def render(report: dict) -> bytes:
     bars = report.get("rounds") or report.get("dimensions")
     if bars:
         out.append(Paragraph("Scores", H2))
-        table = Table([[_t(b["label"]), f"{round(b['score'])}" if b.get("score") is not None else "-"] for b in bars],
+        table = Table([[_t(b["label"]), f"{_whole(b['score'])}" if b.get("score") is not None else "-"] for b in bars],
                       colWidths=[130 * mm, 40 * mm])
         table.setStyle(TableStyle([
             ("FONT", (0, 0), (-1, -1), "Helvetica", 10), ("TEXTCOLOR", (0, 0), (-1, -1), INK), ("ALIGN", (1, 0), (1, -1), "RIGHT"),
@@ -54,7 +59,7 @@ def render(report: dict) -> bytes:
     for heading, key in (("What worked", "strengths"), ("What to change", "improvements")):
         if report.get(key):
             out.append(Paragraph(heading, H2))
-            out += [Paragraph(f"<b>{_t(p['point'])}</b> {_t(p['detail'])}", BODY) for p in report[key]]
+            out += [Paragraph(f"<b>{_t(p['point']).rstrip(' .')}.</b> {_t(p['detail'])}", BODY) for p in report[key]]
     if report.get("next_steps"):
         out.append(Paragraph("Practise this week", H2))
         out += [Paragraph(f"{i}. {_t(s)}", BODY) for i, s in enumerate(report["next_steps"], 1)]
@@ -62,7 +67,7 @@ def render(report: dict) -> bytes:
         out.append(Paragraph("Answer by answer", H2))
         for q in report["questions"]:
             out.append(KeepTogether([
-                Paragraph(f"<b>{_t(q['topic'])}</b> <font color='#7A6F66'>{_t(q['label'])}, {round(q['score'])}/100</font>", BODY),
+                Paragraph(f"<b>{_t(q['topic'])}</b> <font color='#7A6F66'>{_t(q['label'])}, {_whole(q['score'])}/100</font>", BODY),
                 Paragraph(_t(q["feedback"]), BODY),
                 Paragraph(f"<font color='#7A6F66'>A stronger answer:</font> {_t(q['stronger_answer'])}", BODY), Spacer(1, 6),
             ]))

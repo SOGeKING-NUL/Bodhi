@@ -30,7 +30,9 @@ export function watch(video: HTMLVideoElement | null, report: (kind: string) => 
     if (held[kind] === HOLD[kind]) report(kind);
   };
 
-  const onVisibility = () => { if (document.hidden) report("tab_hidden"); };
+  // A page that is being reloaded is hidden for a moment too, and is gone before this runs out.
+  let away: ReturnType<typeof setTimeout> | undefined;
+  const onVisibility = () => { clearTimeout(away); if (document.hidden) away = setTimeout(() => report("tab_hidden"), 1000); };
   document.addEventListener("visibilitychange", onVisibility);
 
   const look = () => {
@@ -60,6 +62,7 @@ export function watch(video: HTMLVideoElement | null, report: (kind: string) => 
   return () => {
     stopped = true;
     clearInterval(timer);
+    clearTimeout(away);
     document.removeEventListener("visibilitychange", onVisibility);
     face?.close();
   };

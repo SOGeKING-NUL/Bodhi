@@ -7,7 +7,7 @@ Hinglish, so a persona sounds like the same person whatever language is chosen.
 PERSONAS: dict[str, dict] = {
     "priya": {
         "name": "Priya Sharma",
-        "title": "Senior HR Business Partner",
+        "title": "Senior HR partner",
         "place": "IT services firm, Gurugram",
         "style": "Warm and structured. Good for a first round.",
         "voice": "priya",

@@ -86,6 +86,7 @@ export function Interview({ info, call, camera }: RoomProps) {
                 {listening && !muted && <Hearing read={call.hearing} />}
                 <p key={status} role="status" data-muted={muted && listening ? "" : undefined}>{status}</p>
               </div>
+              {call.silent && link === "live" && <p role="status" className="r-notice c-small">{call.silent}</p>}
               {call.notice && link === "live" && <p role="status" className="r-notice c-small">{call.notice}</p>}
               <Caption text={said?.text ?? ""} size={coding ? "md" : "lg"} pace={speaking ? 200 : 0} className={speaking ? "" : "r-said"} />
               <p className="r-mine">{muted && !typed ? "" : call.mine}</p>

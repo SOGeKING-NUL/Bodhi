@@ -22,6 +22,16 @@ def test_interruptions():
     assert not speech.is_interruption("why did you pick Redis over a plain", bot)  # our own voice in their mic
 
 
+def test_our_own_voice_in_the_other_script():
+    """What the recogniser really sent for one sentence, first while it was being said and then at the end."""
+    early = "मैं पहले इस स्लो क्वेरी ढूंढूँगा एक्सप्लेन एनालाइज चलाकर देखूंगा कि इंडेक्स यूज हो रहा है या नहीं और फिर रेडिस में कैश रखूंगा क्योंकि डॉक्टर्स की लिस्ट रोज़ नहीं बदलती"
+    late = "Main pehle slow query dhoondhunga, explain analyze chalakar dekhunga ki index use ho raha hai ya nahi, aur phir Redis mein cash rakhunga kyonki doctors ki list roz nahi badalti."
+    assert not speech.is_interruption(early, late)
+    assert not speech.is_interruption("मैं पहले इस स्लो क्वेरी", late)
+    for theirs in ("मुझे लगता है कि इसमें एक और दिक्कत है", "नहीं मैंने उसे अलग तरीके से बनाया था", "सर एक बात पूछनी थी"):
+        assert speech.is_interruption(theirs, late), theirs
+
+
 def test_sentences():
     s = speech.SentenceSplitter()
     out = [x for t in ("Okay. So the GPA", " was 8.4 right? And", " then what") for x in s.push(t)] + s.flush()
@@ -47,6 +57,9 @@ def test_question_being_answered():
     assert last_question(msgs) == "Why Redis?"
     msgs += [HumanMessage("can I add something"), AIMessage("Go ahead.")]
     assert last_question(msgs) == "Why Redis? Go ahead."
+    # A coding problem is put without a question mark, and is what they answer next, not the question before it.
+    problem = "Return the first odd number. Before you write anything, talk me through how you would approach it."
+    assert last_question([*msgs, HumanMessage("b"), AIMessage(problem)]) == problem
 
 
 SETUP = {"name": "Asha", "company": "TCS", "role": "Developer", "experience": "fresher", "persona": "priya", "language": "en", "quick": True}
@@ -108,6 +121,13 @@ def test_the_interviewer_knows_the_problem_on_screen():
     setup = {**SETUP, "problem": {"title": "T", "statement": "Find the odd one.", "example": "Input: x = 1"}}
     for rnd in ("intro", "dsa"):
         assert "Find the odd one." in build_system_prompt({**new_state(setup), "round": rnd})
+
+
+def test_no_coding_before_there_is_an_editor():
+    """Asked for the coding round early, it once said "let us do it now" and gave a problem of its own, with nothing to write in."""
+    for rnd, promised in (("intro", True), ("behavioral", True), ("dsa", False), ("wrapup", False)):
+        assert ("coding part comes later" in build_system_prompt({**new_state({**SETUP, "quick": False}), "round": rnd})) == promised, rnd
+    assert "coding part comes later" not in build_system_prompt(new_state({**SETUP, "quick": True}))
 
 
 def test_a_turn_moves_on_once_however_it_moves():
@@ -225,6 +245,35 @@ def test_others_do_not_keep_questioning_the_user():
     assert "Do not ask" in room._about_asking([{"who": "meera", "text": "Utsav, what do you think?"}, *others])
     assert "Do not ask" in room._about_asking([{"who": "you", "text": "I agree."}, *others])
     assert "good moment" in room._about_asking(others * 2)
+
+
+def test_the_pdf_shows_the_same_score_as_the_page():
+    from src import pdf
+    assert [pdf._whole(x) for x in (28.5, 29.4, 48.8, 0, 100)] == [29, 29, 49, 0, 100]
+    assert pdf.render({"role": "Developer", "company": "TCS", "overall_score": 28.5, "band": "Needs work", "summary": "s",
+                       "strengths": [{"point": "Clear start", "detail": "You said it first."}]}).startswith(b"%PDF")
+
+
+def test_a_brushed_key_is_not_a_turn():
+    import asyncio
+    from types import SimpleNamespace
+    from src.gd import GDSession
+
+    async def quiet(*_a, **_k): ...
+
+    async def go():
+        room = GDSession(None, {"id": "x", "setup": {"name": "Utsav", "peers": [], "language": "en"}}, None, "")
+        room.send, room.stt = quiet, SimpleNamespace(start=quiet, stop=quiet)
+        await room.on_message({"type": "hold", "down": True})
+        await room.on_message({"type": "hold", "down": False})
+        await room.on_stt({"event": "transcript.final", "text": "Aarav."})      # what the recogniser made of the silence
+        assert not await room._human_turn(0.01) and room.turns == []
+        await room.on_message({"type": "hold", "down": True})
+        room.hold_started -= 3
+        await room.on_message({"type": "hold", "down": False})
+        await room.on_stt({"event": "transcript.final", "text": "I agree with Meera."})
+        assert await room._human_turn(0.01) and [t["text"] for t in room.turns] == ["I agree with Meera."]
+    asyncio.run(go())
 
 
 if __name__ == "__main__":

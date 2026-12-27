@@ -152,6 +152,9 @@ Do not invent facts about {s['company']}. {plan.get('company_note', '')}
         now += "\nYou planned to cover:\n" + _bullets(topics)
     if done := dialogue.topics(ledger, rnd, "done"):
         now += "\nAlready covered, do not go back to: " + "; ".join(done) + "."
+    if "dsa" in state["rounds"] and rnd in ("intro", "technical", "behavioral"):
+        now += ("\nA coding part comes later in this call, with a problem and a code editor on their screen. There is nothing to write in yet, "
+                "so set no coding problem now. If they ask for it, tell them it is coming after a few more questions.")
     return static + "\n\n" + now
 
 

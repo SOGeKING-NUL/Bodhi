@@ -208,6 +208,22 @@ def asks_something(sentence: str) -> bool:
     return is_question(sentence) or bool(_ORDER.search(norm(sentence)))
 
 
+_POINTS_BACK = re.compile(r"^[^,]*?\b(?:it|its|them|those|these|there)\b", re.I)
+
+
+def only_question(text: str) -> str:
+    """What was asked, without the small talk around it. All of it when no sentence stands out.
+    "What would you do about it?" means nothing alone, so it keeps the sentence before it."""
+    said = split(text)
+    asking = [i for i, s in enumerate(said) if asks_something(s)]
+    if not asking:
+        return text
+    first = asking[0]
+    if first and _POINTS_BACK.search(" ".join(said[first].split()[:9])) and not SAYS_AI.search(norm(said[first - 1])):
+        asking.insert(0, first - 1)
+    return " ".join(said[i] for i in asking)
+
+
 def _about(question: str) -> tuple[str, frozenset]:
     said = norm(question)
     asks = next((_ASKS[w] for w in said.split() if w in _ASKS), "")

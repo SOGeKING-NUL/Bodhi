@@ -202,6 +202,18 @@ def test_patience():
     assert patience("dsa", "Go ahead.") == 60
 
 
+def test_the_question_without_the_small_talk():
+    only = dialogue.only_question
+    assert only("I am an AI interviewer at Bodhi, and this is practice. So, Nikhil, what should the database do with the second request?") \
+        == "So, Nikhil, what should the database do with the second request?"
+    assert only("Achha, samajh gaya. Aapne index kyun lagaya? Aaram se sochiye.") == "Aapne index kyun lagaya?"
+    assert only("ठीक है। अपने project के बारे में बताइए।") == "अपने project के बारे में बताइए।"
+    assert only("Good. Now take a closing bracket on its own. What does your function do with it?") \
+        == "Now take a closing bracket on its own. What does your function do with it?", "a question that points back keeps what it points to"
+    assert only("I am an AI interviewer. What was the hardest part of building it for you?") == "What was the hardest part of building it for you?"
+    assert only("Two Sum is on your screen now.") == "Two Sum is on your screen now."
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

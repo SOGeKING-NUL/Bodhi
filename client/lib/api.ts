@@ -1,6 +1,7 @@
 /** Everything the browser asks of the server over HTTP. Live sessions use lib/live.ts. */
 
-const BASE = process.env.NEXT_PUBLIC_API_URL ?? "https://karush2807-bodhi-backend.hf.space";
+// The fallback is for `next dev` alone: next.config.ts refuses a production build without the address.
+const BASE = process.env.NEXT_PUBLIC_API_URL || "https://karush2807-bodhi-backend.hf.space";
 export const WS_BASE = BASE.replace(/^http/, "ws");
 
 /** False only in local development without Clerk keys, where the server runs in anonymous mode. */
