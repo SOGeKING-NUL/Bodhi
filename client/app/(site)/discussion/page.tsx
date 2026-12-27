@@ -2,7 +2,7 @@
 
 import { Check, RefreshCw } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
-import { Segmented, TableScene, TextField } from "@/app/lab/cabin/_ui";
+import { Segmented, TableScene, TextField } from "@/components/cabin/ui";
 import { Frame } from "@/components/Frame";
 import { End, Group, Panel, Part, useSetup } from "@/components/setup/parts";
 import { createDiscussion, getMe, updateMe, type Language } from "@/lib/api";

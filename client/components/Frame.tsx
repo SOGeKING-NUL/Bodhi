@@ -3,8 +3,8 @@
 import { useClerk, useUser } from "@clerk/nextjs";
 import { UserRound } from "lucide-react";
 import type { ReactNode } from "react";
-import { Menu, Toaster, Wordmark } from "@/app/lab/cabin/_ui";
-import { ThemeSwitch } from "@/app/lab/_theme/ThemeSwitch";
+import { Menu, Toaster, Wordmark } from "@/components/cabin/ui";
+import { ThemeSwitch } from "@/components/cabin/theme/ThemeSwitch";
 import { AUTH_ON } from "@/lib/api";
 
 function Account() {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, CodeEditor, Glide } from "@/app/lab/cabin/_ui";
+import { Button, CodeEditor, Glide } from "@/components/cabin/ui";
 import type { RoomState } from "@/lib/live";
 
 const SEND_MS = 700;

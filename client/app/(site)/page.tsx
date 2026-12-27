@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { Across } from "@/app/lab/cabin/_landing/Across";
-import { Close } from "@/app/lab/cabin/_landing/Close";
-import { Header } from "@/app/lab/cabin/_landing/Header";
-import { Notes } from "@/app/lab/cabin/_landing/Notes";
-import { Rounds } from "@/app/lab/cabin/_landing/Rounds";
-import { RoundTable } from "@/app/lab/cabin/_landing/RoundTable";
-import { landingFonts } from "@/app/lab/cabin/_landing/hindi";
-import Hero from "@/app/lab/cabin/_scene/Hero";
-import { Wordmark } from "@/app/lab/cabin/_ui/Wordmark"; // not from the pack: a server page that imports the pack ships all of it
-import "@/app/lab/cabin/_landing/landing.css";
+import { Across } from "@/components/cabin/landing/Across";
+import { Close } from "@/components/cabin/landing/Close";
+import { Header } from "@/components/cabin/landing/Header";
+import { Notes } from "@/components/cabin/landing/Notes";
+import { Rounds } from "@/components/cabin/landing/Rounds";
+import { RoundTable } from "@/components/cabin/landing/RoundTable";
+import { landingFonts } from "@/components/cabin/landing/hindi";
+import Hero from "@/components/cabin/scene/Hero";
+import { Wordmark } from "@/components/cabin/ui/Wordmark"; // not from the pack: a server page that imports the pack ships all of it
+import "@/components/cabin/landing/landing.css";
 
 /** Where every "Start practising" leads. Anyone who is not signed in is asked to sign in there first (middleware.ts). */
 const START = "/home";

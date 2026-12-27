@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { toast } from "@/app/lab/cabin/_ui";
+import { toast } from "@/components/cabin/ui";
 import { deleteResume, uploadResume, type Me } from "@/lib/api";
 
 /* ponytail: a fixed wait, a little longer than the toast with its Undo stays. If toast() learns to say when it has gone, delete then instead. */

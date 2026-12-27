@@ -3,7 +3,7 @@
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Button, ButtonLink, DeskScene, EmptyState, ErrorNote, Glide, Peg, Skeleton, SkeletonBar, TableScene, type PegId } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, DeskScene, EmptyState, ErrorNote, Glide, Peg, Skeleton, SkeletonBar, TableScene, type PegId } from "@/components/cabin/ui";
 import { Frame } from "@/components/Frame";
 import { getMe, getSession, type Me, type PastSession } from "@/lib/api";
 import { personaOf } from "@/lib/data";

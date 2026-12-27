@@ -1,11 +1,11 @@
 // Takes the pictures that stand in for the figurines wherever nothing turns:
 //   node scripts/people/pictures.mjs --tools <folder with playwright installed> [who ...] [--base http://localhost:3210] [--to <folder>] [--gpu]
 // The client does not depend on Playwright, so say where one is (any folder whose node_modules has it; if that folder
-// has a slot.mjs, it is used to wait for a turn, as the lab's screenshot tools do). The dev server must be running:
-// each picture is the page /lab/cabin/people/shot, drawn by the same meshes and shader as the 3D scene, on a clear ground.
+// has a slot.mjs, it is used to wait for a turn, as other screenshot tools do). The dev server must be running:
+// each picture is the page /studio/people, drawn by the same meshes and shader as the 3D scene, on a clear ground.
 // One page is opened for each view, and everyone is changed in it: no new page and no new shaders for each picture.
 // Writes WebP files into public/people/pic/, their sizes into sizes.json beside them, and a version for their addresses into
-// app/lab/cabin/_ui/pictures.json (see picture() in _ui/people.ts). With --to they go to that folder instead, to look at first, and nothing else is written.
+// components/cabin/ui/pictures.json (see picture() in people.ts beside it). With --to they go to that folder instead, to look at first, and nothing else is written.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -19,7 +19,7 @@ if (existsSync(join(tools, "slot.mjs"))) await import(pathToFileURL(join(tools, 
 const { chromium } = createRequire(join(tools, "package.json"))("playwright");
 
 const OUT = to ? to.replace(/[\\/]*$/, "/") : fileURLToPath(new URL("../../public/people/pic/", import.meta.url));
-const VERSION = fileURLToPath(new URL("../../app/lab/cabin/_ui/pictures.json", import.meta.url));
+const VERSION = fileURLToPath(new URL("../../components/cabin/ui/pictures.json", import.meta.url));
 const EVERYONE = ["priya", "rajesh", "arjun", "meenakshi", "moderator", "aarav", "kabir", "dev", "meera", "ananya", "sana"];
 const AT_A_DESK = EVERYONE.slice(0, 4);
 /** How the head is held for each thing an interviewer can be doing. Speaking is the calm head with the mouth open, so the two can be shown in turn. */
@@ -44,7 +44,7 @@ const viewOf = (query) => new URLSearchParams(query).get("view"), wanted = jobs.
 for (const [name, query] of wanted.sort((a, b) => (viewOf(a[1]) < viewOf(b[1]) ? -1 : viewOf(a[1]) > viewOf(b[1]) ? 1 : 0))) {
   try {
     const asked = new URLSearchParams(query).toString();
-    if (viewOf(query) !== open) await page.goto(`${base}/lab/cabin/people/shot?${asked}`, { waitUntil: "load", timeout: 90000 });
+    if (viewOf(query) !== open) await page.goto(`${base}/studio/people?${asked}`, { waitUntil: "load", timeout: 90000 });
     else await page.evaluate((q) => history.pushState(null, "", "?" + q), asked);
     open = viewOf(query);
     await page.waitForFunction((q) => window.__shown === q, asked, { timeout: 60000 });

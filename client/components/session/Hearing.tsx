@@ -1,4 +1,4 @@
-import { LevelDots } from "@/app/lab/cabin/_ui";
+import { LevelDots } from "@/components/cabin/ui";
 import { useLevel } from "./useLevel";
 
 /** Your voice, as five dots. */

@@ -1,7 +1,8 @@
+import type { ReactNode } from "react";
 import type { Report } from "@/lib/api";
-import { Marks, Stamp } from "@/app/lab/cabin/_paper/pen";
-import { Leaders, Paper, Particular, Particulars, SectionBar, Sheet } from "@/app/lab/cabin/_paper/sheet";
-import { Sheets } from "@/app/lab/cabin/_paper/Sheets";
+import { Marks, Stamp } from "@/components/cabin/paper/pen";
+import { Leaders, Paper, Particular, Particulars, SectionBar, Sheet } from "@/components/cabin/paper/sheet";
+import { Sheets } from "@/components/cabin/paper/Sheets";
 import { PenLines } from "./PenLines";
 import "./sheet.css";
 
@@ -13,14 +14,16 @@ export interface CoverProps {
   state?: "marked" | "writing" | "blank";
   /** Printed at the right of the bar. */
   aside?: string;
-  as?: "h1" | "h2";
+  as?: "h1" | "h2" | "h3";
+  /** Anything more to go on the same sheet. */
+  children?: ReactNode;
 }
 
 const PAPER = { interview: "Paper A: Interview", gd: "Paper B: Group discussion" };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 /** The first sheet: who sat, for what, the ringed marks, the band as a stamp, and what the interviewer made of it. */
-export function Cover({ report: r = {}, date, state = "marked", aside = "Practice", as: Title = "h1" }: CoverProps) {
+export function Cover({ report: r = {}, date, state = "marked", aside = "Practice", as: Title = "h1", children }: CoverProps) {
   const gd = r.kind === "gd", scored = r.overall_score != null;
   const post = gd ? r.topic : [r.role, r.company].filter(Boolean).join(" at ");
   return (
@@ -47,6 +50,7 @@ export function Cover({ report: r = {}, date, state = "marked", aside = "Practic
           {r.summary && <p>{r.summary}</p>}
         </div>
       ) : state === "writing" ? <PenLines /> : <div className="grid gap-3">{[0, 1, 2].map((n) => <Leaders key={n} loading block />)}</div>}
+      {children}
     </Sheet>
   );
 }

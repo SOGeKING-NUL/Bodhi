@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, ButtonLink, DeskScene, ErrorNote, PEERS, PEOPLE, TableScene, type InterviewerId, type PegId } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, DeskScene, ErrorNote, PEERS, PEOPLE, TableScene, type InterviewerId, type PegId } from "@/components/cabin/ui";
 import { downloadReport, type Report } from "@/lib/api";
 import { PERSONAS } from "@/lib/data";
 import { EvaluationSheet } from "./EvaluationSheet";

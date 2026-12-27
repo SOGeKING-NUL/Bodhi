@@ -1,4 +1,4 @@
-// Hair that the round 3 kit (herHair3 in head.mjs) lacks: it gathers every head of hair in a bun low on the neck. A style in landmarks.json
+// Hair that herHair3 in head.mjs lacks: that one gathers every head of hair in a bun low on the neck. A style in landmarks.json
 // (`hers.hair`) names one of these with `style`, and gets what stands in for that bun, and the comb that goes with it.
 // Each is (h, coil) => { add(x, y, z) => [distance, comb angle], comb?(x, y, z) }, in the skull's own space (see `hers.note` in landmarks.json).
 import { ellipsoid, roundCone, smin, smooth } from "./sdf.mjs";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { SET } from "@/app/lab/cabin/_ui";
+import { SET } from "@/components/cabin/ui";
 import "./press.css";
 
 /** From the moment `on` is true until the stamp has gone up again, in ms. The timings inside it are in press.css. */
@@ -36,8 +36,9 @@ export function Press({ on, view, className = "", children }: { on: boolean; vie
   const host = useRef<HTMLDivElement>(null);
   // The sheet may be lying in perspective, so the place comes from where the print really is on the screen.
   useLayoutEffect(() => {
-    const at = host.current?.getBoundingClientRect(), mark = host.current?.querySelector(".ev-mark")?.getBoundingClientRect();
-    if (!on || !at || !mark || !host.current) return;
+    if (!on || !host.current) return; // measuring makes the browser lay the sheet out and fetch its fonts, so not before it is needed
+    const at = host.current.getBoundingClientRect(), mark = host.current.querySelector(".ev-mark")?.getBoundingClientRect();
+    if (!mark) return;
     const { style } = host.current;
     style.setProperty("--at-x", `${mark.left + mark.width / 2 - at.left}px`);
     style.setProperty("--at-y", `${mark.top + mark.height / 2 - at.top}px`);

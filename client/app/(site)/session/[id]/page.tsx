@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
-import { Button, ButtonLink, HoldKey, Skeleton, SkeletonBar } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, HoldKey, Skeleton, SkeletonBar } from "@/components/cabin/ui";
 import { Frame } from "@/components/Frame";
 import { AtDesk, Words } from "@/components/report/AtDesk";
 import { morph } from "@/components/screen";

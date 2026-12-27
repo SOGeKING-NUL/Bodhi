@@ -6,7 +6,7 @@ import math, random
 
 SIZE = 720
 # (fill, share of chips). Chips are only a shade away from the page, so text stays easy to read on top.
-# (colour, opacity, share of chips). White and black at low opacity, so the same floor works on any colour option.
+# (colour, opacity, share of chips). White and black at low opacity, so the same floor works on any page colour.
 CHIPS = {
     "light": [("#FFFFFF", .62, .40), ("#1E2420", .045, .30), ("#1E2420", .075, .18), ("#FFFFFF", .34, .12)],
     "dark": [("#FFFFFF", .04, .40), ("#000000", .15, .30), ("#FFFFFF", .065, .18), ("#000000", .08, .12)],

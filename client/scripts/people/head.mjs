@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { capsule, carve, ellipsoid, len, noise, roundCone, smax, smin, smooth, sphere } from "./sdf.mjs";
 import { STYLES } from "./hair.mjs";
 
-const F = JSON.parse(readFileSync(new URL("../../app/lab/cabin/_people/landmarks.json", import.meta.url), "utf8"));
+const F = JSON.parse(readFileSync(new URL("../../components/cabin/people/landmarks.json", import.meta.url), "utf8"));
 const { abs, atan2, cos, sin, min, max } = Math;
 
 /** The height of the neck joint when a figure stands. */
@@ -212,10 +212,9 @@ function herEarrings(x, y, z, kind, ear) {
   return smin(d, bell, 0.004);
 }
 
-// ---------- her head, round 3: the kit the softer women's heads are made with ----------
-// The softer head above is a woman's, but not yet lovely to look at: a blank mask, wide and flat, under a cap of hair. These are four whole
-// answers to "a beautiful, calming woman" (clay, hair and paint), different in direction and not by millimetres:
-// (four were made for Priya; the one chosen, B, is the base of every woman now: one egg of a face, large soft eyes, a small nose, a clear smile).
+// ---------- her head: what the women's heads are made with ----------
+// The softer head above is a woman's, but a blank mask, wide and flat, under a cap of hair. This is the base of every woman now:
+// one egg of a face, large soft eyes, a small nose, a clear smile.
 // What they share is in landmarks.json (`hers.r3`), what is each one's own under her name in `hers`, and their hair in `hers.hair`;
 // the paint (face.ts) reads the same numbers. What is new in the clay, against the softer head:
 //   - the jaw rises from the chin towards the ear (`rake`), so that from the side it is a line going up and not a level slab;

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, ButtonLink, Caption, HoldKey, PEOPLE, TableScene, type PegId } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, Caption, HoldKey, PEOPLE, TableScene, type PegId } from "@/components/cabin/ui";
 import { Frame } from "../Frame";
 import { Clock } from "./Clock";
 import { Hearing } from "./Hearing";

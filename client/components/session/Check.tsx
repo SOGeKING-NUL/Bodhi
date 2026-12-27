@@ -1,7 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
-import { Button, DeskLamp, ErrorNote, Glide, LevelDots, Toggle } from "@/app/lab/cabin/_ui";
+import { Button, DeskLamp, ErrorNote, Glide, LevelDots, Toggle } from "@/components/cabin/ui";
 import { SelfView } from "./SelfView";
 import { useDevices, type Ready } from "./useDevices";
 import { useLevel } from "./useLevel";

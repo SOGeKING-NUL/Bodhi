@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { Combobox, FileDrop, Nameplate, PEOPLE, Segmented, Shelf, TextArea, TextField, type InterviewerId } from "@/app/lab/cabin/_ui";
+import { Combobox, FileDrop, Nameplate, PEOPLE, Segmented, Shelf, TextArea, TextField, type InterviewerId } from "@/components/cabin/ui";
 import { Frame } from "@/components/Frame";
 import { End, Group, Panel, Part, useSetup } from "@/components/setup/parts";
 import { useResume } from "@/components/setup/useResume";

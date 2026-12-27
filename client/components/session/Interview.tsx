@@ -2,7 +2,7 @@
 
 import { Mic, MicOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button, ButtonLink, Caption, DeskScene, Toggle } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, Caption, DeskScene, Toggle } from "@/components/cabin/ui";
 import type { SessionInfo } from "@/lib/api";
 import { personaOf } from "@/lib/data";
 import { Frame } from "../Frame";

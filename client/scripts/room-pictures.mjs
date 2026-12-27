@@ -1,8 +1,8 @@
 // Takes the backdrop pictures that stand behind the flat scenes (DeskScene: the desk from the candidate's chair; TableScene: the round table from above):
 //   node scripts/room-pictures.mjs --tools <folder with playwright installed> [--base http://localhost:3210] [--gpu] [name]
 // The client does not depend on Playwright, so say where one is (any folder whose node_modules has it; if that folder has a slot.mjs,
-// it is used to wait for a turn, as the lab's screenshot tools do). The dev server must be running: each picture is the page
-// /lab/cabin/room, the same 3D room as the landing's opening scene, held still, in each time of day, in the Kajal colours.
+// it is used to wait for a turn, as other screenshot tools do). The dev server must be running: each picture is the page
+// /studio/room, the same 3D room as the landing's opening scene, held still, in each time of day.
 // --gpu draws with the machine's graphics card instead of in software (quicker; the pictures are the same).
 // Writes WebP files into public/room/ and their sizes into public/room/sizes.json.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -30,7 +30,7 @@ for (const [kind, query, quality, scale] of PICTURES) for (const time of TIMES) 
   const name = `${kind}-${time}`;
   if (only && !name.startsWith(only)) continue;
   try {
-    await page.goto(`${base}/lab/cabin/room?${query}&theme=${time}&palette=kajal`, { waitUntil: "load", timeout: 120000 });
+    await page.goto(`${base}/studio/room?${query}&theme=${time}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForFunction("window.__roomReady === true", null, { timeout: 90000 });
     const bytes = Buffer.from((await page.evaluate(([q, s]) => window.__roomShot(q, s), [quality, scale])).split(",")[1], "base64");
     if (bytes.length < 400) throw new Error("the picture is empty");

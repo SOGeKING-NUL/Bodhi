@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, type FormEvent } from "react";
-import { Button, TextArea } from "@/app/lab/cabin/_ui";
+import { Button, TextArea } from "@/components/cabin/ui";
 
 /** Longer than the server keeps is not worth typing (MAX_TYPED in backend/src/interview.py). */
 const MAX = 4000;

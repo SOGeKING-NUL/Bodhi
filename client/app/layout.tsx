@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   title: { default: "Bodhi: practise interviews and group discussions out loud", template: "%s | Bodhi" },
   description: "Spoken mock interviews and placement-style group discussions for students and professionals in India, in English, Hinglish or Hindi.",
 };
-// Kajal's page colour by day and at night (app/lab/_theme/palettes.css). The browser's own bar cannot read a variable.
+// The page's colour by day and at night (--b-canvas in components/cabin/theme/palette.css). The browser's own bar cannot read a variable.
 export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#F5F2EC" }, { media: "(prefers-color-scheme: dark)", color: "#2F2E2D" }] };
 
 /** Fonts, colours and the frame come with the pages: app/(site)/layout.tsx. */

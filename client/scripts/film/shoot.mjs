@@ -2,8 +2,8 @@
 //   node scripts/film/shoot.mjs --tools <folder with playwright installed> [--base http://localhost:3210] [--raw <folder>] [--sharp 2] [light] [dusk] [dark]
 // Run it again whenever the room, the timeline, the editor panel or Priya changes; name a time of day to shoot only that one.
 // The client does not depend on Playwright, so say where one is (any folder whose node_modules has it; if that folder has a slot.mjs, it is used to
-// wait for a turn, as the lab's screenshot tools do). It needs Chrome, a server with the lab's pages (the dev server will do) and Python with Pillow and numpy.
-// The page /lab/cabin/film draws the live scene, on its best tier, at the moments that page's plan.ts asks for; the pictures go to a folder of their own
+// wait for a turn, as other screenshot tools do). It needs Chrome, a server with the studio's pages (the dev server, or a build made with NEXT_PUBLIC_STUDIO=1) and Python with Pillow and numpy.
+// The page /studio/film draws the live scene, on its best tier, at the moments that page's plan.ts asks for; the pictures go to a folder of their own
 // as PNG (--raw keeps them; --sharp is how many film pixels there are to a CSS pixel on a phone 390 wide), and pack.py cuts them up, compresses them and writes the film's files.
 // Do not save files of the scene meanwhile: the dev server would reload the page, and that time of day is shot again from the start.
 import { spawn } from "node:child_process";
@@ -30,7 +30,7 @@ async function shoot(time) {
   try {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    await page.goto(`${base}/lab/cabin/film?theme=${time}&palette=kajal`, { waitUntil: "load", timeout: 120000 });
+    await page.goto(`${base}/studio/film?theme=${time}`, { waitUntil: "load", timeout: 120000 });
     await page.waitForFunction(() => !!window.__film, null, { timeout: 120000 });
     const takes = await page.evaluate(() => window.__film.plan()), started = Date.now(), waiting = [...takes.entries()];
     // four at a time: while one picture is being written, the next is drawn

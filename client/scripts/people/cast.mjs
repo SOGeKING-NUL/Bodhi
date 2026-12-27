@@ -1,4 +1,4 @@
-// The cast: who is made of what. Ids are the ones in app/lab/cabin/_ui/people.ts.
+// The cast: who is made of what. Ids are the ones in components/cabin/ui/people.ts.
 // The four interviewers are seen close (`near`): finer meshes. Everyone else is only ever seen small.
 import { makeBody, MAN, WOMAN } from "./body.mjs";
 import { makeHead } from "./head.mjs";
@@ -7,7 +7,7 @@ import { makeSaree } from "./saree.mjs";
 const both = (make) => ({ standing: make("standing"), seated: make("seated") });
 const saree = (id, s) => both((pose) => makeSaree(id, pose, s));
 const body = (id, s) => both((pose) => makeBody(id, pose, s));
-/* The two heads. A woman's is a skull of her own (`her`): her measures are in _people/landmarks.json and her hair in head.mjs and hair.mjs.
+/* The two heads. A woman's is a skull of her own (`her`): her measures are in components/cabin/people/landmarks.json and her hair in head.mjs and hair.mjs.
    A man's is the family's skull with a heavy brow, a broad square jaw, a bigger nose and a thick neck. A person then varies a little from that. */
 const MEN = { neck: 0.06, jaw: 1.05, corner: 1.14, chin: 1.12, cheek: 0.7, brow: 1, nose: 1.15, lips: 0.82, eye: 0.95 };
 

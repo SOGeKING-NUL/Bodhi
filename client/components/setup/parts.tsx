@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Button, ErrorNote, FILL_MS, Glide } from "@/app/lab/cabin/_ui";
+import { Button, ErrorNote, FILL_MS, Glide } from "@/components/cabin/ui";
 import "./setup.css";
 
 /** The panel both setup forms are made in. What opens in it (an error, the job description, a round) makes the rest slide, never jump. */

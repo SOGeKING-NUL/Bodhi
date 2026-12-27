@@ -5,7 +5,7 @@
 Where the camera stands still, a frame is kept as patches: the boxes in which it differs from a plate, the picture of the room at rest. Where the
 camera travels a frame is one whole picture. Every frame is then put together again from the compressed pictures and compared with what was shot.
 The four files: the picture the scene opens on, an ordinary image, which the page shows before any script has run; one frame in four; the rest; and the list of every
-picture and frame (_scene/filmPlayer.ts says what is in it). They are named after their contents, so a browser never puts old and new pictures together. files.json is
+picture and frame (components/cabin/scene/filmPlayer.ts says what is in it). They are named after their contents, so a browser never puts old and new pictures together. files.json is
 part of the page's own code: the name of each list and first picture, and where on the film's plane that picture is (a tangent of 1 is 1).
 """
 import hashlib, io, json, re, sys
@@ -21,7 +21,7 @@ HOW = {"webp": {"method": 4, "use_sharp_yuv": True, "exact": True}, "avif": {"sp
 ENDS = {"plate": "", "list": ".json"}  # what a server knows, it sends as it should: an image, and text it may compress
 CHANGED = 6    # how many of 255 levels a pixel must differ by to be part of a patch
 CELL = 8       # px: the grid on which neighbouring changes are gathered into one patch
-HERO = Path(__file__).parents[2] / "app/lab/cabin/_scene/Hero.tsx"
+HERO = Path(__file__).parents[2] / "components/cabin/scene/Hero.tsx"
 STILLS = [float(p) for p in re.findall(r"<Still p=\{([\d.]+)\}", HERO.read_text(encoding="utf-8"))]  # the frames shown to visitors who want no motion come with the first file
 
 

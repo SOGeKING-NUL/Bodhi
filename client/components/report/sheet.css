@@ -1,4 +1,4 @@
-/* What the evaluation sheet needs beyond the paper itself (_paper/paper.css): the row with the marks and the stamp, and the pen. */
+/* What the evaluation sheet needs beyond the paper itself (components/cabin/paper/paper.css): the row with the marks and the stamp, and the pen. */
 .t-cabin .t-paper {
   .ev-cover { max-width: none; }
   /* The marks at one end and the stamp at the other, as on a returned answer sheet. */

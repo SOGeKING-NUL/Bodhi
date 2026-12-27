@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Button, ButtonLink, Dialog, ErrorNote, HoldConfirm, Progress } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, Dialog, ErrorNote, HoldConfirm, Progress } from "@/components/cabin/ui";
 import type { Call } from "./useCall";
 import type { useLife } from "./useLife";
 

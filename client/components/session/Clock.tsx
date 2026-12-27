@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Timer } from "@/app/lab/cabin/_ui";
+import { Timer } from "@/components/cabin/ui";
 import type { RoomState } from "@/lib/live";
 
 /** The server's clock is the real one; this only keeps it moving between updates. It ticks by itself, so the room does not render every second. */

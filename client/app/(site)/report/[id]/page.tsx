@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { Button, ButtonLink, PEOPLE } from "@/app/lab/cabin/_ui";
+import { Button, ButtonLink, PEOPLE } from "@/components/cabin/ui";
 import { Frame } from "@/components/Frame";
 import { AtDesk, Words } from "@/components/report/AtDesk";
 import { Cover } from "@/components/report/EvaluationSheet";

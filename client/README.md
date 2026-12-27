@@ -22,9 +22,23 @@ Both are read at build time. `next build` stops if `NEXT_PUBLIC_API_URL` is miss
 | Path | What |
 |---|---|
 | `/` | Landing |
+| `/example` | A whole report on a made-up candidate |
 | `/home` | Start something, or open a past report |
 | `/interview`, `/discussion` | Setup |
 | `/session/[id]` | Microphone check, then the live room |
 | `/report/[id]` | The report |
 
-Colours are the `bodhi-*` tokens in `app/globals.css`. Use `bodhi-clay-strong` for anything with words on it; `bodhi-clay` is too light for text.
+## Where things are
+
+| Folder | What |
+|---|---|
+| `app/(site)` | The pages |
+| `components/cabin` | The design: `theme` (colours, type, day, dusk and night), `ui` (buttons, fields, scenes), `scene` (the opening room and the phones' film of it), `people`, `paper`, `landing` |
+| `components/setup`, `session`, `report` | The screens behind the pages |
+| `app/studio`, `scripts` | How the site's own pictures are made |
+
+Every colour of a page is a variable in `components/cabin/theme/palette.css`; the drawn room and people have theirs in `components/cabin/ui/paint.ts`. Nothing else may add one.
+
+## The studio
+
+The film of the opening scene, the pictures of the people and the rooms behind them are taken from pages under `/studio`, by `scripts/film/shoot.mjs`, `scripts/people/pictures.mjs` and `scripts/room-pictures.mjs` (each says how to run it). `next dev` serves those pages. A production build leaves them out unless `NEXT_PUBLIC_STUDIO=1`.

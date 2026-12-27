@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { DeskScene, TableScene, type InterviewerId, type PegState } from "@/app/lab/cabin/_ui";
-import { Paper } from "@/app/lab/cabin/_paper/sheet";
+import { DeskScene, TableScene, type InterviewerId, type PegState } from "@/components/cabin/ui";
+import { Paper } from "@/components/cabin/paper/sheet";
 import { useNarrow } from "../screen";
 import { Press } from "./Press";
 import "../session/room.css";
