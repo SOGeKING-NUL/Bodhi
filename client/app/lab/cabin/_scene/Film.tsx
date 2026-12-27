@@ -42,7 +42,7 @@ const nearest = (shots: Shot[], p: number, ok: (s: Shot) => boolean) => shots.re
 
 /** Opens the film of one time of day. `news` is called when there is more of it to show, `failed` if there never will be. */
 function open(theme: Theme, still: boolean, news: () => void, failed: () => void): Reel {
-  let live = true, book: Book | undefined, arrived = 0, tell: (ask: Ask) => void = () => {}, worker: Worker | undefined, wanted = new Set<number>(), last = 0;
+  let live = true, book: Book | undefined, arrived = 0, tell: (ask: Ask) => void = () => {}, worker: Worker | undefined, wanted = new Set<number>(), last = 0, way = 1, plan = "";
   const held = new Map<number, ImageBitmap>(), shots: Shot[] = [];
   const weight = (n: number) => book!.pictures[n][2] * book!.pictures[n][3] * 4;
 
@@ -61,7 +61,7 @@ function open(theme: Theme, still: boolean, news: () => void, failed: () => void
     tell({ files: still ? [at(0)] : [at(0), at(1)], type: `image/${type}`, sizes: pictures.map((p) => p[type === "webp" ? 4 : 5]), first });
   };
   /** The worker could not do it: the same work on the page's own thread. */
-  const here = () => { worker?.terminate(); worker = undefined; arrived = 0; tell = reel((m) => hear(m)); start(); };
+  const here = () => { worker?.terminate(); worker = undefined; arrived = 0; plan = ""; tell = reel((m) => hear(m)); start(); };
 
   BOOKS[theme]().then((m) => {
     if (!live) return;
@@ -81,8 +81,13 @@ function open(theme: Theme, still: boolean, news: () => void, failed: () => void
     /** Asks for the pictures round the playhead: every frame near it, one in two and one in four further off, more of them ahead than behind. `room` is how much may be open; the nearest frame always is. */
     look(p, room) {
       if (!arrived) return;
-      const way = p < last ? -1 : 1, there = (s: Shot) => s.layers.every(([n]) => n < arrived), middle = shots.indexOf(nearest(shots, p, there)!);
+      if (p !== last) way = p < last ? -1 : 1; // asked again at the same place it is still going the same way
+      const there = (s: Shot) => s.layers.every(([n]) => n < arrived), middle = shots.indexOf(nearest(shots, p, there)!);
       last = p;
+      // a picture that arrives, or a step too small to reach another frame, changes nothing about what is wanted
+      const same = [middle, way, room, arrived].join();
+      if (same === plan) return;
+      plan = same;
       const cost = (i: number) => { const d = (i - middle) * way; return (d < 0 ? -2 * d : d) / (i % 4 ? (i % 2 ? 1 : 2) : 4); };
       wanted = new Set();
       let sum = 0;
