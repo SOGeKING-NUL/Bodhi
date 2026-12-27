@@ -110,6 +110,12 @@
   .cl-footer nav { display: flex; gap: 24px; }
   .cl-footer p { margin-left: auto; }
 
+  @media (max-width: 899px) {
+    /* over the opening scene, which fills a phone's screen, there is no bar: the picture runs up behind the names and buttons and fades into the page colour there */
+    .cl-header[data-solid][data-over] { background: none; border-bottom-color: transparent; }
+    .cl-header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -36px; background: linear-gradient(to bottom, var(--page) 30%, color-mix(in srgb, var(--page) 70%, transparent) 62%, transparent); opacity: 0; pointer-events: none; transition: opacity var(--t) var(--ease); }
+    .cl-header[data-solid][data-over]::before { opacity: 1; }
+  }
   @media (max-width: 960px) {
     .cl-rounds, .cl-plaque { grid-template-columns: minmax(0, 1fr); }
     .cl-table-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 40px; }

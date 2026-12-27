@@ -10,18 +10,19 @@ const { lamp, down, push } = STRETCHES;
     `step` is how far (px on a phone 390 wide) a thing may move from one frame to the next. Where the camera travels every frame is a whole picture:
     nobody stops there, so all but the last are taken at `sharp` times the sharpness of the rest. */
 const shots = () => [
-  { id: "model", from: 0, to: lamp[0], plates: [0], step: 5, sharp: 1 },
-  { id: "lit", from: lamp[0], to: down[0], plates: [0, resting(lamp[1], down[0])], step: 5, sharp: 1 }, // the lamp comes on: from one plate to the other
-  { id: "down", from: down[0], to: down[1], plates: [], step: 24, sharp: 0.7 },
-  { id: "seat", from: down[1], to: push[0], plates: [resting(down[1], push[0])], step: 6, sharp: 1 },
+  { id: "model", from: 0, to: lamp[0], plates: [0], step: 7, sharp: 1 },
+  { id: "lit", from: lamp[0], to: down[0], plates: [0, resting(lamp[1], down[0])], step: 6, sharp: 1 }, // the lamp comes on: from one plate to the other
+  { id: "down", from: down[0], to: down[1], plates: [], step: 28, sharp: 0.7 },
+  { id: "seat", from: down[1], to: push[0], plates: [resting(down[1], push[0])], step: 7, sharp: 1 },
   { id: "push", from: push[0], to: push[1], plates: [], step: 10, sharp: 0.7 },
 ];
 export type Rect = [number, number, number, number];
 
-/* Every shape the view has on screens up to 899 wide. The poster's box and the panel's place are those scene.css gives them there. */
-const SIZES = [320, 360, 390, 412, 430, 480, 600, 768, 820, 899].flatMap((width) => (width < 500 ? [0.5, 0.7, 0.86, 1, 1.2, 1.4, 1.6, 1.75] : [0.3, 0.6, 0.9, 1.15, 1.3]).map((tall): Screen => {
+/* Every shape of screen up to 899 wide, standing and on its side. The poster's box and the panel's place are those scene.css gives them there. */
+const SIZES = [320, 360, 390, 412, 430, 480, 600, 768, 820, 899].flatMap((width) => (width < 500 ? [1.3, 1.5, 1.78, 2, 2.17, 2.35] : [0.42, 0.5, 0.7, 1, 1.34, 1.6]).map((tall): Screen => {
   const height = Math.round(width * tall);
-  return { width, height, box: { x: -0.46 * width, y: 64, w: 1.54 * width, h: height - 72 }, land: { cx: width / 2, cy: 72 + (width - 32) * 0.3125, w: width - 32 }, phone: true };
+  const h = Math.max(220, height - 314), side = height <= 500; // (the address bar makes the poster a little smaller than this: then less is seen, not more)
+  return { width, height, box: side ? { x: 0.48 * width, y: 60, w: 0.52 * width, h: height - 72 } : { x: width / 2 - 0.59 * h, y: 64, w: 1.18 * h, h }, land: { cx: width / 2, cy: 84 + (width - 32) * 0.3125, w: width - 32 }, phone: true };
 }));
 
 /** The part of the film's plane that some screen shows while the picture taken at `at` is up, from p = a to b, and that has some of the room in it. */
@@ -60,7 +61,7 @@ function marks(p: number): { at: V3[]; glow: number[] } {
 function change(a: number, b: number) {
   const on = (at: number, p: V3, x = lay(b, at, FILMED), [u, v, z] = sight(filmed(at), p)) => (z > 0.3 ? [x.left + x.k * u, x.top + x.k * v] : null);
   const was = marks(a), now = marks(b);
-  const moved = was.at.map((p, i) => { const s = on(a, p), t = on(b, now.at[i]); return s && t && t[0] > -40 && t[0] < 430 && t[1] > -40 && t[1] < 560 ? Math.hypot(s[0] - t[0], s[1] - t[1]) : 0; });
+  const moved = was.at.map((p, i) => { const s = on(a, p), t = on(b, now.at[i]); return s && t && t[0] > -40 && t[0] < 430 && t[1] > -40 && t[1] < 884 ? Math.hypot(s[0] - t[0], s[1] - t[1]) : 0; });
   return Math.max(...moved, ...was.glow.map((g, i) => Math.abs(g - now.glow[i])));
 }
 

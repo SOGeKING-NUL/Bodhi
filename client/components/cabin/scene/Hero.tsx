@@ -102,7 +102,7 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
     /* Which words are on stage, and how far in, is written straight onto their boxes. React is left out of it: drawing the hero again, and the browser
        working out the style of all that changed, took longer than a frame on a weak laptop. Only what has changed is written: for most of the scroll most boxes are off stage. */
     const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")].map((el) => { const id = el.dataset.w as WordId; return { el, id, middle: (WORDS[id][0] + WORDS[id][1]) / 2, k: NaN, d: 0, on: id === "intro" }; });
-    let target = 0, frame = 0, last = 0, first = true, seen = NaN, speed = 0;
+    let target = 0, frame = 0, last = 0, first = true, seen = NaN, speed = 0, narrow = false;
 
     const paint = (p: number) => {
       // once the picture has given way to the editor there is nothing left to draw: only the step across that line wakes the scene
@@ -115,7 +115,7 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
         if (on !== b.on) b.el.toggleAttribute("data-up", (b.on = on));
       }
       // the picture gives way to the real editor
-      const left = Math.round((1 - seg(p, 0.93, 0.985)) * 1000) / 1000;
+      const left = Math.round((1 - (narrow ? 0.5 : 1) * seg(p, 0.93, 0.985)) * 1000) / 1000;
       if (left !== seen && view.current) view.current.style.opacity = String((seen = left));
     };
     /* A dress rehearsal, in a calm moment. The first time the browser draws a soft shadow, a picture or a see-through layer it builds a program for the graphics
@@ -155,6 +155,7 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
       else if (!frame) { last = performance.now(); frame = requestAnimationFrame(tick); }
     };
     const measure = () => {
+      narrow = innerWidth < 900; // there the editor is a card, and the picture stays behind it
       const m = mock.current?.getBoundingClientRect(), v = view.current?.getBoundingClientRect();
       // the laptop screen is flown to exactly where the mock is; it is 16:10, so on a phone it lands on the mock's upper part
       screenRect.current = m && v ? { cx: m.left + m.width / 2 - v.left, cy: m.top + m.width * 0.3125 - v.top, w: m.width } : null;

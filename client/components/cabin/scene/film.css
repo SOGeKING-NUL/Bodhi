@@ -21,8 +21,8 @@
 @media (max-width: 899px) {
   /* the film is shot with shadows, so the drawing it takes over from has them too */
   .t-cabin .cs-view .cs-poster-shade { display: inline; }
-  /* The laptop's screen lands on the panel as wide as it is, and 16:10. The panel is at least that tall, or as far as the picture reaches, or the screen would show below it as it fades. */
-  .t-cabin .cs-pin .cs-mock { min-height: min((100vw - 32px) * .625, 100svh - 402px); }
+  /* The laptop's screen lands on the panel as wide as it is, and 16:10. The panel is at least that tall, or the screen would show below it. */
+  .t-cabin .cs-pin .cs-mock { min-height: calc((100vw - 32px) * .625); }
   /* The words come and go while the film plays, and those were the frames a slow phone was late with. Each block has a layer of its own, so that it is faded and moved without being painted
      again; and what she says arrives as one piece here, not word by word: ten animations started in one frame are a frame lost. */
   .t-cabin .cs-pin [data-w] { will-change: opacity, translate; }

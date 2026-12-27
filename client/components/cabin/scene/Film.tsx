@@ -89,8 +89,8 @@ export default function Film({ progress, wake, screenRect, still = false, onDraw
     };
     const where = (): Say => ({ p: progress.current, land: screenRect?.current ?? null });
     const size = (): Say["size"] => {
-      const width = el.clientWidth, height = el.clientHeight, poster = el.closest(".cs-view")?.querySelector<HTMLElement>(".cs-poster");
-      return { width, height, dpr: Math.min(devicePixelRatio, 2), box: poster ? { x: poster.offsetLeft, y: poster.offsetTop, w: poster.offsetWidth, h: poster.offsetHeight } : { x: 16, y: 16, w: width - 32, h: height - 32 } };
+      const width = el.clientWidth, height = el.clientHeight, poster = el.closest(".cs-view")?.querySelector(".cs-poster")?.getBoundingClientRect(), here = el.getBoundingClientRect(); // (to the fraction of a pixel, as the first picture is laid)
+      return { width, height, dpr: Math.min(devicePixelRatio, 2), box: poster ? { x: poster.left - here.left, y: poster.top - here.top, w: poster.width, h: poster.height } : { x: 16, y: 16, w: width - 32, h: height - 32 } };
     };
     const near = () => seen && !document.hidden;
     const bring = async (theme: Theme) => {

@@ -7,10 +7,10 @@ import { frameAt } from "./timeline";
    For most of the scroll the camera stands still, and only the zoom changes. So the film is a few plates (the whole room) with, for each frame,
    the small patches that differ from the plate; only where the camera travels is a frame a whole picture. All of them are measured on the
    film's own plane (a tangent of 1 is `scale` px), and lay() says where that plane is on the screen: the live scene's own framing (aim.ts).
-   The film is shot by scripts/film/shoot.mjs through the page cabin/film. Change the timeline, the room or her, and it has to be shot again. */
+   The film is shot by scripts/film/shoot.mjs through the page /studio/film. Change the timeline, the room or her, and it has to be shot again. */
 
-/** The view the film was shot for. Its shape matters only during the push into the laptop, where the camera's path depends on it a little. */
-export const FILMED: Screen = { width: 390, height: 430, box: { x: -179, y: 64, w: 601, h: 358 }, land: { cx: 195, cy: 184, w: 358 }, phone: true };
+/** The view the film was shot for. On another shape only the zoom and the place are different: the camera itself goes the same way on every phone (aim.ts). */
+export const FILMED: Screen = { width: 390, height: 844, box: { x: -118, y: 64, w: 625, h: 530 }, land: { cx: 195, cy: 196, w: 358 }, phone: true };
 export const filmed = (p: number) => aim(frameAt(p), FILMED);
 
 /** A point of the room as a camera sees it: x to the right and y down, as tangents, and how far away it is. */

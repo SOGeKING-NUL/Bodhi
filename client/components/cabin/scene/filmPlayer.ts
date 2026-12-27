@@ -41,7 +41,7 @@ export type Heard = "drawn" | "lost";
 /** Makes what fetches and opens the pictures (filmReel.ts), here or in a worker of its own. */
 export type Source = (hear: (answer: Answer) => void) => { ask: (ask: Ask) => void; close: () => void };
 
-const MB = 1e6, WINDOW = 56 * MB, KEPT = 76 * MB; // open pictures: how many are asked for round the playhead, and how many may be held before the oldest go
+const MB = 1e6, WINDOW = 68 * MB, KEPT = 90 * MB; // open pictures: how many are asked for round the playhead, and how many may be held before the oldest go
 interface Shot { p: number; scale: number; layers: [number, number][] }
 type Reel = ReturnType<typeof open>;
 

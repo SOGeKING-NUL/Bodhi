@@ -1,5 +1,5 @@
 // Shoots the phones' film of the opening scene and writes it, finished, into public/film/:
-//   node scripts/film/shoot.mjs --tools <folder with playwright installed> [--base http://localhost:3210] [--raw <folder>] [--sharp 2] [light] [dusk] [dark]
+//   node scripts/film/shoot.mjs --tools <folder with playwright installed> [--base http://localhost:3210] [--raw <folder>] [--sharp 1.7] [light] [dusk] [dark]
 // Run it again whenever the room, the timeline, the editor panel or Priya changes; name a time of day to shoot only that one.
 // The client does not depend on Playwright, so say where one is (any folder whose node_modules has it; if that folder has a slot.mjs, it is used to
 // wait for a turn, as other screenshot tools do). It needs Chrome, a server with the studio's pages (the dev server, or a build made with NEXT_PUBLIC_STUDIO=1) and Python with Pillow and numpy.
@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const args = process.argv.slice(2), flag = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args.splice(i, 2)[1]; };
-const tools = flag("--tools"), base = flag("--base", "http://localhost:3210"), kept = flag("--raw"), SHARP = Number(flag("--sharp", 2)), TIMES = ["light", "dusk", "dark"], times = args.length ? args : TIMES;
+const tools = flag("--tools"), base = flag("--base", "http://localhost:3210"), kept = flag("--raw"), SHARP = Number(flag("--sharp", 1.7)), TIMES = ["light", "dusk", "dark"], times = args.length ? args : TIMES;
 if (!tools || times.some((t) => !TIMES.includes(t))) { console.error("usage: node scripts/film/shoot.mjs --tools <folder with playwright> [--base address] [--raw folder] [light] [dusk] [dark]"); process.exit(2); }
 if (existsSync(join(tools, "slot.mjs"))) await import(pathToFileURL(join(tools, "slot.mjs")));
 const { chromium } = createRequire(join(tools, "package.json"))("playwright");
