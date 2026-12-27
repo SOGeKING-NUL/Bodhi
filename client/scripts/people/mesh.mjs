@@ -6,7 +6,7 @@
 // A recipe is { name, min, max, cell, fine?, mats, parts(x,y,z,out), join(out), extra?(x,y,z,n), shade?(x,y,z) }:
 //   parts  fills out[0..3] with the distance to each material's own form
 //   join   blends those into the one distance that is sculpted
-//   fine   boxes { min, max, cell } where the grid is finer (a face, a hand); see `axis`
+//   fine   boxes { min, max, cell, ease? } where the grid is finer (a face, a hand); see `axis`
 //   extra  returns three numbers from 0 to 1, baked per vertex for the shader (a border, a comb direction ...)
 //   shade  a wider field used only for occlusion (the body under the head, the head over the shoulders)
 
@@ -16,13 +16,13 @@ const { sqrt, abs, max, min, round } = Math;
 /** A material's distance is stored over this many metres; past it the material is simply "not here". */
 export const RANGE = 0.04;
 
-/** The grid lines along one axis: `cell` apart, closing to a box's own cell inside it and easing back over a few steps. */
+/** The grid lines along one axis: `cell` apart, closing to a box's own cell inside it and easing back over a few steps (four, or the box's `ease`). */
 function axis(a, lo, hi, cell, fine) {
   const want = (t) => {
     let c = cell;
     for (const f of fine) {
       const out = max(f.min[a] - t, t - f.max[a], 0); // how far outside the box, along this axis only
-      c = min(c, f.cell + (cell - f.cell) * min(1, out / (cell * 4)));
+      c = min(c, f.cell + (cell - f.cell) * min(1, out / (cell * (f.ease ?? 4))));
     }
     return c;
   };

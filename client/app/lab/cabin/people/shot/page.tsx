@@ -12,6 +12,8 @@ import { DESK, VIEWS, type View, type ViewName } from "../views";
    A body's picture carries its own soft shadow (see `shadow` in views.ts): it is the figure's own outline, blurred, so it is
    soft at any size and costs the screens that show it nothing.
    ?who=priya&view=stand|desk|top|face  &layer=body|head  &face=calm|speak|think|blink  &nod= &turn= &tilt= (the head)  &yaw= (the figure)
+   &soft=1 (her softer head, where she has one)  &theme=light|dusk|dark with &light=room (the cabin's light at that hour, not the studio's)
+   &zoom=3&dy=0.52 (a closer look from the same camera: three times nearer, aimed 0.52 m higher; only for looking, the pictures are never taken so)
    The page says when it is ready in window.__ready, and window.__shot() returns the picture as a WebP data URL. */
 
 const Stage = dynamic(() => import("../Sheets").then((m) => m.Posed), { ssr: false });
@@ -54,6 +56,9 @@ function Shot() {
   const q = useSearchParams(), num = (k: string, d = 0) => Number(q.get(k) ?? d);
   const who = (q.get("who") ?? "priya") as PegId, name = (q.get("view") ?? "stand") as ViewName, view: View = VIEWS[name] ?? VIEWS.stand;
   const layer = (q.get("layer") as "body" | "head" | null) ?? undefined;
+  // to look closer from the same side: the camera and what it looks at both move up by `dy`, and `zoom` times less fits the picture
+  const zoom = num("zoom", 1), dy = num("dy"), [ax, ay, az] = view.at, [fx, fy, fz] = view.from;
+  const shown: View = zoom === 1 && !dy ? view : { ...view, tall: view.tall / zoom, at: [ax, ay + dy, az], from: [fx, fy + dy, fz] };
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -79,8 +84,8 @@ function Shot() {
   return (
     <div ref={box} style={{ width: view.w, height: view.h, background: q.get("ground") ?? "transparent" }}>
       <Stage
-        who={who} view={view} desk={view.desk ? DESK : undefined} yaw={num("yaw", view.yaw)}
-        layer={layer} face={(q.get("face") as Face | null) ?? "calm"} treatment={(q.get("treat") as Treatment | null) ?? undefined}
+        who={who} view={shown} desk={view.desk ? DESK : undefined} yaw={num("yaw", view.yaw)}
+        layer={layer} soft={q.has("soft")} room={q.get("light") === "room"} face={(q.get("face") as Face | null) ?? "calm"} treatment={(q.get("treat") as Treatment | null) ?? undefined}
         nod={num("nod")} turn={num("turn")} tilt={num("tilt")} onReady={() => setReady(true)}
       />
     </div>

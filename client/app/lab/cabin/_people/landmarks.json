@@ -5,5 +5,21 @@
   "brow": 0.2445,
   "nose": 0.166,
   "mouth": 0.1205,
-  "bindi": 0.262
+  "bindi": 0.262,
+  "hers": {
+    "note": "The softer women's heads: `all` is their family's measures and each name holds what is that woman's own. Heights are on her skull, which sits `sink` lower on the neck joint than his and is then `size` times as large: a point of it is at ((x, y - sink, z) * size) from the joint. eyeW and mouthW are half widths; up and low are how far the lids open above and below the eye's middle; iris is its radius; tilt is how much higher the outer corner is, in radians; lipUp and lipLow are the heights of the two lips; lift is how far the ends of the mouth turn up; noseW is half the width at the wings; arch is how far the brow's peak stands above its ends (1 is the family's).",
+    "all": {
+      "sink": 0.038, "size": 1.08, "eye": [0.052, 0.213], "nose": 0.163, "mouth": 0.1205, "chin": 0.054, "bindi": 0.2515,
+      "eyeW": 0.0272, "up": 0.0119, "low": 0.0075, "tilt": 0.08, "iris": 0.0119, "lid": 0,
+      "brow": 0.031, "arch": 1, "tail": 0.0032,
+      "mouthW": 0.035, "lipUp": 0.0118, "lipLow": 0.0156, "lift": 0.006, "noseW": 0.0225,
+      "wide": 1, "jaw": 1, "wedge": 0.26, "cheek": 1, "chinW": 1, "neck": 0.0368
+    },
+    "priya": { "chin": 0.051, "wide": 0.985, "jaw": 0.94, "eyeW": 0.0277, "tilt": 0.09, "arch": 1.15, "noseW": 0.0215 },
+    "meenakshi": {
+      "chin": 0.058, "wide": 1.05, "jaw": 1.04, "cheek": 1.4, "chinW": 1.06, "wedge": 0.22,
+      "eyeW": 0.0262, "up": 0.0118, "low": 0.0078, "tilt": 0.035, "iris": 0.0118, "lid": 1, "brow": 0.033, "arch": 0.6, "tail": 0.003,
+      "mouthW": 0.0362, "lipUp": 0.0122, "lipLow": 0.0172, "noseW": 0.0255
+    }
+  }
 }

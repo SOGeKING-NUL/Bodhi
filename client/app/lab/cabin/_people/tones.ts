@@ -1,5 +1,6 @@
 import { PAINT, setOf } from "../_ui/paint";
 import type { PegId } from "../_ui/people";
+import AT from "./landmarks.json";
 
 /* What the figurines are painted with, beyond the seven cloths in PAINT: skin, hair and the few paints a face needs.
    Five skins across the cast, from wheat to deep brown. */
@@ -26,7 +27,13 @@ export interface Look {
   hair: string; weave: Weave;
   /** A woman's face is painted with kajal and a deeper lip. */
   lady?: boolean; bindi?: boolean; stubble?: boolean;
+  /** One of the softer women's faces: the head sculpted as `her` in scripts/people/head.mjs, and its own paint. */
+  soft?: Soft;
 }
+/** A softer face. `at` is her measures, the same ones her head was sculpted with. The rest is paint and bearing: her lip colour (mixed half into her skin),
+    her blush, how full her brows are (1 is the family's), how deep the dip in her upper lip is, in metres, the colour of her frames if they are not
+    the family's, and how she holds her head at rest, as a nod in radians: a little up (below zero), to look at whoever sits across the desk. */
+export interface Soft { at: typeof AT.hers.all; lip: string; blush: string; brow: number; bow: number; frames?: string; held: number }
 
 const dark = (c: string, t = 0.3) => blend(c, PAINT.ink, t), pale = (c: string, t = 0.45) => blend(c, PAINT.bone, t);
 const TROUSERS = blend(PAINT.gadget, PAINT.grey, 0.22), DENIM = blend(PAINT.sky, PAINT.ink, 0.58), LEGGINGS = blend(PAINT.bone, PAINT.grey, 0.25);
@@ -45,3 +52,13 @@ export const CAST: Record<PegId, Look> = {
   sana: { cloth: PAINT.leaf, trim: pale(PAINT.leaf), second: LEGGINGS, skin: SKIN.honey, hair: HAIR.brown, prop: PAINT.plum, weave: "plain", lady: true },
 };
 export type Who = PegId;
+
+const hers = (who: "priya" | "meenakshi") => ({ ...AT.hers.all, ...AT.hers[who] });
+/** Hair with the first grey in it. */
+const GREYING = blend(HAIR.black, HAIR.grey, 0.2);
+/** The softer faces, for the women who have one so far. Nobody's skin changes: the lip and the blush are mixed for each skin, deeper on a deeper one.
+    To make them the default, move each `soft` (and Meenakshi's hair and braid) into CAST and bake her soft head and bodies as hers (see `alt.soft` in scripts/people/cast.mjs). */
+export const SOFT: Partial<Record<PegId, Look>> = {
+  priya: { ...CAST.priya, soft: { at: hers("priya"), lip: "#A8404E", blush: "#C8664F", brow: 1, bow: 0.0028, held: -0.07 } },
+  meenakshi: { ...CAST.meenakshi, hair: GREYING, prop: GREYING, soft: { at: hers("meenakshi"), lip: "#8C3A44", blush: "#9A4038", brow: 1.12, bow: 0.0014, frames: "#B08A52", held: -0.07 } },
+};

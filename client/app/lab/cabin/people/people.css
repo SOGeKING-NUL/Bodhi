@@ -29,9 +29,14 @@
   .pp-figure + .pp-figure { margin-top: 40px; }
   .pp-sheet { aspect-ratio: 2 / 1; }
   .pp-faces { aspect-ratio: 3 / 1; }
+  .pp-faces[data-n="4"] { aspect-ratio: 4 / 1; }
+  .pp-desks { aspect-ratio: 3.5 / 1; }
+  .pp-own { max-width: 68ch; margin: 10px auto 0; text-align: center; }
+  .pp-own strong { color: var(--text); font-weight: 600; }
   /* The names stand under the figures: the stage sets them a fixed share of its width apart. */
   .pp-names { display: grid; margin: 8px auto 0; text-align: center; font-size: .875rem; line-height: 1.4; color: var(--text-2); }
   .pp-names[data-n="4"] { width: 90.9%; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pp-names[data-full] { width: 100%; }
   .pp-names[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pp-names[data-n="11"] { grid-template-columns: repeat(11, minmax(0, 1fr)); font-size: .75rem; }
   /* The line-up, and under it the same people as outlines: filled in, to see whether a woman can be told from a man by shape alone. */

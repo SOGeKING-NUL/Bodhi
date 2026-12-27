@@ -16,6 +16,9 @@ const { abs, atan2, cos, exp, sin, min, max } = Math;
 /** The two builds. `drop` lowers the shoulder joint (a slope, and a longer neck); `out` is how far the elbows stand from the body. */
 export const WOMAN = { she: true, shoulder: 0.158, drop: 0.024, cap: 0.049, ribs: 0.124, waist: 0.097, hips: 0.16, belly: 0, neck: 0.045, limb: 0.83, hand: 0.87, out: 0.55 };
 export const MAN = { she: false, shoulder: 0.214, drop: 0, cap: 0.063, ribs: 0.166, waist: 0.148, hips: 0.15, belly: 0, neck: 0.071, limb: 1.08, hand: 1.04, out: 1 };
+/** The same woman under one of the softer heads (see "her head" in head.mjs): her neck is slim at mid-height, leans a little forward and widens
+    into her shoulders in one slope, where the other is a post set on them. */
+export const SOFTER = { ...WOMAN, soft: true };
 export const shoulderOf = (b) => [b.shoulder, 1.052 - b.drop, -0.012];
 
 export function core(x, y, z, b) {
@@ -28,6 +31,7 @@ export function core(x, y, z, b) {
   if (b.belly) d = smin(d, ellipsoid(x, y - 0.87, z - 0.04, 0.135, 0.11, 0.08 + 0.06 * b.belly), 0.06);
   const s = shoulderOf(b);
   d = smin(d, roundCone(abs(x), y, z, 0.02, 1.108 - 0.5 * b.drop, -0.012, s[0], s[1], s[2], 0.058 - 0.4 * b.drop, b.cap), 0.05);
+  if (b.soft) return smin(d, roundCone(x, y, z, 0, 1.07, -0.014, 0, 1.2, 0, b.neck - 0.002, b.neck - 0.0055), 0.06);
   return smin(d, roundCone(x, y, z, 0, 1.06, -0.008, 0, 1.2, 0.004, b.neck + 0.004, b.neck - 0.004), 0.035); // neck
 }
 export const upper = (x, y, z, s, e, k = 1) => roundCone(x, y, z, s[0], s[1], s[2], e[0], e[1], e[2], 0.06 * k, 0.047 * k);

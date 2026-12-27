@@ -13,6 +13,8 @@ const Turnaround = dynamic(() => import("./Sheets").then((m) => m.Turnaround), {
 const Faces = dynamic(() => import("./Sheets").then((m) => m.Faces), { ssr: false });
 const Treatments = dynamic(() => import("./Sheets").then((m) => m.Treatments), { ssr: false });
 const TreatmentsSmall = dynamic(() => import("./Sheets").then((m) => m.TreatmentsSmall), { ssr: false });
+const Softer = dynamic(() => import("./Sheets").then((m) => m.Softer), { ssr: false });
+const SofterAtDesk = dynamic(() => import("./Sheets").then((m) => m.SofterAtDesk), { ssr: false });
 
 const POSES = [{ value: "standing", label: "Standing" }, { value: "seated", label: "Seated" }] as const;
 const FACES = [{ value: "calm", label: "At rest" }, { value: "speak", label: "Speaking" }, { value: "think", label: "Thinking" }] as const;
@@ -40,6 +42,12 @@ const NOT_YET = [
   "Only Priya is drawn live in the opening scene. Everyone else appears as pictures taken from their figurine.",
   "Priya's file when she sits. She holds it standing and it is gone once she is in the chair.",
 ];
+/** The women whose softer face is made so far, and what changed on each besides the head they share. */
+const SOFTER: { id: PegId; own: string }[] = [
+  { id: "priya", own: "The longer oval of the two, with longer almond eyes, a clear arch to the brow, a slim nose, a parting in the middle, a full low bun and jhumkas with a bell." },
+  { id: "meenakshi", own: "Rounder and shorter in the face, with fuller cheeks, a heavier lid, fuller and straighter brows, a broader nose, a fuller lower lip, a parting to one side, the first grey in her hair, and light gold glasses that sit below her brows." },
+];
+const PAIRS = ["Today", "Softer", "Today, turned", "Softer, turned"];
 /** Priya's three meshes before this pass, in KB, as they were sent to the browser. */
 const BEFORE = 1536;
 
@@ -148,6 +156,31 @@ export default function People() {
             </div>
             <p className="pp-hint c-small c-faint">{PEOPLE[who].name}. Drag to turn, or use the arrow keys.</p>
           </div>
+        </section>
+
+        <section className="pp-part" aria-labelledby="pp-softer">
+          <header>
+            <h2 id="pp-softer" className="c-heading">Softer faces</h2>
+            <p className="c-muted">
+              The women&rsquo;s faces read as hard: a man&rsquo;s skull with the jaw narrowed. These two are sculpted again on a skull of their own. The lower face is shorter,
+              the forehead stands upright under a higher hairline, the cheekbones are wider than the temples, and one curve runs from the cheek to a small round chin.
+              The eyes are open and at rest, the brows stand clear of them in a soft arch, the mouth is a smile that has not begun, and nothing painted has a hard edge.
+              The hair lies close with no rim, shows the ear, and is parted with a line of scalp. The neck is shorter and widens into the shoulders, the blouse stops where it begins,
+              and she holds her head up a little, to look at whoever sits across the desk. Skin and clothes are as they were.
+              Nothing else on the site uses these heads or bodies yet: in every pair today&rsquo;s face comes first.
+            </p>
+          </header>
+          {SOFTER.map(({ id, own }) => (
+            <figure key={id} className="pp-figure">
+              <div className="pp-faces" data-n="4"><Softer who={id} /></div>
+              <p className="pp-names" data-n="4" data-full="" aria-hidden>{PAIRS.map((name) => <span key={name}>{name}</span>)}</p>
+              <figcaption className="pp-own c-small c-muted"><strong>{PEOPLE[id].first}.</strong> {own}</figcaption>
+            </figure>
+          ))}
+          <figure className="pp-figure">
+            <div className="pp-desks"><SofterAtDesk people={SOFTER.map((s) => s.id)} /></div>
+            <figcaption className="c-small c-faint">Across a desk, where an interviewer is mostly seen: {SOFTER.map(({ id }) => `${PEOPLE[id].first} today, then softer`).join("; ")}.</figcaption>
+          </figure>
         </section>
 
         <section className="pp-part" aria-labelledby="pp-faces">

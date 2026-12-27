@@ -145,6 +145,125 @@ function skinPaint(c: Pen, look: Look) {
   if (look.bindi) dot(c, 0, AT.bindi, 0.0043, blend(PAINT.rose, PAINT.ink, 0.42));
 }
 
+/* ---------- the softer faces ----------
+   The paint for a woman's head sculpted as `her` in scripts/people/head.mjs: a look that has `soft`. Her measures come from
+   landmarks.json (`hers`), the same numbers her lids and lips were sculpted with. What is different from the paint above:
+   - nothing has a hard edge: brows, lips and lashes are laid down soft, as a loaded brush leaves them;
+   - the eye is open but at rest: the upper lid rests on the iris and the lower lid touches it, so no white shows above or below (that is a stare);
+   - the lash line lies on the lid and is thickest over the outer third, with no wing;
+   - the brow stands well clear of the lid, begins softly away from the nose, rises to a peak over the outer edge of the iris and comes down to a
+     fine tail that ends lower than it began: across a desk, from a little above, a tail rides up, and inner ends that are the lowest point are a frown;
+   - the lips are her own colour, only a little deeper than her skin, with no outline; the line between them is one shallow curve that rises to
+     the corners, and the lower lip is fullest in the middle and gone before the corner.
+   Only the sculpted treatment is painted. */
+type Soft = NonNullable<Look["soft"]>;
+const rgba = (hex: string, a: number) => `rgba(${[0, 1, 2].map((i) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16)).join(",")},${a})`;
+/** Further than the sheet is wide, in texels. */
+const FAR = 4096;
+/** Paint with a soft edge: what `draw` fills or strokes is laid down as its own shadow, blurred over `blur` texels, and the hard shape itself falls off the sheet. */
+function softly(c: Pen, colour: string, blur: number, draw: () => void) {
+  const m = c.getTransform();
+  c.save();
+  c.setTransform(m.a, m.b, m.c, m.d, m.e - FAR, m.f);
+  c.shadowColor = colour; c.shadowBlur = blur; c.shadowOffsetX = FAR;
+  c.fillStyle = c.strokeStyle = "#000";
+  draw();
+  c.restore();
+}
+/** The shape between two edges, each a height at x, from x0 to x1. */
+function between(c: Pen, x0: number, x1: number, top: (x: number) => number, bottom: (x: number) => number) {
+  const n = 48, at = (i: number) => x0 + ((x1 - x0) * i) / n;
+  c.beginPath();
+  for (let i = 0; i <= n; i++) c.lineTo(at(i), top(at(i)));
+  for (let i = n; i >= 0; i--) c.lineTo(at(i), bottom(at(i)));
+  c.closePath();
+}
+
+function herEye(c: Pen, side: 1 | -1, look: Look, { at: A, brow }: Soft, face: Face) {
+  const W = A.eyeW, up = A.up, low = A.low, r = A.iris, shade = blend(look.skin, PAINT.ink, 0.55);
+  c.save();
+  c.translate(side * A.eye[0], A.eye[1]);
+  c.scale(side, 1); // +x is now towards the ear
+  c.lineCap = c.lineJoin = "round";
+
+  // the brow, drawn along its middle: from x0 by the nose it rises `rise` to a peak, then falls to a tail `A.tail` lower than it began
+  const x0 = -0.021, x1 = 0.034, peak = 0.6, b0 = A.brow + (face === "think" ? 0.0025 : 0), rise = 0.0038 * A.arch, body = 0.0042 * brow;
+  const along = (x: number) => (x - x0) / (x1 - x0);
+  const middle = (x: number) => { const u = along(x); return b0 + (u < peak ? rise * (1 - (1 - u / peak) ** 2) : rise - (rise + A.tail) * ((u - peak) / (1 - peak)) ** 1.7); };
+  const half = (x: number) => { const u = along(x); return body * Math.min(1, 0.5 + u / 0.16) * (u < 0.5 ? 1 : 1 - 0.88 * ((u - 0.5) / 0.5) ** 1.3); }; // a round beginning, a full body, a fine tail
+  softly(c, rgba(blend(look.hair, look.skin, 0.22), 0.94), 2.5, () => {
+    const fade = c.createLinearGradient(x0, 0, x0 + 0.013, 0);
+    fade.addColorStop(0, "rgba(0,0,0,0.25)"); fade.addColorStop(1, "#000"); // it begins softly by the nose
+    c.fillStyle = fade;
+    between(c, x0, x1, (x) => middle(x) + half(x), (x) => middle(x) - half(x)); c.fill();
+  });
+
+  c.rotate(A.tilt); // the outer corner sits a little higher, as it is sculpted
+  const cu = -0.003, cl = -0.0025; // an almond: both lids turn nearest the nose, so the outer half of the lower lid is the higher: an eye that smiles a little
+  const upper = () => { c.moveTo(-W, 0); c.quadraticCurveTo(cu, 2 * up, W, 0); };
+  if (face === "blink") {
+    softly(c, LASH, 1.5, () => { c.lineWidth = 0.002; c.beginPath(); c.moveTo(-W, 0); c.quadraticCurveTo(cl, -1.4 * low, W, 0); c.stroke(); });
+    c.restore();
+    return;
+  }
+  // the eye inside its lids. Both look the same way, so nothing below is mirrored: `side` undoes the flip.
+  const cover = 0.24 + 0.06 * A.lid, rest = up + cover * 2 * r - r; // the upper lid rests on the iris; a heavier lid rests lower
+  const [ix, iy] = face === "think" ? [side * 0.0048, rest + 0.002] : [0, rest];
+  const iris = blend("#4A2A18", look.hair, 0.3);
+  c.save();
+  c.beginPath(); upper(); c.quadraticCurveTo(cl, -2 * low, -W, 0); c.closePath(); c.clip();
+  c.fillStyle = blend(EYE_WHITE, look.skin, 0.3); // a white that belongs to her skin: bright white is what stares
+  c.fillRect(-0.04, -0.03, 0.08, 0.06);
+  dot(c, ix, iy, r, blend(iris, PAINT.ink, 0.4)); // the dark rim of the iris
+  dot(c, ix, iy, r * 0.88, iris);
+  c.globalAlpha = 0.6; dot(c, ix, iy - 0.3 * r, 0.6 * r, blend(iris, PAINT.ochre, 0.5)); c.globalAlpha = 1; // light pooled low in the iris: warm, never flat black
+  dot(c, ix, iy, 0.4 * r, PAINT.ink);
+  dot(c, ix - side * 0.34 * r, iy + 0.36 * r, 0.21 * r, EYE_WHITE); // one highlight, on the lamp's side
+  c.globalAlpha = 0.16; c.strokeStyle = PAINT.ink; c.lineWidth = 0.006; c.beginPath(); upper(); c.stroke(); // the lid's shadow on the eye
+  c.restore();
+
+  // the lash line: one shape that lies on the lid, fine by the nose and thickest over the outer third, ending level and short
+  softly(c, LASH, 1.2, () => {
+    c.beginPath(); upper(); c.lineTo(W + 0.003, 0.0014);
+    c.quadraticCurveTo(cu + 0.007, 2 * up + 0.006, -W + 0.0015, 0.0006); c.closePath(); c.fill();
+  });
+  softly(c, rgba(shade, 0.42), 1.5, () => { c.lineWidth = 0.001; c.beginPath(); c.moveTo(W, 0); c.quadraticCurveTo((cl + W) / 2 + 0.004, -low, 0.2 * W, -0.98 * low); c.stroke(); }); // the lower lid, soft and only its outer half
+  softly(c, rgba(shade, 0.26 + 0.1 * A.lid), 2, () => {
+    c.lineWidth = 0.0013; c.beginPath(); c.moveTo(-0.84 * W, 0.4 * up + 0.0025); c.quadraticCurveTo(cu - 0.001, 2 * up + 0.012 + 0.003 * A.lid, 0.94 * W, 0.0042); c.stroke(); // one soft fold of the lid
+  });
+  c.restore();
+}
+
+function herMouth(c: Pen, look: Look, { at: A, lip, bow }: Soft, face: Face) {
+  const M = A.mouthW, lu = A.lipUp, ll = A.lipLow, open = face === "speak" ? 0.0052 : 0;
+  const low = blend(look.skin, lip, 0.54), up = blend(low, PAINT.ink, 0.1);
+  const full = (x: number) => Math.max(0, 1 - (x / M) ** 2);
+  const line = (x: number) => A.lift * (x / M) ** 2; // the line between the lips, as it is sculpted: lowest in the middle, rising to the corners
+  const parted = (x: number) => line(x) - open * full(x) ** 0.8; // mid-word the lower lip drops in the middle; the corners stay where they are, turned up
+  const top = (x: number) => line(x) + lu * full(x) ** 0.85 * (1 - (bow / lu) * Math.exp(-((x / (0.17 * M)) ** 2))); // two soft peaks and the dip between them
+  const under = (x: number) => parted(x) - ll * full(x) ** 1.3; // fullest in the middle third, gone before the corner
+  c.save();
+  c.translate(0, A.mouth);
+  c.lineCap = c.lineJoin = "round";
+  if (open) softly(c, blend(PAINT.ink, low, 0.3), 1.5, () => { between(c, -0.86 * M, 0.86 * M, line, parted); c.fill(); });
+  softly(c, low, 2.5, () => { between(c, -M, M, parted, under); c.fill(); });
+  softly(c, up, 2.5, () => { between(c, -M, M, top, line); c.fill(); });
+  if (!open) softly(c, rgba(blend(low, PAINT.ink, 0.55), 0.85), 1.5, () => { c.lineWidth = 0.0009; c.beginPath(); for (let i = -24; i <= 24; i++) c.lineTo((0.95 * M * i) / 24, line((0.95 * M * i) / 24)); c.stroke(); });
+  softly(c, rgba(EYE_WHITE, 0.17), 5, () => { c.beginPath(); c.ellipse(-0.08 * M, parted(0) - 0.5 * ll, 0.28 * M, 0.15 * ll, 0, 0, 7); c.fill(); }); // the lower lip catches the light
+  c.restore();
+  for (const side of [1, -1]) wash(c, side * (M + 0.002), A.mouth + A.lift + 0.0005, 0.005, blend(look.skin, PAINT.ink, 0.6), 0.16); // a soft shadow at each corner, where a dimple would be a smirk
+}
+
+function herSkin(c: Pen, look: Look, { at: A, blush }: Soft) {
+  const shade = blend(look.skin, PAINT.ink, 0.6);
+  for (const side of [1, -1]) {
+    wash(c, side * 0.062, 0.177, 0.046, blush, 0.3); // high on the apple of the cheek, wide and faint
+    wash(c, side * 0.0078, A.nose - 0.0118, 0.0042, shade, 0.34); // nostrils, only hinted
+  }
+  if (look.bindi) dot(c, 0, A.bindi, 0.0043, "#6B1F2A"); // between the brows, deep maroon: it has to show on every skin
+  for (const side of [1, -1]) wash(c, side * 0.0935, 0.236, 0.013, look.hair, 0.2); // at the temples a shade of her hair lies on the skin in front of the ear: it does not end in a cut line
+}
+
 const made = new Map<string, CanvasTexture>();
 /** One sheet per look and treatment, shared by every figurine of that person on the page and kept for its life. */
 export function faceTexture(look: Look, how: Treatment = TREATMENT) {
@@ -164,9 +283,16 @@ export function faceTexture(look: Look, how: Treatment = TREATMENT) {
     c.translate(col * CELL, (2 - up) * CELL); // the cell's bottom left corner
     c.scale(s, -s);
     c.translate(-x0, -y0);
-    skinPaint(c, look);
-    for (const side of [1, -1] as const) eye(c, side, look, face, how);
-    mouth(c, look, face, how);
+    if (look.soft) {
+      c.scale(look.soft.at.size, look.soft.at.size); c.translate(0, -look.soft.at.sink); // her skull sits lower on the neck joint, and larger
+      herSkin(c, look, look.soft);
+      for (const side of [1, -1] as const) herEye(c, side, look, look.soft, face);
+      herMouth(c, look, look.soft, face);
+    } else {
+      skinPaint(c, look);
+      for (const side of [1, -1] as const) eye(c, side, look, face, how);
+      mouth(c, look, face, how);
+    }
     c.restore();
   }
   const texture = new CanvasTexture(canvas);

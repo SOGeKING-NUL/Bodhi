@@ -13,12 +13,20 @@ const WOMEN = { neck: 0.039, jaw: 0.87, corner: 0.55, chin: 0.84, cheek: 1.35, b
 const MEN = { neck: 0.06, jaw: 1.05, corner: 1.14, chin: 1.12, cheek: 0.7, brow: 1, nose: 1.15, lips: 0.82, eye: 0.95 };
 
 const priyaHead = { ...WOMEN, hair: "bun", earrings: "jhumka", near: true };
+const priyaBody = { carries: "file", bangles: [0, 1], near: true }, meenakshiBody = { carries: "braid", bangles: [0], near: true };
 export const PEOPLE = {
   priya: {
     head: makeHead("priya-head", priyaHead),
     // the same woman with eyes that are all paint, for the people page to set beside the sculpted ones
-    alt: { painted: makeHead("priya-head-painted", { ...priyaHead, lids: false }) },
-    ...saree("priya", { carries: "file", bangles: [0, 1], near: true }),
+    alt: {
+      painted: makeHead("priya-head-painted", { ...priyaHead, lids: false }),
+      // the softer face (27 Dec): her own skull, see "her head" in head.mjs. Shown beside today's on the people page until it is chosen;
+      // to make it hers, bake this recipe as "priya-head", the `softer` bodies as her bodies, and move `soft` into CAST in tones.ts.
+      soft: makeHead("priya-head-soft", { her: "priya", hair: "bun", earrings: "jhumka", near: true }),
+    },
+    ...saree("priya", priyaBody),
+    // the bodies that go with the softer head: the same, with the softer neck and the blouse cut round it
+    softer: saree("priya", { ...priyaBody, soft: true }),
   },
   rajesh: {
     head: makeHead("rajesh-head", { ...MEN, hair: "side", glasses: "square", near: true, age: 0.3, jaw: 1.08 }),
@@ -30,7 +38,9 @@ export const PEOPLE = {
   },
   meenakshi: {
     head: makeHead("meenakshi-head", { ...WOMEN, hair: "braid", glasses: "round", near: true, age: 0.3, jaw: 0.9, nose: 0.88, cheek: 1.2 }),
-    ...saree("meenakshi", { carries: "braid", bangles: [0], near: true }),
+    alt: { soft: makeHead("meenakshi-head-soft", { her: "meenakshi", hair: "braid", glasses: "round", earrings: "stud", near: true }) },
+    ...saree("meenakshi", meenakshiBody),
+    softer: saree("meenakshi", { ...meenakshiBody, soft: true }),
   },
   moderator: {
     head: makeHead("moderator-head", { ...MEN, hair: "crop", thin: true, moustache: true, age: 1, nose: 1.25 }),
