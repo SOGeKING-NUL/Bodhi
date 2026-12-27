@@ -8,7 +8,7 @@ import { Button, ButtonLink, Caption, Magnetic, PicturesReady } from "../_ui";
 import { TURN, useCalm, whenCalm } from "./calm";
 import { Mock } from "./Mock";
 import { Poster } from "./Poster";
-import { away, CUE, seg, shown, WINGS, WORDS, type WordId } from "./timeline";
+import { seg, shown, WORDS, type WordId } from "./timeline";
 import "./scene.css";
 
 /* The 3D stage is the page's largest download. It is rendered on the server too, where it draws nothing: that is what puts its files in the page
@@ -76,9 +76,6 @@ function Said({ id, text, aside, sample }: { id?: WordId; text: string; aside: R
   );
 }
 
-/** Painted, but not to be seen: under half a step of 255, so no pixel changes. */
-const FAINT = 0.0015;
-
 /** The scroll-driven scene: a tall section, a sticky stage, and everything on it a function of how far you have scrolled. */
 function Pinned({ phone, start }: { phone: boolean; start: string }) {
   const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), mock = useRef<HTMLDivElement>(null);
@@ -96,7 +93,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     if (!el || !st) return;
     /* Which words are on stage, and how far in, is written straight onto their boxes. React is left out of it: drawing the hero again, and the browser
        working out the style of all that changed, took longer than a frame on a weak laptop. Only what has changed is written: for most of the scroll most boxes are off stage. */
-    const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")].map((el) => { const id = el.dataset.w as WordId; return { el, id, middle: (WORDS[id][0] + WORDS[id][1]) / 2, says: el.classList.contains("cs-said"), k: NaN, d: 0, on: id === "intro", cue: false }; });
+    const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")].map((el) => { const id = el.dataset.w as WordId; return { el, id, middle: (WORDS[id][0] + WORDS[id][1]) / 2, k: NaN, d: 0, on: id === "intro" }; });
     let target = 0, frame = 0, last = 0, first = true, seen = NaN;
 
     const paint = (p: number) => {
@@ -104,26 +101,24 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       if (p < 0.985 || progress.current < 0.985) wake.current();
       progress.current = p;
       for (const b of blocks) {
-        const off = away(p, b.id), on = off < WINGS, cue = b.says && off < CUE;
-        const k = on ? Math.max(FAINT, Math.round(shown(p, b.id) * 1000) / 1000) : 0, d = p < b.middle ? 1 : -1;
+        const k = Math.round(shown(p, b.id) * 1000) / 1000, d = p < b.middle ? 1 : -1, on = k > 0;
         if (k !== b.k) b.el.style.setProperty("--cs-k", String((b.k = k)));
         if (d !== b.d) b.el.style.setProperty("--cs-d", String((b.d = d)));
         if (on !== b.on) b.el.toggleAttribute("data-on", (b.on = on));
-        if (cue !== b.cue) b.el.toggleAttribute("data-cue", (b.cue = cue));
       }
       // the picture gives way to the real editor
-      const left = p < WORDS.mock[0] - WINGS / 2 ? 1 : Math.min(1 - FAINT, Math.round((1 - seg(p, WORDS.mock[0], 0.985)) * 1000) / 1000);
+      const left = Math.round((1 - seg(p, 0.93, 0.985)) * 1000) / 1000;
       if (left !== seen && view.current) view.current.style.opacity = String((seen = left));
     };
     /* A dress rehearsal, in a calm moment. The first time the browser draws a soft shadow, a picture or a see-through layer it builds a program for the graphics
        card, and it lays out and paints each box the first time that is shown: a frame or two each, in the middle of the scroll. So everything that is still to
-       come is drawn once now, too faint to be seen. */
+       come is drawn once now, too faint to change the colour of a single pixel. */
     const rehearse = async () => {
       const waiting = blocks.filter((b) => !b.on);
-      for (const { el } of waiting) { el.style.setProperty("--cs-k", String(FAINT)); el.style.pointerEvents = "none"; el.toggleAttribute("data-on", true); el.toggleAttribute("data-cue", true); }
-      if (view.current && seen === 1) view.current.style.opacity = String(1 - FAINT);
+      for (const { el } of waiting) { el.style.setProperty("--cs-k", "0.0015"); el.style.pointerEvents = "none"; el.toggleAttribute("data-on", true); }
+      if (view.current && progress.current < 0.93) view.current.style.opacity = "0.9985";
       await new Promise((next) => setTimeout(next, 300));
-      for (const b of waiting) { b.el.style.pointerEvents = ""; b.el.toggleAttribute("data-on", b.on); b.el.toggleAttribute("data-cue", b.cue); b.k = NaN; }
+      for (const b of waiting) { b.el.style.pointerEvents = ""; b.el.toggleAttribute("data-on", b.on); b.k = NaN; }
       seen = NaN;
       paint(progress.current);
     };

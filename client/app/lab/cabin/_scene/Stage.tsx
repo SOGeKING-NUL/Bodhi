@@ -8,7 +8,7 @@ import { useTheme } from "../../_theme/useTheme";
 import { MODEL, REACH, see } from "./Poster";
 import { effects, ladder, startTier } from "./quality";
 import { LAPTOP, SCREEN_AT, SCREEN_FACES } from "./set";
-import { away, frameAt, mix, WINGS } from "./timeline";
+import { frameAt, mix, shown } from "./timeline";
 
 export interface StageProps {
   /** Scroll progress, 0 to 1. Read every frame, never copied into state. */
@@ -123,8 +123,8 @@ function Rig({ progress, wake, screenRect, still, phone, onDrawn, onLost, onRest
     camera.setViewOffset(width, height, width / 2 - cx, height / 2 - cy, width, height);
     camera.updateMatrixWorld();
 
-    /* Tell the cards that stand beside her where her head is. Only those two cards, only while one of them is on or in the wings, and only when it has moved a pixel. */
-    if (!phone && !still && Math.min(away(progress.current, "hi"), away(progress.current, "editor")) < WINGS) {
+    /* Tell the cards that stand beside her where her head is. Only those two cards, only while one of them shows, and only when it has moved a pixel. */
+    if (!phone && !still && (shown(progress.current, "hi") > 0 || shown(progress.current, "editor") > 0)) {
       head.set(f.priya.x, f.priya.y + 1.22, f.priya.z).project(camera);
       const ax = Math.round(((head.x + 1) / 2) * width), ay = Math.round(((1 - head.y) / 2) * height);
       if (ax !== was.ax || ay !== was.ay) {

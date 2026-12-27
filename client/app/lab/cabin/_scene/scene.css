@@ -34,9 +34,7 @@
   /* words: one column at the left, each block in the same place */
   .cs-pin [data-w] { --cs-k: 0; opacity: var(--cs-k); }
   .cs-pin [data-w="intro"] { --cs-k: 1; }
-  /* Off stage a box lies under the picture and this sheet, where nothing can press it. (Taking its pointer events away says the same, but every element in it inherits that, and all of them are styled again.) */
-  .cs-pin .cs-stage::before { content: ""; position: absolute; inset: 0; }
-  .cs-pin [data-w]:not([data-on]) { z-index: -1; }
+  .cs-pin [data-w]:not([data-on]) { pointer-events: none; }
   .cs-col { position: absolute; z-index: 2; left: max(24px, 50% - 576px); top: 50%; width: min(31rem, 42vw); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 18px); }
   .cs-col .c-lead { margin-top: 20px; max-width: 26rem; }
   .cs-col .c-display + .c-lead { margin-top: 28px; }
@@ -53,7 +51,7 @@
   /* what she says: a card that stands beside her head (--cs-ax, --cs-ay come from the 3D camera) */
   .cs-said { position: absolute; z-index: 2; left: min(calc(var(--cs-ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--cs-ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--cs-k, 1)) * 10px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
   .cs-said .c-caption { max-width: none; }
-  .cs-pin .cs-said:not([data-cue]) .c-caption-words > span { animation: none; } /* so they arrive one by one again when the card comes back */
+  .cs-pin .cs-said:not([data-on]) .c-caption-words > span { animation: none; } /* so they arrive one by one again when the card comes back */
   .cs-said-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); }
   .cs-said-foot .c-btn-label { display: inline-flex; align-items: center; gap: 8px; }
 

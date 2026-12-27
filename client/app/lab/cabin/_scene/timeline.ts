@@ -21,12 +21,6 @@ export const WORDS = {
 } as const;
 export type WordId = keyof typeof WORDS;
 export const shown = (p: number, id: WordId) => Math.min(seg(p, WORDS[id][0], WORDS[id][0] + 0.02), 1 - seg(p, WORDS[id][1], WORDS[id][1] + 0.02));
-/** How much further the scroll has to go before a block shows, or has gone since it did. Below 0 while it shows. */
-export const away = (p: number, id: WordId) => Math.max(WORDS[id][0] - p, p - WORDS[id][1] - 0.02);
-/* A block comes on in three steps, each in a frame of its own, because all of it in one frame is too much for a weak laptop. At `WINGS` of the scroll before it
-   shows it is laid over the picture and painted, too faint to be seen; at `CUE` its words start to arrive; then it fades in. It leaves the same way.
-   The two are chosen so that no block takes its place in the wings just as another leaves them. */
-export const WINGS = 0.016, CUE = 0.006;
 
 /* Priya's walk on the floor, [x, z]: in at the door, round the desk, up beside her chair. */
 const PATH = [[1.8, -4.7], [1.8, -3.0], [1.68, -2.4], [1.3, -1.95], [0.88, -1.68]] as const;
