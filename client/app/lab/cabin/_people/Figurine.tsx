@@ -3,7 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial } from "three";
-import { FACE_CELL, faceTexture, TREATMENT, type Face, type Treatment } from "./face";
+import { FACE_CELL, faceTexture, type Face } from "./face";
 import { loadPart, type Part, type Pose } from "./load";
 import { bodyMaterial, headMaterial } from "./material";
 import { CAST, type Who } from "./tones";
@@ -17,13 +17,11 @@ interface Props extends Partial<Held> {
   who: Who;
   shadows?: boolean;
   ref?: Ref<FigurineHandle>;
-  /** How the eyes are painted. The default is the one used everywhere. */
-  treatment?: Treatment;
   /** Which bodies to fetch. Both, unless a page only ever shows one: the one in use comes first, the other after it. */
   poses?: readonly Pose[];
   /** For pictures made in two layers: only the body, or only the head with the body hiding what is behind it. */
   layer?: "body" | "head";
-  /** Called once every body asked for has arrived. */
+  /** Called when every body asked for has arrived and the figure is drawn; again for every new function given, so that a page which changes who is shown can wait for each. */
   onReady?: () => void;
 }
 
@@ -32,28 +30,27 @@ const BOTH: readonly Pose[] = ["standing", "seated"];
 const UNSEEN = new MeshBasicMaterial({ colorWrite: false });
 
 /** A painted clay figurine, standing on y = 0 or sitting on it, facing +z. Nothing is drawn until its meshes arrive. */
-export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0, turn = 0, tilt = 0, face = "calm", treatment = TREATMENT, poses = BOTH, layer, onReady }: Props) {
+export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0, turn = 0, tilt = 0, face = "calm", poses = BOTH, layer, onReady }: Props) {
   const invalidate = useThree((s) => s.invalidate), gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), camera = useThree((s) => s.camera);
-  const alt = treatment === "painted" ? "painted" : undefined, key = `${who}/${alt ?? ""}/`;
+  const key = who + "/";
   const [got, setGot] = useState<Record<string, Part>>({});
   const held = useRef<Held>({ pose, nod, turn, tilt, face });
-  const ready = useRef(onReady);
-  useEffect(() => { ready.current = onReady; }, [onReady]);
+  const [all, setAll] = useState("");
   useEffect(() => {
     let live = true;
     const first = held.current.pose, order = [...poses].sort((a, b) => +(b === first) - +(a === first));
     (async () => {
       for (const p of order) {
-        const part = await loadPart(who, p, alt).catch(() => null); // not everyone has both bodies
+        const part = await loadPart(who, p).catch(() => null); // not everyone has both bodies
         if (!live) return;
         if (part) setGot((g) => ({ ...g, [key + p]: part }));
       }
-      ready.current?.();
+      setAll(key);
     })();
     return () => { live = false; };
-  }, [who, alt, key, poses]);
+  }, [who, key, poses]);
 
-  const paint = useMemo(() => ({ body: bodyMaterial(CAST[who]), head: headMaterial(CAST[who], faceTexture(CAST[who], treatment)) }), [who, treatment]);
+  const paint = useMemo(() => ({ body: bodyMaterial(CAST[who]), head: headMaterial(CAST[who], faceTexture(CAST[who])) }), [who]);
   useEffect(() => () => { paint.body.dispose(); paint.head.dispose(); }, [paint]);
   /* Her two shaders are the dearest in the scene to build: half a second and more on a phone, and if the first frame that draws her has to
      wait for them the page stops. So they are built ahead, on one small triangle, two frames after the stage starts (the room's own come first);
@@ -82,18 +79,20 @@ export function Figurine({ who, shadows = false, ref, pose = "standing", nod = 0
     if (!shown || !neck.current) return;
     for (const p of BOTH) { const m = bodies.current[p]; if (m) m.visible = p === as; }
     neck.current.position.fromArray(shown.neck);
-    neck.current.rotation.set(h.nod, h.turn, h.tilt, "YXZ");
+    neck.current.rotation.set(h.nod + (CAST[who].soft?.held ?? 0), h.turn, h.tilt, "YXZ");
     paint.head.uniforms.uFaceCell.value.fromArray(FACE_CELL[h.face]);
-  }, [standing, seated, paint]);
+  }, [who, standing, seated, paint]);
 
   useImperativeHandle(ref, () => ({ hold }), [hold]);
   useLayoutEffect(() => {
     hold({ pose, nod, turn, tilt, face });
     moved.current = true;
     invalidate();
-  }, [hold, invalidate, pose, nod, turn, tilt, face]);
+  }, [hold, built, invalidate, pose, nod, turn, tilt, face]); // `built` too: until then there is nothing to hold, and the head would stay at her feet
   // the scene only redraws its shadows when it has moved on; a figure that has just arrived or changed asks for them
   useFrame(({ gl }) => { if (moved.current) { gl.shadowMap.needsUpdate = true; moved.current = false; } });
+
+  useEffect(() => { if (any && built === paint && all === key) onReady?.(); }, [any, built, paint, all, key, onReady]);
 
   if (!any || built !== paint) return null;
   const cloth = layer === "head" ? UNSEEN : paint.body, cast = shadows && layer !== "head";

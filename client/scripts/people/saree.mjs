@@ -80,12 +80,9 @@ function braid(x, y, z) {
   return [d - (0.0235 - 0.006 * end + 0.0035 * cos(t * 200)) * (1 - 0.35 * smooth(0, 0.08, t) * 0), t];
 }
 
-/** A figure in a saree, in one pose. `carries` is "file" or "braid"; `bangles` names the wrists that have them; `near` is for people seen close.
-    `soft` is the body for her softer head (the mesh is then named `-soft`): the softer neck, and a blouse cut round the base of it, so that
-    the back of her neck is skin up to her hair. */
-export function makeSaree(id, pose, { carries, bangles = [0, 1], near, soft }) {
-  const BUILD = soft ? SOFTER : WOMAN;
-  const seated = pose === "seated", arms = armsOf(BUILD, seated ? ["desk", "desk"] : ["side", carries === "file" ? "hold" : "side"]);
+/** A figure in a saree, in one pose. `carries` is "file" or "braid"; `bangles` names the wrists that have them; `near` is for people seen close. */
+export function makeSaree(id, pose, { carries, bangles = [0, 1], near }) {
+  const seated = pose === "seated", arms = armsOf(SOFTER, seated ? ["desk", "desk"] : ["side", carries === "file" ? "hold" : "side"]);
   const left = arms.bones[0], held = arms.bones[1].w;
   const torso = seated ? toTorso : (x, y, z) => [x, y, z];
   const stand = seated ? (x, y) => [x, y] : sway;
@@ -112,7 +109,7 @@ export function makeSaree(id, pose, { carries, bangles = [0, 1], near, soft }) {
   const sleeves = (x, y, z) => min(...arms.bones.map((a, i) => smax(arms.limb(x, y, z, i, false) - 0.013, sleeveEnd(a.side * x, y, z, a.s, a.e, 0.58), 0.02)));
 
   return {
-    name: `${id}-${pose}${soft ? "-soft" : ""}`,
+    name: `${id}-${pose}`,
     neck: seated ? fromTorso([0, HEAD_AT, 0]) : [0, HEAD_AT, 0],
     min: seated ? [-0.36, -0.5, -0.3] : [-0.4, -0.02, -0.33],
     max: seated ? [0.36, 0.88, 0.66] : [0.38, 1.3, 0.36],
@@ -120,11 +117,11 @@ export function makeSaree(id, pose, { carries, bangles = [0, 1], near, soft }) {
     mats: ["cloth", "blouse", "skin", "prop"],
     parts(x0, y0, z, out) {
       const [x, y] = stand(x0, y0), [tx, ty, tz] = torso(x, y, z), k = bump(x, y, z);
-      const body = core(tx, ty, tz, BUILD);
+      const body = core(tx, ty, tz, SOFTER);
       arms.at(x, y, z, A);
       out[2] = smin(smin(body, smin(A[0], A[1], 0.012), 0.022), A[2], 0.016) + k;
       let top = smax(smax(body - 0.01, 0.928 - ty, 0.02), -sphere(tx, ty - 1.138, tz - 0.04, 0.088), 0.03); // its edges thin away, so the paint line on them is clean
-      if (soft) top = carve(top, sphere(tx, ty - 1.152, tz + 0.012, 0.086), 0.03); // and it stops where her neck begins, all the way round
+      top = carve(top, sphere(tx, ty - 1.152, tz + 0.012, 0.086), 0.03); // and it stops where her neck begins, all the way round
       // bangles are the blouse's paint with its border everywhere, which is gold
       out[1] = min(smin(top, sleeves(x, y, z), 0.02) + k, gold(x, y, z));
       out[0] = cloth(x, y, z, tx, ty, tz, body, smin(body, arms.limb(x, y, z, 0, false), 0.03)) + k;
@@ -145,8 +142,8 @@ export function makeSaree(id, pose, { carries, bangles = [0, 1], near, soft }) {
         const hem = (a, i) => (arms.limb(x, y, z, i, false) < 0.02 ? -sleeveEnd(a.side * x, y, z, a.s, a.e, 0.58) : 1);
         return [(2.2 * min(...arms.bones.map(hem))) / 0.1, 0, 0];
       }
-      const body = core(tx, ty, tz, BUILD);
-      cloth(x, y, z, tx, ty, tz, body, smin(body, upper(x, y, z, left.s, left.e, BUILD.limb), 0.03));
+      const body = core(tx, ty, tz, SOFTER);
+      cloth(x, y, z, tx, ty, tz, body, smin(body, upper(x, y, z, left.s, left.e, SOFTER.limb), 0.03));
       const i = P.d.indexOf(min(...P.d));
       return [(i > 0 ? 1.9 : 1) * P.edge[i] / 0.1, i > 0 ? 1 : 0, seated ? 0 : 1];
     },

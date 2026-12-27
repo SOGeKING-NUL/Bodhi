@@ -44,6 +44,9 @@ uniform sampler2D uFace;
 uniform vec4 uFaceRect;  // x, y, width, height on the front of the head
 uniform vec2 uFaceCell;
 uniform float uFaceOn;
+uniform float uSoft;  // 1 on one of the softer women's heads of round 3, and nowhere else: hair with light and dark in it
+uniform float uEdge;  // on those heads: how wide the soft edge between skin and hair is, in the mesh's paint distances
+uniform float uGrey;  // on those heads: how much grey is in the hair at the temples, as a few fine streaks
 varying vec3 vAt;
 varying vec3 vFacing;
 varying vec3 vNormal;
@@ -68,9 +71,11 @@ void main() {
   vec4 w = vec4(1.0, 0.0, 0.0, 0.0);
   float best = vMat.x;
   for (int i = 1; i < 4; i++) {
-    float d = best - vMat[i] + wobble;
+    float d = best - vMat[i] + wobble, soft = max(fwidth(d), 1e-5);
+    // on the softer heads no edge of paint is a cut line: it is steadier, and wide enough that the mesh's corners do not show in it as a saw
+    if (uSoft > 0.5) { d -= 0.7 * wobble; soft = max(1.6 * soft, i == 1 ? uEdge : 0.0); }
     vec4 one = vec4(0.0); one[i] = 1.0;
-    w = mix(w, one, smoothstep(-1.0, 1.0, d / max(fwidth(d), 1e-5)));
+    w = mix(w, one, smoothstep(-1.0, 1.0, d / soft));
     best = min(best, vMat[i]);
   }
   vec3 paint = uPaint[0] * w.x + uPaint[1] * w.y + uPaint[2] * w.z + uPaint[3] * w.w;
@@ -119,9 +124,25 @@ void main() {
     // combed strands: the baked comb angle, read as fine and coarse streaks
     vec2 cs = vPat.zw * 2.0 - 1.0;
     float a = atan(cs.y, cs.x), sure = smoothstep(0.2, 0.55, length(cs));
-    float strand = 0.5 + 0.3 * sin(a * 17.0 + 1.7 * sin(a * 5.0)) + 0.2 * sin(a * 31.0 + 0.8);
-    paint *= mix(1.0, 0.66 + 0.72 * strand, hair * sure);
-    gloss += 1.4 * hair * strand;
+    if (uSoft > 0.5) {
+      // her hair lies in locks, as it is sculpted (see herHair3 in scripts/people/head.mjs): the back of a lock is lighter and the valley between two
+      // darker, the strands in it are fine, a few of them catch the light as a warm brown, and it has a soft sheen and no hard shine.
+      // Everyone else's hair is painted as it always was, below
+      float lock = 0.5 + 0.3 * cos(a * 5.0 + 1.0) + 0.22 * cos(a * 8.0 + 0.3) + 0.13 * cos(a * 13.0 + 2.3);
+      float fine = 0.5 + 0.3 * sin(a * 29.0 + 2.0 * sin(a * 6.0)) + 0.2 * sin(a * 67.0 + 1.3);
+      float lit = clamp(0.72 * fine + 0.28 * lock, 0.0, 1.0);
+      paint = mix(paint, paint * (0.56 + 0.8 * lit * lit) + vec3(0.04, 0.018, 0.004) * lit * lit, hair * sure);
+      // the first grey: a few fine strands at the temples, and nowhere else
+      // (and only where a strand is wider than a pixel: smaller than that they are grain, not hair)
+      float strand = smoothstep(0.975, 0.998, 0.5 + 0.5 * sin(a * 23.0 + 0.7)) * smoothstep(0.08, 0.1, abs(vAt.x)) * smoothstep(0.185, 0.21, vAt.y) * smoothstep(0.31, 0.26, vAt.y) * smoothstep(-0.03, 0.01, vAt.z)
+        * (1.0 - smoothstep(0.0009, 0.0022, length(fwidth(vAt))));
+      paint = mix(paint, vec3(0.4, 0.38, 0.36), 0.8 * uGrey * strand * hair * sure);
+      gloss += hair * (0.4 * lit - 0.7);
+    } else {
+      float strand = 0.5 + 0.3 * sin(a * 17.0 + 1.7 * sin(a * 5.0)) + 0.2 * sin(a * 31.0 + 0.8);
+      paint *= mix(1.0, 0.66 + 0.72 * strand, hair * sure);
+      gloss += 1.4 * hair * strand;
+    }
   }
 
   if (uHands > 0.5) {
@@ -153,7 +174,9 @@ void main() {
   float g0 = 0.5;
   if (grain > 0.02) {
     g0 = cloud(gp);
-    n = normalize(n - normalMatrix * (vec3(cloud(gp + vec3(0.7, 0.0, 0.0)), cloud(gp + vec3(0.0, 0.7, 0.0)), cloud(gp + vec3(0.0, 0.0, 0.7))) - g0) * 0.42 * grain);
+    float deep = 0.42;
+    if (uSoft > 0.5) deep *= 1.0 - 0.55 * skin; // her skin is smoother clay: less of the grain, on those heads only
+    n = normalize(n - normalMatrix * (vec3(cloud(gp + vec3(0.7, 0.0, 0.0)), cloud(gp + vec3(0.0, 0.7, 0.0)), cloud(gp + vec3(0.0, 0.0, 0.7))) - g0) * deep * grain);
   }
   paint *= 1.0 + (g0 - 0.5) * 0.07 * grain;
 
@@ -168,6 +191,14 @@ void main() {
   // wrapped light, so the turn from lit to shaded is soft, as on matte clay
   float open = vPat.x * vPat.x * (3.0 - 2.0 * vPat.x);
   float lit = max((dot(n, keyFrom) + 0.42) / 1.42, 0.0);
+  // the light on the turning edges: sky. On the softer heads her hair is one dark warm mass: the light on it is evened out over crown, side and
+  // front, the sky on it is warm, and almost none of it is left on the edge, where it turned the hair into a grey hood. Her skin keeps half its edge
+  vec3 edge = sky;
+  if (uSoft > 0.5) {
+    lit = mix(lit, 0.5, 0.6 * hair);
+    sky *= mix(vec3(1.0), vec3(0.62, 0.5, 0.4), hair);
+    edge = sky * mix(vec3(1.0), vec3(0.3, 0.2, 0.12), hair) * (1.0 - 0.5 * skin);
+  }
   // in a crease the paint pools: deeper and a little warmer, not just darker
   vec3 pooled = mix(paint * paint * vec3(1.25, 1.0, 0.92), paint, 0.25 + 0.75 * open);
   vec3 colour = pooled * (key * lit * mix(0.5, 1.0, open) + sky * mix(0.3, 1.0, open)) * RECIPROCAL_PI;
@@ -176,7 +207,7 @@ void main() {
   float facing = max(dot(n, normalize(keyFrom + v)), 0.0);
   float sheen = (mix(1.5, 0.2, rough) * pow(facing, mix(140.0, 14.0, rough)) + 0.08 * pow(facing, 6.0)) * step(0.0, dot(n, keyFrom));
   float rim = pow(1.0 - max(dot(n, v), 0.0), 4.0);
-  colour += (key * sheen * 0.3 * gloss + sky * rim * mix(0.46, 0.2, rough)) * open * RECIPROCAL_PI;
+  colour += (key * sheen * 0.3 * gloss + edge * rim * mix(0.46, 0.2, rough)) * open * RECIPROCAL_PI;
 
   gl_FragColor = vec4(colour, 1.0);
   #include <colorspace_fragment>

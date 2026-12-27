@@ -1,14 +1,13 @@
-// One head for the whole cast, so that they are a family: the same skull and the same places for the eyes, nose and
-// mouth, with the build, the age, the hair and what is worn on the face changed per person.
-// A woman's head and a man's are different skulls, not one head in two wigs: hers has a narrow jaw with soft corners, a
-// small chin, round cheeks, a small nose, full lips, larger eyes and a slim neck; his has a heavy brow, a broad square
-// jaw, a bigger nose and a thick neck. See WOMEN and MEN in cast.mjs.
+// Two heads for the whole cast, so that they are a family: a man's (first below) and a woman's ("her head"), with the
+// build, the age, the hair and what is worn on the face changed per person. They are different skulls, not one head in
+// two wigs: his has a heavy brow, a broad square jaw, a bigger nose and a thick neck; hers is described where it begins.
 // An adult's head, not a doll's: eyes at mid-height under a brow ridge, lids that lie over the eye, a nose with a
 // bridge, two lips, cheekbones and a jaw. The neck joint is the origin, so the head can turn, tilt and nod on it.
 // Only colour is painted at runtime (iris, lash line, brows, lips); where it goes is in landmarks.json.
 
 import { readFileSync } from "node:fs";
 import { capsule, carve, ellipsoid, len, noise, roundCone, smax, smin, smooth, sphere } from "./sdf.mjs";
+import { STYLES } from "./hair.mjs";
 
 const F = JSON.parse(readFileSync(new URL("../../app/lab/cabin/_people/landmarks.json", import.meta.url), "utf8"));
 const { abs, atan2, cos, sin, min, max } = Math;
@@ -46,13 +45,11 @@ function skullOf(s) {
 
     // the eye, K times the size of the family's (hers is larger): measured in its own units, about its own middle
     const ex = (ax - EX) / K, ey = (y - EY) / K - 0.07 * ex, ez = (z - ze) / K; // the outer corner sits a little higher
-    if (s.lids) {
-      d = carve(d, K * ellipsoid(ex + 0.002, ey - 0.001, ez - 0.018, 0.039, 0.023, 0.026), 0.02); // the socket under the brow
-      d = smin(d, K * ellipsoid(ex, ey, ez + 0.022, 0.03, 0.0185, 0.022), 0.006); // the eye, shut in its lids
-      const above = K * (ey - 0.0088 + 12.5 * ex * ex); // the upper lid lies over it and stops at the lash line
-      d = smin(d, smax(K * ellipsoid(ex, ey, ez + 0.022, 0.0325, 0.021, 0.0248), -above, 0.003), 0.002);
-      d = smin(d, K * ellipsoid(ex, ey + 0.0135 + 0.002 * old, ez + 0.0125, 0.024, 0.005 + 0.003 * old, 0.009), 0.014); // the lower lid, a soft roll
-    } else d = carve(d, K * ellipsoid(ex, ey, ez - 0.021, 0.04, 0.027, 0.026), 0.03); // only a shallow hollow: this eye is all paint
+    d = carve(d, K * ellipsoid(ex + 0.002, ey - 0.001, ez - 0.018, 0.039, 0.023, 0.026), 0.02); // the socket under the brow
+    d = smin(d, K * ellipsoid(ex, ey, ez + 0.022, 0.03, 0.0185, 0.022), 0.006); // the eye, shut in its lids
+    const above = K * (ey - 0.0088 + 12.5 * ex * ex); // the upper lid lies over it and stops at the lash line
+    d = smin(d, smax(K * ellipsoid(ex, ey, ez + 0.022, 0.0325, 0.021, 0.0248), -above, 0.003), 0.002);
+    d = smin(d, K * ellipsoid(ex, ey + 0.0135 + 0.002 * old, ez + 0.0125, 0.024, 0.005 + 0.003 * old, 0.009), 0.014); // the lower lid, a soft roll
 
     d = smin(d, roundCone(x, y, z, 0, 0.226, zn - 0.006, 0, F.nose + 0.006, zt + 0.015 * N, 0.009, 0.012 * N), 0.022); // the bridge
     d = smin(d, ellipsoid(x, y - F.nose, z - (zt + 0.0145 * N), 0.0145 * N, 0.0125, 0.0135), 0.012); // the tip
@@ -92,9 +89,6 @@ const clear = (x, y, z, line, temple = 0, ear = 0.226) => min(max(y - line + 4.2
 function cap(x, y, z, { thick, line, nape, temple = 0, ear }) {
   return smax(carve(dome(x, y, z) - thick, clear(x, y, z, line, temple, ear), 0.022), nape - y, 0.02);
 }
-/** A woman's hair has body: thicker over the crown and fullest at the sides, where it covers the top of the ear. */
-const full = (x, y, base) => base + 0.007 * smooth(0.27, 0.36, y) * smooth(0.005, 0.05, abs(x)) + 0.012 * smooth(0.34, 0.24, y) * smooth(0.06, 0.11, abs(x));
-const HERS = { temple: 0.012, ear: 0.198 };
 /** A coil of hair (a flattened ring with a knot in the middle), leaning back by `tip`. Returns the distance and the angle along the coil. */
 function coil(x, y, z, [cx, cy, cz], tip, size) {
   const by = y - cy, bz = z - cz, c = cos(tip), s = sin(tip), px = x - cx, py = c * by - s * bz, pz = (s * by + c * bz) / 0.82;
@@ -103,46 +97,13 @@ function coil(x, y, z, [cx, cy, cz], tip, size) {
   return [d, twist];
 }
 const parting = (x, y, z, at) => capsule(x, y, z, at, 0.395, 0.125, at, 0.405, -0.04, 0.007);
-/** Strands that run round a line through `c`, from front to back: hair combed back to a knot. */
-const round = (c) => (x, y, z) => 12 * atan2(z - c[2], y - c[1]);
 /** Strands that fall: across the crown from a parting, and straight down the sides and the back. */
 const fallen = (x, y, z) => 64 * z + 24 * x;
 /** Strands that run from the forehead back over the crown. */
 const swept = (x, y, z) => 70 * x + 26 * z;
 
-const LOW = [-0.052, 0.078, -0.138], TOP = [0, 0.415, -0.05], SIDE = [0.104, 0.1, -0.1];
 /** Each style is [form(x, y, z), comb(x, y, z) or null]. The comb gives an angle that stays the same along a strand. */
 const HAIR = {
-  // parted in the middle, combed back with some body, and coiled into a full bun low on the neck, a little to one side so that it shows from the front
-  bun: [(x, y, z) => {
-    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.017), line: 0.3, nape: 0.085 });
-    return smin(carve(d, parting(x, y, z, 0), 0.012), coil(x, y, z, LOW, 0.42, 0.92)[0], 0.026);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, LOW, 0.42, 0.92); return d < 0.004 ? a : round(LOW)(x, y, z); }],
-  // the same, drawn back to the nape where a braid begins (the braid itself lies on the body)
-  braid: [(x, y, z) => {
-    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.017), line: 0.302, nape: 0.075 });
-    return smin(carve(d, parting(x, y, z, 0), 0.012), ellipsoid(x + 0.02, y - 0.085, z + 0.128, 0.05, 0.042, 0.036), 0.03);
-  }, round([0, 0.08, -0.14])],
-  // a full knot on top of the head
-  topbun: [(x, y, z) => {
-    const d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.014), line: 0.31, nape: 0.1 });
-    return smin(d, coil(x, y, z, TOP, -1.2, 0.95)[0], 0.022);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, TOP, -1.2, 0.95); return d < 0.004 ? a : 12 * atan2(z - TOP[2], TOP[1] - y); }],
-  // a fringe cut straight across the brows, and a bun behind one ear
-  fringe: [(x, y, z) => {
-    let d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.015), line: 0.33, nape: 0.095 });
-    d = smin(d, smax(dome(x, y, z) - 0.018, max(0.262 + 0.05 * abs(x) - y, 0.03 - z), 0.008), 0.012);
-    return smin(d, coil(x, y, z, SIDE, 0.3, 0.74)[0], 0.022);
-  }, (x, y, z) => { const [d, a] = coil(x, y, z, SIDE, 0.3, 0.74); return d < 0.004 ? a : fallen(x, y, z); }],
-  // long and open: down to the shoulder blades behind, and a lock over the front of each shoulder
-  open: [(x, y, z) => {
-    let d = cap(x, y, z, { ...HERS, thick: full(x, y, 0.018), line: 0.302, nape: 0.06 });
-    d = carve(d, parting(x, y, z, 0.012), 0.012);
-    const w = 0.122 + 0.02 * smooth(0.1, -0.2, y), fall = ellipsoid(x, (y + 0.02) * 0.62, z + 0.098 - 0.06 * smooth(0.12, -0.2, y), w, 0.16, 0.05);
-    d = smin(d, fall - 0.004 * cos(x * 95) * smooth(0.14, 0, y), 0.03);
-    const ax = abs(x), lock = smin(roundCone(ax, y, z, 0.128, 0.19, -0.03, 0.124, 0.03, 0.02, 0.03, 0.03), roundCone(ax, y, z, 0.124, 0.03, 0.02, 0.1, -0.15, 0.1, 0.03, 0.02), 0.03);
-    return smin(d, lock - 0.003 * cos(z * 110 + ax * 60) * smooth(0.16, 0.05, y), 0.028);
-  }, fallen],
   // a man's short hair with a side parting
   side: [(x, y, z) => {
     let d = cap(x, y, z, { thick: 0.01, line: 0.324, nape: 0.118, temple: 0.012 });
@@ -171,7 +132,7 @@ const HAIR = {
   // curls: a full head of them
   curls: [(x, y, z) => {
     let d = cap(x, y, z, { thick: 0.024, line: 0.33, nape: 0.108, temple: 0.02 });
-    d -= 0.011 * noise(x * 46 + 1.5, y * 46, z * 46) + 0.005 * noise(x * 95, y * 95 + 4, z * 95);
+    d -= 0.011 * noise(x * 46 + 1.5, y * 46, z * 46) + 0.002 * noise(x * 76, y * 76 + 4, z * 76); // no finer than the grid can hold, or their outline is torn
     return carve(d, clear(x, y, z, 0.318, 0.01), 0.012);
   }, null],
 };
@@ -182,30 +143,24 @@ function whiskers(x, y, z, skin, s, zm) {
   if (s.beard) {
     // along the jaw and over the chin, up to the ears, with the mouth left clear
     const on = smax(smax(smax(skin - 0.009, y - 0.168 + 0.5 * max(z, 0), 0.02), -(z + 0.03), 0.02), 0.05 - y - 0.25 * z, 0.012);
-    d = min(d, carve(on, ellipsoid(x, y - (F.mouth + 0.012), z - (zm + 0.01), 0.03, 0.019, 0.04), 0.012));
+    d = min(d, carve(carve(on, ellipsoid(x, y - (F.mouth + 0.012), z - (zm + 0.01), 0.03, 0.019, 0.04), 0.012), ellipsoid(abs(x) - 0.14, y - 0.2, z + 0.012, 0.034, 0.048, 0.034), 0.01)); // and it stops in front of the ear: on the lobe it is only a crumb
   }
   if (s.moustache) d = min(d, ellipsoid(abs(x) - 0.014, y - (F.mouth + 0.02) + 0.25 * abs(x), z - (zm + 0.006), 0.021, 0.0075, 0.011));
   return d;
 }
 
 /** Frames: two rims, a bridge, and arms back to the ears. Thick, as clay must be. */
-function frames(x, y, z, kind, ze, zn) {
+function frames(x, y, z, ze, zn, side) {
   const ax = abs(x), cx = ax - 0.052, cy = y - (EY - 0.001), zf = ze + 0.012 - 0.35 * max(ax - 0.05, 0);
-  let rim;
-  if (kind === "round") rim = abs(len(cx, cy) - 0.0245);
-  else { const qx = abs(cx) - 0.0205, qy = abs(cy) - 0.011; rim = abs(len(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - 0.007); }
-  let d = len(rim, z - zf) - 0.0038;
-  d = min(d, capsule(ax, y, z, 0, EY + 0.008, zn + 0.011, 0.025, EY + 0.006, ze + 0.012, 0.0032));
-  return min(d, capsule(ax, y, z, 0.081, EY + 0.006, ze + 0.001, 0.133, EY + 0.014, -0.012, 0.0032));
+  const qx = abs(cx) - 0.0205, qy = abs(cy) - 0.011, rim = abs(len(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - 0.007);
+  let d = len(rim, z - zf) - 0.0036;
+  d = smin(d, capsule(ax, y, z, 0, EY + 0.008, zn + 0.011, 0.025, EY + 0.006, ze + 0.012, 0.0033), 0.002);
+  // the arms lie along the side of his head, from the rim back to the ear, through the points in `side`
+  for (let i = 0; i < side.length - 1; i++) d = smin(d, capsule(ax, y, z, ...side[i], ...side[i + 1], 0.0036), 0.002);
+  return d;
 }
 
-/** A drop at the lobe of each ear: a stud, or a stud with a small bell under it (a jhumka). */
-function earrings(x, y, z, kind) {
-  const ax = abs(x) - 0.133, d = sphere(ax, y - 0.166, z + 0.004, 0.0085);
-  return kind === "jhumka" ? smin(d, ellipsoid(ax, y - 0.148, z + 0.004, 0.0105, 0.0115, 0.0105), 0.006) : d;
-}
-
-// ---------- her head: the softer faces ----------
+// ---------- her head ----------
 // A woman's skull of her own, not his with the jaw narrowed. What makes a face read as a woman's, and as kind, is mostly
 // its outline: a short lower face (the chin 20 mm higher than his), a forehead that stands upright under a higher
 // hairline, temples narrower than the cheekbones, and one unbroken curve from cheek to a small round chin. On that: eyes
@@ -219,114 +174,18 @@ const HER = F.hers;
 /** How far back her ears sit. */
 const EAR_Z = -0.006;
 
-/** The cranium: narrow in front, at the temples, and widest high up behind the ears, so that seen from the front her head narrows
-    again above them; and a forehead that stands up before it rounds back. */
-function herCranium(x, y, z) {
-  let d = ellipsoid(x, y - 0.252, z + 0.012, 0.104, 0.134, 0.148);
-  d = smin(d, ellipsoid(x, y - 0.268, z + 0.054, 0.115, 0.114, 0.112), 0.04);
-  return smin(d, ellipsoid(x, y - 0.286, z - 0.05, 0.08, 0.058, 0.076), 0.05);
-}
-/** Her bare skull. The face is an egg with its small end down and stops short of the chin, so the jaw rises towards the ear.
-    Seen from above the egg is a wedge, not a ball: below the cheekbones it narrows towards the front, or the cheeks hang full beside the mouth.
-    Under the jaw the clay is taken away between the chin and the neck: the jaw is a line of its own, with a shadow under it, and not the neck's front. */
-function herBase(x, y, z, s) {
-  const ax = abs(x), wedge = 1 + s.wedge * smooth(0, 0.1, z) * smooth(0.2, 0.1, y);
-  let d = smin(herCranium(x, y, z), ellipsoid(x * wedge, y - 0.172, z - 0.024, 0.096 * s.wide, 0.11, 0.108) / wedge, 0.06);
-  d = smin(d, ellipsoid(ax - 0.044 * s.jaw, y - 0.13, z - 0.012, 0.026 * s.jaw, 0.032, 0.05), 0.05); // the corner of the jaw, rounded away
-  d = smin(d, ellipsoid(ax - 0.054, y - 0.176, z - 0.062, 0.025 + 0.004 * s.cheek, 0.033, 0.028), 0.06); // the apple of the cheek, high under the eye
-  d = smin(d, ellipsoid(x, y - (s.chin + 0.026), z - 0.088, 0.026 * s.chinW, 0.025, 0.029), 0.05); // the chin: a small round pad, not a point and not a block
-  d = smin(d, ellipsoid(ax - 0.03, y - (s.chin + 0.03), z - 0.05, 0.02, 0.018, 0.034), 0.04); // the line of the jaw between its corner and the chin: one even curve, with no step down to the chin
-  d = carve(d, ellipsoid(x, y - (s.chin - 0.027), z - 0.016, 0.085, 0.05, 0.06), 0.038); // under the jaw
-  // the top of her neck, for the head to turn on. It narrows downwards and stops just under the joint, so that it stays inside the body's
-  // neck however the head is held: below her chin the neck that is seen is the body's
-  return smin(d, roundCone(x, y, z, 0, s.sink - 0.01, 0, 0, 0.1, -0.004, s.neck - 0.0068, s.neck), 0.03);
-}
 /** How far out the side of her bare skull is at a height and a depth: where an ear sits. */
-function herSide(s, y, z) {
+function herSide(s, y, z, of) {
   let a = 0, b = 0.2;
-  for (let i = 0; i < 28; i++) { const m = (a + b) / 2; if (herBase(m, y, z, s) < 0) a = m; else b = m; }
+  for (let i = 0; i < 28; i++) { const m = (a + b) / 2; if (of(m, y, z, s) < 0) a = m; else b = m; }
   return a;
 }
 
-/** Her skull with its face. Returns the field, and where the eye, the root of the nose and the ear are, for what is worn. */
-function herSkull(s) {
-  const [hx, hy] = s.eye, W = s.eyeW, MW = s.mouthW, NW = s.noseW, lu = s.lipUp, ll = s.lipLow;
-  const ze = front(s, hx, hy, herBase), zr = front(s, 0, 0.224, herBase), zt = front(s, 0, s.nose, herBase), zm = front(s, 0, s.mouth, herBase), zc = front(s, 0.066, 0.18, herBase);
-  const zk = front(s, 0.04, s.mouth - 0.004, herBase), ear = herSide(s, 0.2, EAR_Z) + 0.003, mid = (s.up - s.low) / 2, half = (s.up + s.low) / 2;
-  const field = (x, y, z) => {
-    const ax = abs(x);
-    let d = herBase(x, y, z, s);
-    d = smin(d, ellipsoid(ax - 0.066 * s.wide, y - 0.181, z - (zc - 0.044), 0.029, 0.027, 0.031), 0.06); // cheekbones, high and soft: no plane under them
-    d = smin(d, ellipsoid(ax - 0.04, y - (s.mouth - 0.004), z - (zk - 0.023), 0.02, 0.028, 0.024 + 0.003 * s.cheek), 0.045); // the soft of the cheek beside the mouth: no hollow between the apple and the chin
-
-    // the eye: open, almond, its outer corner a little higher, under a thin lid. No brow ridge, and a socket so shallow by the nose that
-    // nothing is dark between the eye's inner corner and the brow: a shadow there is a scowl
-    const ex = ax - hx, ey = y - hy - s.tilt * ex, ez = z - ze;
-    d = carve(d, ellipsoid(ex - 0.003, ey - mid, ez - 0.0225, W + 0.009, half + 0.013, 0.026), 0.02);
-    d = smin(d, ellipsoid(ex, ey - mid, ez + 0.021, W + 0.003, half + 0.0075, 0.0215), 0.006); // the eye in its lids
-    const above = ey - s.up * (1 - (ex / W) ** 2); // the upper lid lies over it and stops at the lash line
-    d = smin(d, smax(ellipsoid(ex, ey - mid, ez + 0.021, W + 0.0055, half + 0.0098 + 0.002 * s.lid, 0.0236 + 0.001 * s.lid), -above, 0.003), 0.002);
-    d = smin(d, ellipsoid(ex, ey + s.low + 0.0035, ez + 0.0125, 0.024, 0.005 + 0.002 * s.lid, 0.009), 0.014); // the lower lid, a soft roll
-
-    // the nose, one form and not three: the forehead runs into the bridge in one slope with only a slight dip at the root, the bridge is
-    // broad and soft, and the wings are small, set back and melted into the tip and the cheek
-    d = carve(d, ellipsoid(x, y - 0.226, z - (zr + 0.0165), 0.026, 0.02, 0.0165), 0.02);
-    d = smin(d, roundCone(x, y, z, 0, 0.214, zr - 0.009, 0, s.nose + 0.008, zt + 0.0105, 0.006, 0.0088), 0.018);
-    d = smin(d, ellipsoid(x, y - (s.nose + 0.001), z - (zt + 0.0115), 0.0105, 0.0105, 0.012), 0.014);
-    d = smin(d, ellipsoid(ax - (NW - 0.0062), y - (s.nose - 0.002), z - (zt - 0.0005), 0.0062, 0.0068, 0.009), 0.016);
-    d = carve(d, sphere(ax - 0.0075, y - (s.nose - 0.0115), z - (zt + 0.0065), 0.0038), 0.005);
-
-    // the mouth: a soft muzzle and two full lips. The line between them is one shallow curve, lowest in the middle and rising to the
-    // corners: a smile at rest. The lower lip is fullest in its middle third and gone before the corner. No dimples: those are a smirk
-    d = smin(d, ellipsoid(x, y - (s.mouth + 0.004), z - (zm - 0.031), 0.05, 0.034, 0.036), 0.035);
-    const line = y - s.mouth - s.lift * (ax / MW) ** 2;
-    d = smin(d, ellipsoid(ax - 0.3 * MW, line - 0.48 * lu, z - (zm + 0.001), 0.66 * MW, 0.55 * lu, 0.0105), 0.007);
-    d = smin(d, ellipsoid(x, line - 0.44 * lu, z - zm, 0.013, 0.48 * lu, 0.0098), 0.006); // the middle of the upper lip, between its two halves
-    d = smin(d, ellipsoid(x, line + 0.48 * ll, z - (zm - 0.001), 0.68 * MW, 0.54 * ll, 0.0115), 0.007);
-    d = carve(d, ellipsoid(x, line, z - (zm + 0.0135), MW + 0.002, 0.0026, 0.0075), 0.004);
-    d = carve(d, ellipsoid(x, y - (s.mouth - ll - 0.0075), z - (zm + 0.009), 0.02, 0.006, 0.009), 0.012); // the hollow under the lower lip, barely there
-
-    const rx = ax - ear, ry = y - 0.2, rz = z - EAR_Z; // ears, close to the head
-    d = smin(d, ellipsoid(rx + 0.4 * rz, ry, rz, 0.0105, 0.032, 0.019), 0.008);
-    return carve(d, ellipsoid(rx - 0.011 + 0.4 * rz, ry + 0.003, rz - 0.003, 0.007, 0.019, 0.0105), 0.007);
-  };
-  return { field, ze, zr, ear };
-}
-
-/** Her skull without a face, for hair to lie on. */
-const herDome = (x, y, z) => smin(herCranium(x, y, z), ellipsoid(x, y - 0.172, z - 0.024, 0.096, 0.11, 0.108), 0.06);
-/** What her hair leaves clear, below zero where it may grow. On the forehead: under a hairline that is highest at the parting (`line`),
-    sweeps down over the temples, and is never quite a ruled line. At the side: it comes down in front of the ear only as far as the
-    ear's top, lies over that, and goes down again behind the ear: the ear and its lobe show. */
-const herClear = (x, y, z, line) => max(y - line + 4.2 * x * x + 0.002 * noise(x * 60, y * 20, 3.7),
-  0.034 + 0.7 * max(y - 0.225, 0) - 0.064 * smooth(0.229, 0.206, y) - 0.1 * max(0.206 - y, 0) - z);
-/** How deep her hair is: most at the crown and behind, least at the sides, so that from the front it is hardly wider than her face. */
-const herFull = (x, y, z) => 0.0075 + 0.0105 * smooth(0.27, 0.36, y) + 0.006 * smooth(0.02, -0.08, z) + 0.003 * smooth(0.2, 0.214, y) * smooth(0.25, 0.232, y) * smooth(0.03, 0.01, z);
-/** A cap of her hair, combed by `comb` from a parting at x = `part`. Where it begins on the forehead and the temple it has no depth at
-    all, only paint, and it is full three fingers in: nothing stands off the face and nothing overhangs it. It lies in broad locks, so the
-    light on it is a band that follows the strands and not one round spot. The parting is a shallow valley with a line of scalp at the
-    bottom of it. */
-function herCap(x, y, z, line, nape, comb, part = 0) {
-  const c = herClear(x, y, z, line), lie = smooth(0, 0.045, c), near = abs(x - part), top = smooth(-0.07, -0.02, z);
-  const deep = 0.0008 + (herFull(x, y, z) * (1 - 0.28 * top * smooth(0.018, 0, near)) + 0.0016 * cos(0.5 * comb(x, y, z) + 1) - 0.0008) * lie;
-  const d = smax(carve(herDome(x, y, z) - deep, c, 0.004), nape - y, 0.02);
-  return carve(d, near - 0.0014 * smooth(-0.045, -0.015, z), 0.0015);
-}
 /** Strands from a parting at x = `part`, down over the temples and back to a knot on the nape at height `ky`: each lies in a plane
     through a line that leaves the knot outwards, down and back. Seen from the front they fall away from the parting. */
 const drawn = (ky, kz, part = 0) => (x, y, z) => {
   const ry = y - ky, rz = z - kz, ax = abs(x - part * smooth(0.24, 0.32, y));
   return 9 * atan2((0.9 * rz - 0.6 * ry) / 1.082, -(1.17 * ax + 0.9 * ry + 0.6 * rz) / 1.593);
-};
-
-const KNOT = [-0.02, 0.106, -0.114];
-/** Each style is [form, comb, the height of its hairline at the parting, where the parting is]. */
-const HER_HAIR = {
-  // parted in the middle and drawn back, close to the head, into a full knot that sits against the nape: from the front a little of it shows past the neck
-  bun: [(x, y, z) => smin(herCap(x, y, z, 0.321, 0.1, drawn(0.1, -0.12)), coil(x, y, z, KNOT, 0.42, 0.8)[0], 0.024),
-    (x, y, z) => { const [d, a] = coil(x, y, z, KNOT, 0.42, 0.8); return d < 0.004 ? a : drawn(0.1, -0.12)(x, y, z); }, 0.321, 0],
-  // parted a little to her left, lower on the forehead, and drawn back to the nape where her braid begins (the braid itself lies on the body)
-  braid: [(x, y, z) => smin(herCap(x, y, z, 0.313, 0.1, drawn(0.11, -0.12, 0.02), 0.02), ellipsoid(x + 0.028, y - (0.09 + HER.all.sink), z + 0.114, 0.04, 0.036, 0.03), 0.03), drawn(0.11, -0.12, 0.02), 0.313, 0.02],
 };
 
 /** Her glasses: lenses wider than they are tall, large enough for the whole eye with the lid clear under the upper rim and the brow clear above it,
@@ -335,9 +194,12 @@ const HER_HAIR = {
     `mid` and `tip` are how far out the hair is half way there and at the ear. */
 function herFrames(x, y, z, s, ze, zr, mid, tip) {
   const ax = abs(x), [hx, hy] = s.eye, cx = ax - hx - 0.001, cy = y - hy, zf = (a) => ze + 0.0145 - 0.22 * max(a - hx, 0);
-  const qx = abs(cx) - 0.0125, qy = abs(cy) - 0.005, rim = abs(len(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - 0.0185);
-  let d = len(rim, z - zf(ax)) - 0.0035;
-  d = min(d, capsule(ax, y, z, 0, hy + 0.0035, zr + 0.0125, hx - 0.03, hy + 0.0015, zf(hx - 0.03), 0.003));
+  // (thin frames are rounder at the corners: nearer an oval)
+  const [lw, lh, lr] = s.rim ? [0.0085, 0.003, 0.0205] : [0.0125, 0.005, 0.0185];
+  const qx = abs(cx) - lw, qy = abs(cy) - lh, rim = abs(len(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - lr);
+  const r = s.rim ?? 0.0035; // how thick a rim is: thin frames are sculpted on a finer grid (see `fine` in makeHers)
+  let d = len(rim, z - zf(ax)) - r;
+  d = min(d, capsule(ax, y, z, 0, hy + 0.0035, zr + 0.0125, hx - 0.03, hy + 0.0015, zf(hx - 0.03), min(r, 0.003)));
   // an arm is a ridge half sunk into her temple and her hair: a rod that stood clear would be too fine for the mesh away from her face
   d = min(d, capsule(ax, y, z, hx + 0.032, hy + 0.004, zf(hx + 0.032), mid + 0.001, hy + 0.006, (ze - 0.01) / 2, 0.0036));
   return min(d, capsule(ax, y, z, mid + 0.001, hy + 0.006, (ze - 0.01) / 2, tip, hy + 0.008, -0.014, 0.0036));
@@ -350,17 +212,151 @@ function herEarrings(x, y, z, kind, ear) {
   return smin(d, bell, 0.004);
 }
 
+// ---------- her head, round 3: the kit the softer women's heads are made with ----------
+// The softer head above is a woman's, but not yet lovely to look at: a blank mask, wide and flat, under a cap of hair. These are four whole
+// answers to "a beautiful, calming woman" (clay, hair and paint), different in direction and not by millimetres:
+// (four were made for Priya; the one chosen, B, is the base of every woman now: one egg of a face, large soft eyes, a small nose, a clear smile).
+// What they share is in landmarks.json (`hers.r3`), what is each one's own under her name in `hers`, and their hair in `hers.hair`;
+// the paint (face.ts) reads the same numbers. What is new in the clay, against the softer head:
+//   - the jaw rises from the chin towards the ear (`rake`), so that from the side it is a line going up and not a level slab;
+//   - the cheek is full in front, under the outer half of the eye (`apple`), and not out by the ear; a smile fills the cheek beside the mouth (`puff`);
+//   - the lids follow two curves the paint also draws (`herLids3`), the upper highest towards the nose and the lower lowest under the outer edge of the iris;
+//   - hair is hair: it leaves a window for the face that is an arch (round, or pointed like a curtain), comes down over the temples and, on some,
+//     over the ears, has body, lies in locks that may wave, and has an edge with some depth where a lock lies on the temple.
+
+/** The two edges of her lids, as heights above the middle of the eye at x (x from that middle, towards the ear). `round` is 2 for an almond, more for a rounder eye. */
+function herLids3(s) {
+  const at = (x, k) => abs((x - k * (1 - (x / s.eyeW) ** 2)) / s.eyeW) ** s.round;
+  return [(x) => s.up * (1 - at(x, s.peak)), (x) => -s.low * (1 - at(x, s.dip))];
+}
+function herCranium3(x, y, z, s) {
+  let d = ellipsoid(x, y - 0.252, z + 0.012, s.skull, 0.134 + s.crown, 0.148);
+  d = smin(d, ellipsoid(x, y - 0.268, z + 0.054, s.skull + 0.01, 0.114 + s.crown, 0.112), 0.04);
+  return smin(d, ellipsoid(x, y - 0.286, z - 0.05, 0.08, 0.058, 0.076), 0.05);
+}
+/** Her bare skull: the cranium, the egg of the face leaning so that its lower edge rises towards the ear, the soft corner of the jaw, a small
+    round chin with the line of the jaw running into it, and the clay taken away under the jaw. */
+function herBase3(x, y, z, s) {
+  const ax = abs(x), wedge = 1 + s.wedge * smooth(0, 0.1, z) * smooth(0.2, 0.1, y), lean = s.rake * min(z - 0.024, 0);
+  let d = smin(herCranium3(x, y, z, s), ellipsoid(x * wedge, y - s.faceY + lean, z - 0.024, s.wide, s.faceH, 0.108) / wedge, 0.06);
+  d = smin(d, ellipsoid(ax - s.jaw[0], y - s.jaw[1], z - 0.012, 0.026 * s.jaw[2], 0.032 * s.jaw[2], 0.05), 0.05);
+  d = smin(d, ellipsoid(x, y - (s.chin + 0.026), z - s.chinZ, s.chinW, 0.025, 0.029), 0.05);
+  d = smin(d, ellipsoid(ax - s.pad[0], y - (s.chin + s.pad[1]), z - 0.05, 0.02, 0.018, 0.034), 0.04);
+  d = carve(d, ellipsoid(x, y - (s.chin - 0.027) + 0.6 * lean, z - 0.016, 0.085, 0.05, 0.06), 0.038);
+  return smin(d, roundCone(x, y, z, 0, s.sink - 0.01, 0, 0, 0.1, -0.004, s.neck - 0.0068, s.neck), 0.03);
+}
+/** Her skull with its face. `grows` is above zero where her hair is: an ear is only sculpted where it shows. */
+function herSkull3(s, grows) {
+  const [hx, hy] = s.eye, W = s.eyeW, MW = s.mouthW, NW = s.noseW, lu = s.lipUp, ll = s.lipLow, B = herBase3, [upper] = herLids3(s);
+  const ze = front(s, hx, hy, B), zr = front(s, 0, hy + 0.011, B), zt = front(s, 0, s.nose, B), zm = front(s, 0, s.mouth, B) + s.pout, zc = front(s, 0.066, 0.18, B);
+  const [apx, apy, apo, apr] = s.apple, za = front(s, apx, apy, B), px = MW + 0.01, py = s.mouth + s.lift + 0.014, zk = front(s, px, py, B);
+  const ear = herSide(s, 0.2, EAR_Z, B) + 0.003, mid = (s.up - s.low) / 2, half = (s.up + s.low) / 2, [br1, br2, brUp, brTop] = s.bridge, [tr, tout] = s.tip;
+  const fx = 0.046, fy = s.mouth + 0.004, zf = front(s, fx, fy, B);
+  const field = (x, y, z) => {
+    const ax = abs(x);
+    let d = B(x, y, z, s);
+    if (s.bone) d = smin(d, ellipsoid(ax - 0.066, y - 0.181, z - (zc - 0.044), 0.029, 0.027, 0.031) + 0.014 * (1 - s.bone), 0.06); // cheekbones, high and soft
+    d = smin(d, ellipsoid(ax - apx, y - apy, z - (za - 0.02 * apr + apo), 0.027 * apr, 0.024 * apr, 0.02 * apr), 0.05); // the apple of the cheek, in front
+    if (s.puff) d = smin(d, ellipsoid(ax - px, y - py, z - (zk - 0.018 + s.puff), 0.017, 0.02, 0.018), 0.04); // a smile fills the cheek beside the mouth
+    // and under that the cheek has no hollow in it, seen from the side: `fill` brings it forward beside the mouth and never outward. Seen from the
+    // front her face stays one egg that narrows from the cheekbones to a small round chin, with no corner at the height of the mouth: a wide jaw is a man's
+    if (s.fill) d = smin(d, ellipsoid(ax - fx, y - fy, z - (zf - 0.02 + s.fill), 0.015, 0.026, 0.022), 0.022);
+
+    const ex = ax - hx, ey = y - hy - s.tilt * ex, ez = z - ze;
+    d = carve(d, ellipsoid(ex - 0.003, ey - mid, ez - 0.0225, W + 0.009, half + 0.013, 0.0225 + s.socket), 0.02);
+    d = smin(d, ellipsoid(ex, ey - mid, ez + 0.021, W + 0.003, half + 0.0075, 0.0215), 0.006); // the eye in its lids
+    // the upper lid: it thins away to nothing at the outer corner (a roll that ran on past the corner ended in a lump beside the eye)
+    d = smin(d, smax(ellipsoid(ex, ey - mid, ez + 0.021, W + 0.0055, half + 0.0098 + 0.002 * s.lid, 0.0236 + 0.001 * s.lid) + 0.0045 * smooth(0.55 * W, 1.08 * W, ex), upper(ex) - ey, 0.003), 0.002);
+    d = smin(d, ellipsoid(ex, ey + s.low + 0.0035, ez + 0.0125 - 0.003 * s.lower, 0.024, 0.005 + 0.002 * s.lower, 0.009), 0.014); // the lower lid: fuller when she smiles
+
+    d = carve(d, ellipsoid(x, y - (hy + 0.013), z - (zr + 0.0165), 0.026, 0.02, 0.0165 + s.root), 0.02); // the root of the nose, between the eyes
+    d = smin(d, roundCone(x, y, z, 0, brTop, zr - 0.009 + brUp, 0, s.nose + 0.008, zt + tout - 0.001, br1, br2), 0.018);
+    d = smin(d, ellipsoid(x, y - (s.nose + 0.001), z - (zt + tout), tr, tr, tr + 0.0015), 0.014);
+    d = smin(d, ellipsoid(ax - (NW - s.wing), y - (s.nose - 0.002), z - (zt - 0.0005), s.wing, s.wing + 0.0006, 0.009), 0.016);
+    d = carve(d, sphere(ax - 0.34 * NW, y - (s.nose - 0.0115), z - (zt + 0.55 * tout), 0.0038), 0.005);
+
+    // the mouth: the line between the lips is flat in the middle and turns up to the corners (`lift`, and `smile` is how late it turns), and the
+    // lips lie along it. The lower lip is a shallow bowl, full for most of its width
+    d = smin(d, ellipsoid(x, y - (s.mouth + 0.004), z - (zm - 0.031), 0.05, 0.034, 0.036), 0.035);
+    const line = y - s.mouth - s.lift * min(ax / MW, 1.3) ** s.smile;
+    d = smin(d, ellipsoid(ax - 0.3 * MW, line - 0.48 * lu, z - (zm + 0.001), 0.66 * MW, 0.55 * lu, 0.0105), 0.007);
+    d = smin(d, ellipsoid(x, line - 0.44 * lu, z - zm, 0.013, 0.48 * lu, 0.0098), 0.006);
+    d = smin(d, ellipsoid(x, line + 0.48 * ll, z - (zm - 0.001), 0.8 * MW, 0.54 * ll, 0.0115), 0.007);
+    d = carve(d, ellipsoid(x, line, z - (zm + 0.0135), MW + 0.002, 0.0026 + s.part, 0.0075), 0.004);
+    d = carve(d, ellipsoid(x, y - (s.mouth - ll - 0.0075), z - (zm + 0.009), 0.02, 0.006, 0.009), 0.012);
+
+    const rx = ax - ear, ry = y - 0.2, rz = z - EAR_Z;
+    const lobe = carve(ellipsoid(rx + 0.4 * rz, ry, rz, 0.0105, 0.032, 0.019), ellipsoid(rx - 0.011 + 0.4 * rz, ry + 0.003, rz - 0.003, 0.007, 0.019, 0.0105), 0.007);
+    return smin(d, smax(lobe, grows(x, y, z) - 0.004, 0.008), 0.008);
+  };
+  return { field, ze, zr, ear };
+}
+
+/** Her hair, from a style in landmarks.json (`hers.hair`). Returns its form, its comb, where the parting is, `grows`, and the line of scalp in the parting.
+    The face is seen through a window in it: an arch each side of the parting, `a` wide and `b` tall, round when `p` is high and nearer a pointed
+    curtain when it is low. Below the arch the hair's edge runs down in front of the ear (`side`: how far forward it is at the height `yt`, how
+    fast it comes forward above that, how far back it sweeps by `yb` (behind the ear, or over it to the lobe), and how fast it goes on back
+    below that, towards the bun).
+    Where it begins on the forehead it has no depth; on the temples a lock lies on the skin with an edge (`rim`). It has body (`body` at the sides,
+    `top` more on the crown, `back` behind), lies in broad locks (`lock`) that may wave (`wave`, `waves`), and is gathered in a bun at `knot`. */
+function herHair3(s) {
+  const h = HER.hair[s.hair], { part, line } = h, [ky, kz] = h.to, own = STYLES[h.style]?.(h, coil), straight = own?.comb ?? drawn(ky, kz, part); // `style`: hair.mjs
+  const dome = (x, y, z) => smin(herCranium3(x, y, z, s), ellipsoid(x, y - s.faceY, z - 0.024, s.wide, s.faceH, 0.108), 0.06);
+  // a loose wave: every strand swings from side to side on its way from the parting to the knot
+  // and with `vary` no two locks are quite alike, or they lie like corduroy
+  const vary = h.vary ?? 0, comb = h.wave || vary ? (x, y, z) => straight(x, y, z) + (h.wave ? h.wave * sin(h.waves * (1.17 * abs(x - part) - 1.05 * (y - ky) - 0.7 * (z - kz)) + 5 * vary * noise(x * 11, y * 11 + 2, z * 11)) : 0) + vary * (noise(x * 19 + 4, y * 19, z * 19) - 0.5) : straight;
+  const SCALP = h.far ? [-0.1, -0.035] : [-0.045, -0.015]; // where the line of scalp fades out, going back over the crown (`far`: it runs on further and fades slowly)
+  const grows = (x, y, z) => {
+    const i = x < part ? 0 : 1, a = h.a[i], b = h.b[i], p = h.p[i], u = abs(x - part) / a, w = (y - line + b) / b, [z0, rise, yt, back, yb, fall] = h.side[i];
+    const arch = w < 0 ? -len(max(a * (1 - u), 0), w * b) : min(b * ((u ** p + w ** p) ** (1 / p) - 1), u > 1 ? w * b : 1);
+    const side = z0 + rise * min(max(y - yt, 0), 0.03) - back * smooth(yt, yb, y) - fall * max(yb - y, 0) - z;
+    return smax(arch + 0.002 * noise(x * 60, y * 20, 3.7), side, 0.02);
+  };
+  /** Where her hair grows, the hair as it lies before it is cut to that, and how far the point is from the parting. */
+  const lie = (x, y, z) => {
+    const c = grows(x, y, z), far = max(c, 0), near = abs(x - part), a = comb(x, y, z);
+    // (`slim`: how much of its depth is left off at the sides from the brows down, so that from the front her hair is hardly wider than her cheeks)
+    const body = (h.body + h.top * smooth(0.27, 0.36, y) + h.back * smooth(0.02, -0.08, z)) * (1 - 0.28 * smooth(-0.07, -0.02, z) * smooth(0.018, 0, near)) * (1 - (h.slim ?? 0) * smooth(0.3, 0.262, y) * smooth(0.04, 0.078, abs(x)));
+    const deep = 0.0008 + h.rim * smooth(0, 0.006, far) * smooth(0.31, 0.27, y) + (body + h.lock * (0.7 * cos(5 * a + 1) + 0.5 * cos(8 * a + 0.3) + 0.3 * cos(13 * a + 2.3)) - 0.0008) * (1 - Math.exp(-far / h.ramp));
+    return [c, dome(x, y, z) - deep, near];
+  };
+  const cap = (x, y, z) => {
+    const [c, lain, near] = lie(x, y, z), d = smax(carve(lain, c, 0.004), h.nape - y, 0.02);
+    // a parting in the middle shows a line of scalp; one to the side is only a valley
+    return h.scalp ? carve(d, near - 0.0014 * smooth(SCALP[0], SCALP[1], z), 0.0015) : d;
+  };
+  // the line of scalp is skin that comes up into the parting to just under the hair's surface: a slit cut down to the skull is thinner than the mesh,
+  // and the light comes through it
+  const scalp = h.scalp ? (x, y, z) => {
+    if (abs(x - part) > 0.004) return 1;
+    const [c, lain, near] = lie(x, y, z);
+    return max(near - 0.0017 * smooth(SCALP[0], SCALP[1], z), lain + 0.0015, -c);
+  } : null;
+  // gathered in a bun; or, with no bun, into the fullness on the nape where a braid begins (the braid itself lies on the body)
+  const bun = own?.add ?? (h.bun ? (x, y, z) => coil(x, y, z, h.knot, h.tip, h.bun) : (x, y, z) => [ellipsoid(x - h.knot[0], y - h.knot[1], z - h.knot[2], 0.042, 0.038, 0.03), comb(x, y, z)]);
+  return {
+    part, grows, scalp,
+    form: (x, y, z) => smin(cap(x, y, z), bun(x, y, z)[0], 0.024),
+    comb: (x, y, z) => { const [d, a] = bun(x, y, z); return d < 0.004 ? a : comb(x, y, z); },
+  };
+}
+
 function makeHers(name, spec) {
-  const s = { ...HER.all, ...HER[spec.her], ...spec }, { field, ze, zr, ear } = herSkull(s), [form, comb, line, part] = HER_HAIR[s.hair], sink = s.sink, hy = s.eye[1];
+  const s = { ...HER.all, ...HER.r3, ...HER[spec.her], ...spec }, sink = s.sink, hy = s.eye[1];
+  const { form, comb, part, grows, scalp } = herHair3(s), { field, ze, zr, ear } = herSkull3(s, grows);
   /** How far out her head and hair come at a height and a depth. */
   const out = (y, z) => { let a = 0, b = 0.2; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (min(field(m, y, z), form(m, y, z)) < 0) a = m; else b = m; } return a; };
   const mid = s.glasses ? out(hy + 0.006, (ze - 0.01) / 2) : 0, tip = s.glasses ? out(hy + 0.008, -0.014) : 0;
   // finer where it is looked at: the face, as on his; a strip along the parting, only across it, for the line of scalp to be a line; and, for rims as thin as hers, the eyes
   const k = s.size, at = (x, y, z) => [x * k, (y - sink) * k, z * k];
   // (a box that is inside out along an axis leaves that axis alone; `ease` is how soon the grid is coarse again outside a box)
-  const fine = [{ min: at(-0.09, s.mouth - s.lipLow - 0.006, 0.07), max: at(0.09, hy + 0.04, 0.2), cell: s.near ? 0.0052 : 0.006, ease: 2 },
+  // the face's box goes up to the hairline and out past the ears, and the grid is finer from front to back where the
+  // ears and their earrings are: a hairline, an ear and a jhumka are edges too, and on a coarse grid they are a saw, a chip and a nut
+  const wide = ear + 0.016, high = max(hy + 0.04, HER.hair[s.hair].line + 0.002);
+  const fine = [{ min: at(-wide, s.mouth - s.lipLow - 0.006, 0.07), max: at(wide, high, 0.2), cell: s.near ? 0.0052 : 0.006, ease: 2 },
     { min: [(part - 0.006) * k, 9, 9], max: [(part + 0.006) * k, -9, -9], cell: 0.0036, ease: 1 }];
-  if (s.glasses) fine.push({ min: at(-0.088, hy - 0.028, ze + 0.002), max: at(0.088, hy + 0.0275, ze + 0.019), cell: 0.004, ease: 1.5 });
+  fine.push({ min: [9, 9, (EAR_Z - 0.024) * k], max: [-9, -9, (EAR_Z + 0.026) * k], cell: 0.006, ease: 1.5 });
+  if (s.glasses) fine.push({ min: at(-0.088, hy - 0.028, ze + 0.002), max: at(0.088, hy + 0.0275, ze + 0.019), cell: s.rim ? 0.003 : 0.004, ease: 1.5 });
   return {
     name,
     min: [-0.2, -0.26, -0.26],
@@ -372,8 +368,8 @@ function makeHers(name, spec) {
       const x = x0 / k, y = y0 / k + sink, z = z0 / k, press = 0.0014 * noise(x0 * 13, y0 * 13 + 5, z0 * 13); // pressed by fingers, never quite even
       // under her hair the skin is set a little in, by as much as the hair has come in from its edge (and not at all in the parting, where it shows):
       // the mesh keeps only how far outside a paint each corner is, so without this the line between hair and skin would run from corner to corner
-      const under = min(0.8 * max(herClear(x, y, z, line), 0), 0.004) * smooth(0.0014, 0.005, abs(x - part));
-      out[0] = k * (field(x, y, z) + under) + press;
+      const under = min(0.8 * max(grows(x, y, z), 0), 0.004) * smooth(0.0014, 0.005, abs(x - part));
+      out[0] = k * (scalp ? min(field(x, y, z) + under, scalp(x, y, z)) : field(x, y, z) + under) + press;
       out[1] = k * form(x, y, z) + press;
       out[2] = s.glasses ? k * herFrames(x, y, z, s, ze, zr, mid, tip) : 1;
       out[3] = s.earrings ? k * herEarrings(x, y, z, s.earrings, ear) : 1;
@@ -387,32 +383,38 @@ function makeHers(name, spec) {
   };
 }
 
-const BUILD = { jaw: 1, chin: 1, corner: 1, cheek: 1, brow: 0.5, nose: 1, lips: 1, eye: 1, age: 0, lids: true, neck: 0.049 };
+const BUILD = { jaw: 1, chin: 1, corner: 1, cheek: 1, brow: 0.5, nose: 1, lips: 1, eye: 1, age: 0, neck: 0.049 };
 
-/** A head recipe. `s` is { hair, glasses?, beard?, moustache?, earrings?, thin?, near?, ...BUILD }; `near` is for people seen close.
-    With `her` (a name in landmarks.json's `hers`) it is one of the softer women's heads instead: { her, hair, glasses?, earrings?, near? }. */
+/** A head recipe. A man's is { hair, glasses?, beard?, moustache?, thin?, near?, ...BUILD }; `near` is for people seen close.
+    A woman's is { her, glasses?, earrings?, near? }: `her` is her name in landmarks.json's `hers`, where her measures and her hair are. */
 export function makeHead(name, spec) {
   if (spec.her) return makeHers(name, spec);
   const s = { ...BUILD, ...spec }, skull = skullOf(s), [form, comb] = HAIR[s.hair];
   const ze = front(s, EX, EY), zn = front(s, 0, 0.228), zm = front(s, 0, F.mouth);
-  const cell = s.near ? 0.0085 : 0.0095;
+  // the hair is only a centimetre deep, and its edge, the ears and a beard have to be drawn cleanly: the grid is finer than those everywhere
+  const cell = s.near && !s.glasses ? 0.007 : 0.0078, fine = [{ min: [-0.08, 0.098, 0.075], max: [0.08, 0.258, 0.2], cell: s.near ? 0.0046 : 0.0052 }];
+  /** How far out the head comes at a height and a depth, for the arms of the glasses to lie on. */
+  const out = (y, z) => { let a = 0, b = 0.2; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (min(skull(m, y, z), form(m, y, z, s)) < 0) a = m; else b = m; } return a + 0.0016; };
+  const side = s.glasses ? [[0.079, EY + 0.006, ze + 0.002], ...[0.03, 0.05, 0.07, 0.09, ze + 0.016].map((back) => [out(EY + 0.008, ze - back), EY + 0.008, ze - back])] : null;
+  if (s.glasses) fine.push({ min: [-0.084, EY - 0.026, ze - 0.002], max: [0.084, EY + 0.024, ze + 0.018], cell: 0.0035, ease: 1 }); // rims as thin as these want at least two cells to a side
+  if (s.glasses) fine.push({ min: [9, EY + 0.001, 9], max: [-9, EY + 0.015, -9], cell: 0.0048, ease: 1 }); // and the arms, all the way back
   return {
     name,
     min: [-0.2, -0.26, -0.26],
     max: [0.2, 0.5, 0.2],
     cell,
-    fine: [{ min: [-0.08, 0.098, 0.075], max: [0.08, 0.258, 0.2], cell: s.near ? 0.0052 : 0.006 }],
+    fine,
     mats: ["skin", "hair", "frames", "gold"],
     parts(x, y, z, out) {
       const k = 0.0014 * noise(x * 13, y * 13 + 5, z * 13); // pressed by fingers, never quite even
       const skin = skull(x, y, z);
       out[0] = skin + k;
       out[1] = min(form(x, y, z, s), whiskers(x, y, z, skin, s, zm)) + k;
-      out[2] = s.glasses ? frames(x, y, z, s.glasses, ze, zn) : 1;
-      out[3] = s.earrings ? earrings(x, y, z, s.earrings) : 1;
+      out[2] = s.glasses ? frames(x, y, z, ze, zn, side) : 1;
+      out[3] = 1;
       return out;
     },
-    join: (o) => smin(smin(smin(o[0], o[1], 0.006), o[2], 0.0015), o[3], 0.003),
+    join: (o) => smin(smin(smin(o[0], o[1], 0.013), o[2], 0.0015), o[3], 0.003), // his hair runs into the skin in a soft crease: a sharp one falls between the cells, and shows as teeth
     /** [unused, then the comb angle as a cosine and a sine, so the shader can paint strands across any seam; both a half where hair is not combed] */
     extra(x, y, z) {
       if (!comb) return [0, 0.5, 0.5];

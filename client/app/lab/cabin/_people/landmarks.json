@@ -15,11 +15,64 @@
       "mouthW": 0.035, "lipUp": 0.0118, "lipLow": 0.0156, "lift": 0.006, "noseW": 0.0225,
       "wide": 1, "jaw": 1, "wedge": 0.26, "cheek": 1, "chinW": 1, "neck": 0.0368
     },
-    "priya": { "chin": 0.051, "wide": 0.985, "jaw": 0.94, "eyeW": 0.0277, "tilt": 0.09, "arch": 1.15, "noseW": 0.0215 },
+    "noteWomen": "Priya and Meenakshi, as chosen in round 3 (see note3 for the measures): Priya is that round's head B with the lower lid, the smile and the bun of D and a little of C's cheekbone, bridge and asymmetry; Meenakshi is another woman on the same kit: a rounder, shorter face, a wider settled smile, a heavier lid, thin frames (`rim`: how thick a rim is). `fill` is how far the cheek is brought forward beside and under the corner of the mouth (forward only: it never widens the face).",
+    "priya": {
+      "v": 3, "hair": "priya", "skull": 0.098, "crown": 0.004, "faceY": 0.168, "faceH": 0.108, "wide": 0.092, "wedge": 0.18, "rake": 0.3, "jaw": [0.04, 0.139, 0.88],
+      "chin": 0.058, "chinW": 0.0235, "chinZ": 0.084, "pad": [0.0265, 0.0315], "apple": [0.05, 0.168, 0.006, 1.15], "bone": 0.25, "puff": 0.0045, "fill": 0.002,
+      "eye": [0.0505, 0.206], "eyeW": 0.0312, "up": 0.0152, "low": 0.0084, "tilt": 0.03, "iris": 0.0165, "cover": 0.28, "peak": -0.003, "dip": 0.006, "round": 2.5, "lower": 1, "socket": 0.003,
+      "brow": 0.0365, "browIn": -0.027, "browOut": 0.037, "arch": 1.1, "tail": 0.0095, "bindi": 0.2475,
+      "nose": 0.1625, "noseW": 0.019, "bridge": [0.0043, 0.0068, -0.0003, 0.203], "tip": [0.009, 0.0078], "wing": 0.0052,
+      "mouth": 0.1225, "mouthW": 0.0375, "lipUp": 0.0104, "lipLow": 0.014, "lift": 0.011, "smile": 2.15, "pout": 0.004
+    },
     "meenakshi": {
-      "chin": 0.058, "wide": 1.05, "jaw": 1.04, "cheek": 1.4, "chinW": 1.06, "wedge": 0.22,
-      "eyeW": 0.0262, "up": 0.0118, "low": 0.0078, "tilt": 0.035, "iris": 0.0118, "lid": 1, "brow": 0.033, "arch": 0.6, "tail": 0.003,
-      "mouthW": 0.0362, "lipUp": 0.0122, "lipLow": 0.0172, "noseW": 0.0255
+      "v": 3, "hair": "meenakshi", "skull": 0.101, "crown": 0, "faceY": 0.169, "faceH": 0.104, "wide": 0.0955, "wedge": 0.2, "rake": 0.3, "jaw": [0.041, 0.139, 0.9],
+      "chin": 0.0615, "chinW": 0.0245, "chinZ": 0.083, "pad": [0.027, 0.032], "apple": [0.052, 0.169, 0.0065, 1.22], "bone": 0.2, "puff": 0.0055, "fill": 0.002,
+      "eye": [0.0515, 0.207], "eyeW": 0.0292, "up": 0.0132, "low": 0.0074, "tilt": 0.02, "iris": 0.0148, "cover": 0.3, "peak": -0.003, "dip": 0.007, "round": 2.4, "lid": 0.6, "lower": 1.2, "socket": 0.003,
+      "brow": 0.0345, "browIn": -0.026, "browOut": 0.036, "arch": 0.9, "tail": 0.0085, "bindi": 0.2475,
+      "nose": 0.162, "noseW": 0.0215, "bridge": [0.0046, 0.0078, 0, 0.204], "tip": [0.0098, 0.0085], "wing": 0.0058,
+      "mouth": 0.1215, "mouthW": 0.0405, "lipUp": 0.0102, "lipLow": 0.0146, "lift": 0.0105, "smile": 2.2, "pout": 0.0035, "rim": 0.0022
+    },
+    "note3": "Round 3: the softer heads as they are now (see `her head, round 3` in head.mjs). `r3` is what they share, on top of `all`; each woman's name holds her own; `hair` is their hair. New here: skull (half width of the cranium in front), crown (added height), faceY, faceH and wide (the egg of the face: its middle, half height and half width), rake (how steeply the jaw rises towards the ear), jaw [x, y, size of its corner], chinW (half width), chinZ, pad [x, height above the chin's bottom] (the jaw beside the chin), apple [x, y, how far it stands out, size], bone (cheekbones, 0 for none), puff (the cheek beside a smiling mouth), cover (how much of the iris the upper lid covers), peak and dip (where the upper lid is highest and the lower lowest, from the eye's middle towards the ear), round (2 an almond, more a rounder eye), lower (how full the lower lid is), socket and root (depths), browIn and browOut (where the brow begins and ends, from the eye's middle), browPeak (how far along it is highest), bridge [radius at the top, radius at the tip, how far it stands out, where it begins], tip [radius, how far out], wing (radius), smile (how late the line of the mouth turns up: 2 an even curve), pout (how far forward the mouth is), part (how far the lips are parted at rest).",
+    "r3": {
+      "v": 3, "skull": 0.101, "crown": 0, "faceY": 0.172, "faceH": 0.11, "wide": 0.094, "rake": 0.3, "jaw": [0.042, 0.138, 1],
+      "chin": 0.054, "chinW": 0.0235, "chinZ": 0.086, "pad": [0.026, 0.033], "apple": [0.05, 0.176, 0.004, 1], "bone": 0.5, "puff": 0.004,
+      "eye": [0.05, 0.213], "eyeW": 0.0285, "up": 0.0128, "low": 0.0092, "tilt": 0.05, "iris": 0.0135, "cover": 0.2, "peak": -0.004, "dip": 0.005, "round": 2.2,
+      "lower": 0.5, "socket": 0.0035, "root": 0, "brow": 0.033, "browIn": -0.025, "browOut": 0.036, "browPeak": 0.62, "tail": 0.006,
+      "noseW": 0.0215, "bridge": [0.0046, 0.008, 0.0015, 0.214], "tip": [0.0105, 0.0115], "wing": 0.0062,
+      "mouthW": 0.0375, "lipUp": 0.0115, "lipLow": 0.015, "lift": 0.008, "smile": 2.2, "pout": 0.0025, "part": 0
+    },
+    "noteStudents": "The three students on round 3's head B, each her own person: meera the lively one (round cheeks, the widest smile, a top knot), ananya the thoughtful one (a longer oval, almond eyes, hair swept across the forehead to a bun behind her left ear), sana the gentle one (a heart of a face, arched brows, long open hair). A hair style with `style` gets its knot or its fall from scripts/people/hair.mjs.",
+    "meera": {
+      "v": 3, "hair": "topknot", "skull": 0.101, "crown": 0.002, "faceY": 0.168, "faceH": 0.106, "wide": 0.095, "wedge": 0.16, "rake": 0.34, "jaw": [0.041, 0.141, 0.9],
+      "chin": 0.06, "chinW": 0.025, "chinZ": 0.084, "pad": [0.0275, 0.031], "apple": [0.05, 0.168, 0.0064, 1.22], "bone": 0, "puff": 0.0055, "fill": 0.002,
+      "eye": [0.051, 0.207], "eyeW": 0.0308, "up": 0.0152, "low": 0.0084, "tilt": 0.035, "iris": 0.016, "cover": 0.27, "peak": -0.003, "dip": 0.006, "round": 2.5, "lower": 1.15, "socket": 0.003,
+      "brow": 0.0362, "browIn": -0.026, "browOut": 0.036, "arch": 1.05, "tail": 0.008, "bindi": 0.2475,
+      "nose": 0.163, "noseW": 0.0192, "bridge": [0.0042, 0.0068, -0.001, 0.198], "tip": [0.0092, 0.008], "wing": 0.0052,
+      "mouth": 0.1225, "mouthW": 0.0392, "lipUp": 0.0108, "lipLow": 0.0144, "lift": 0.0122, "smile": 2.15, "pout": 0.004
+    },
+    "ananya": {
+      "v": 3, "hair": "sidesweep", "skull": 0.098, "crown": 0.002, "faceY": 0.17, "faceH": 0.114, "wide": 0.0885, "wedge": 0.24, "rake": 0.38, "jaw": [0.04, 0.143, 0.88],
+      "chin": 0.052, "chinW": 0.022, "chinZ": 0.085, "pad": [0.0238, 0.034], "apple": [0.048, 0.173, 0.0042, 1.02], "bone": 0.35, "puff": 0.003, "fill": 0.001,
+      "eye": [0.0495, 0.211], "eyeW": 0.0302, "up": 0.0136, "low": 0.0086, "tilt": 0.065, "iris": 0.0146, "cover": 0.27, "peak": -0.005, "dip": 0.006, "round": 2.1, "lid": 0.3, "lower": 0.7, "socket": 0.003,
+      "brow": 0.0335, "browIn": -0.026, "browOut": 0.037, "arch": 0.95, "tail": 0.0085, "bindi": 0.25,
+      "nose": 0.162, "noseW": 0.0198, "bridge": [0.0044, 0.0074, 0.001, 0.207], "tip": [0.0095, 0.0098], "wing": 0.0055,
+      "mouth": 0.1205, "mouthW": 0.037, "lipUp": 0.0112, "lipLow": 0.015, "lift": 0.0098, "smile": 2.15, "pout": 0.004
+    },
+    "sana": {
+      "v": 3, "hair": "loose", "skull": 0.102, "crown": 0.003, "faceY": 0.17, "faceH": 0.108, "wide": 0.0925, "wedge": 0.36, "rake": 0.38, "jaw": [0.038, 0.144, 0.8],
+      "chin": 0.056, "chinW": 0.0208, "chinZ": 0.085, "pad": [0.0228, 0.034], "apple": [0.051, 0.172, 0.0052, 1.1], "bone": 0.2, "puff": 0.0035, "fill": 0.001,
+      "eye": [0.0505, 0.208], "eyeW": 0.0304, "up": 0.0148, "low": 0.0088, "tilt": 0.02, "iris": 0.0156, "cover": 0.28, "peak": -0.003, "dip": 0.006, "round": 2.4, "lower": 0.9, "socket": 0.003,
+      "brow": 0.0372, "browIn": -0.026, "browOut": 0.037, "arch": 1.35, "tail": 0.0088, "bindi": 0.2475,
+      "nose": 0.1625, "noseW": 0.0188, "bridge": [0.0042, 0.0068, -0.0005, 0.2], "tip": [0.0088, 0.0082], "wing": 0.005,
+      "mouth": 0.122, "mouthW": 0.0355, "lipUp": 0.011, "lipLow": 0.0146, "lift": 0.0102, "smile": 2.15, "pout": 0.004
+    },
+    "hair": {
+      "topknot": { "style": "top", "line": 0.321, "part": 0, "scalp": false, "a": [0.09, 0.09], "b": [0.092, 0.092], "p": [2.3, 2.3], "side": [[0.034, 0.7, 0.227, 0.064, 0.206, 0.45], [0.034, 0.7, 0.227, 0.064, 0.206, 0.45]], "to": [0.4, -0.04], "body": 0.007, "top": 0.011, "back": 0.006, "slim": 0.5, "vary": 0.4, "rim": 0.002, "ramp": 0.022, "lock": 0.001, "wave": 0, "waves": 0, "knot": [0, 0.418, -0.034], "bun": 0.92, "tip": -1.2, "nape": 0.125 },
+      "sidesweep": { "line": 0.322, "part": 0.03, "scalp": false, "a": [0.121, 0.061], "b": [0.096, 0.088], "p": [1.38, 2.4], "side": [[0.03, 1, 0.215, 0.05, 0.168, 0.3], [0.034, 0.7, 0.227, 0.064, 0.206, 0.45]], "to": [0.105, -0.118], "body": 0.008, "top": 0.014, "back": 0.008, "slim": 0.5, "vary": 0.5, "rim": 0.0045, "ramp": 0.018, "lock": 0.001, "wave": 0.2, "waves": 38, "knot": [0.086, 0.106, -0.094], "bun": 0.74, "tip": 0.3, "nape": 0.1 },
+      "loose": { "style": "open", "line": 0.326, "part": 0.01, "scalp": false, "a": [0.094, 0.09], "b": [0.098, 0.098], "p": [1.9, 1.9], "side": [[0.03, 1.2, 0.215, 0.022, 0.165, 0.2], [0.03, 1.2, 0.215, 0.022, 0.165, 0.2]], "to": [0.06, -0.12], "body": 0.011, "top": 0.015, "back": 0.01, "vary": 0.5, "rim": 0.004, "ramp": 0.018, "lock": 0.0012, "wave": 0.22, "waves": 34, "knot": [0, 0, 0], "bun": 0, "tip": 0, "nape": 0.06 },
+      "note": "line: the height of the hairline at the parting; part: where the parting is; a, b, p: the window the face is seen through, for her right and her left of the parting (half width, height, and how round the arch is: 2.5 a round arch, 1.7 a curtain); side: for each side, [how far forward the edge is at the height yt, how fast it comes forward above that, yt, how far back it sweeps, by the height yb, how fast it goes on back below that]; to: the height and depth the strands are drawn back to; body, top, back: depth at the sides, more on the crown, more behind; rim: the depth of a lock's edge on the temple; ramp: how soon the hair is full, in from its edge; slim: how much of its depth is left off at the sides from the brows down; vary: how unlike its locks are; far: the line of scalp runs further back over the crown; bun 0: no bun, a braid begins on the nape; lock: the depth of its locks; wave, waves: how far and how often a strand swings; knot, bun, tip: the bun's place, size and lean; nape: where it ends behind; scalp: whether the parting shows a line of scalp.",
+      "priya": { "line": 0.324, "part": 0.009, "scalp": true, "far": true, "a": [0.101, 0.083], "b": [0.094, 0.094], "p": [2.0, 1.85], "side": [[0.028, 1.2, 0.222, 0.075, 0.19, 0.8], [0.028, 1.2, 0.222, 0.075, 0.19, 0.8]], "to": [0.11, -0.115], "body": 0.009, "top": 0.014, "back": 0.008, "slim": 0.6, "vary": 0.5, "rim": 0.003, "ramp": 0.018, "lock": 0.001, "wave": 0.22, "waves": 33, "knot": [-0.047, 0.127, -0.108], "bun": 0.97, "tip": 0.42, "nape": 0.1 },
+      "meenakshi": { "line": 0.318, "part": 0.018, "scalp": true, "far": true, "a": [0.11, 0.074], "b": [0.09, 0.086], "p": [2.25, 2.1], "side": [[0.03, 1.0, 0.224, 0.07, 0.19, 0.7], [0.03, 1.0, 0.224, 0.07, 0.19, 0.7]], "to": [0.11, -0.12], "body": 0.0085, "top": 0.009, "back": 0.008, "slim": 0.55, "vary": 0.5, "rim": 0.003, "ramp": 0.02, "lock": 0.0009, "wave": 0.1, "waves": 30, "knot": [-0.028, 0.128, -0.114], "bun": 0, "tip": 0.42, "nape": 0.1 }
     }
   }
 }

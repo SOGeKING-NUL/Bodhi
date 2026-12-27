@@ -9,6 +9,8 @@ const slots = (...on: number[]) => new Vector4(...[0, 1, 2, 3].map((i) => (on.in
 const WEAVE: Record<Weave, number> = { zari: 0, handloom: 1, check: 2, plain: 3, khadi: 4 };
 /** Painted skin is a little smoother than bare clay. */
 const SKIN_ROUGH = 0.66;
+/** On a softer head, how wide the soft edge between skin and hair is: about a millimetre and a half, as a part of the mesh's paint range (see RANGE in scripts/people/mesh.mjs). */
+const SOFT_EDGE = 0.035;
 
 function clay(paints: string[], uniforms: Record<string, { value: unknown }>) {
   return new ShaderMaterial({
@@ -20,7 +22,7 @@ function clay(paints: string[], uniforms: Record<string, { value: unknown }>) {
       uPaint: { value: paints.map((p) => new Color(p)) },
       uCloth: { value: slots() }, uEdged: { value: slots() }, uSkin: { value: slots() }, uHair: { value: slots() }, uShiny: { value: slots() }, uRough: { value: new Vector4(0.86, 0.86, 0.86, 0.86) },
       uWeave: { value: 3 }, uHands: { value: 0 }, uZari: { value: new Color(ZARI) }, uTrim: { value: new Color(paints[0]) },
-      uFace: { value: null }, uFaceRect: { value: new Vector4(...FACE_RECT) }, uFaceCell: { value: new Vector2(0, 1) }, uFaceOn: { value: 0 },
+      uFace: { value: null }, uFaceRect: { value: new Vector4(...FACE_RECT) }, uFaceCell: { value: new Vector2(0, 1) }, uFaceOn: { value: 0 }, uSoft: { value: 0 }, uEdge: { value: 0 }, uGrey: { value: 0 },
       ...uniforms,
     },
   });
@@ -37,7 +39,10 @@ export function bodyMaterial(look: Look) {
 }
 
 /** skin, hair, frames, gold (her earrings); the face is a picture laid over the front of the skin */
-export const headMaterial = (look: Look, face: Texture) =>
-  clay([look.skin, look.hair, PAINT.frames, ZARI], {
-    uSkin: { value: slots(0) }, uHair: { value: slots(1) }, uShiny: { value: slots(2, 3) }, uRough: { value: new Vector4(SKIN_ROUGH, 0.42, 0.14, 0.12) }, uFace: { value: face }, uFaceOn: { value: 1 },
+export const headMaterial = (look: Look, face: Texture) => {
+  const soft = look.soft?.more; // one of the softer heads: hair with light and dark in it, a broad dim sheen in place of one hard spot, soft edges, her own frames (see FRAG)
+  return clay([look.skin, look.hair, look.soft?.frames ?? PAINT.frames, ZARI], {
+    uSkin: { value: slots(0) }, uHair: { value: slots(1) }, uShiny: { value: slots(2, 3) }, uRough: { value: new Vector4(SKIN_ROUGH, soft ? 0.72 : 0.42, 0.14, 0.12) }, uFace: { value: face }, uFaceOn: { value: 1 },
+    uSoft: { value: soft ? 1 : 0 }, uEdge: { value: soft ? SOFT_EDGE : 0 }, uGrey: { value: soft?.grey ?? 0 },
   });
+};

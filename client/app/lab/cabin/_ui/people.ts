@@ -1,4 +1,5 @@
 import { PAINT } from "./paint";
+import taken from "./pictures.json";
 
 /** Who is who in the cabin: the four interviewers, the moderator and the six peers. */
 export type PegId = "priya" | "rajesh" | "arjun" | "meenakshi" | "moderator" | "aarav" | "kabir" | "dev" | "meera" | "ananya" | "sana";
@@ -22,5 +23,6 @@ export const INTERVIEWERS = ["priya", "rajesh", "arjun", "meenakshi"] as const s
 export const PEERS = ["aarav", "kabir", "dev", "meera", "ananya", "sana"] as const satisfies readonly PegId[];
 export type InterviewerId = (typeof INTERVIEWERS)[number];
 
-/** Where a person's pictures are: their clay figurine, photographed (scripts/people/pictures.mjs). `view` is "stand-body", "stand-head", "top", "desk-body", "desk-calm" ... */
-export const picture = (who: PegId, view: string) => `/people/pic/${who}-${view}.webp`;
+/** Where a person's pictures are: their clay figurine, photographed (scripts/people/pictures.mjs). `view` is "stand-body", "stand-head", "top", "desk-body", "desk-calm" ...
+    The pictures keep their names when they are taken again, so the address says which taking it is (the script writes that down): a browser never shows an old face. */
+export const picture = (who: PegId, view: string) => `/people/pic/${who}-${view}.webp?v=${taken.version}`;

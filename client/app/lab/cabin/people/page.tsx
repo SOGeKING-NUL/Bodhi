@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import "./people.css";
-import { TREATMENT, TREATMENTS, type Face } from "../_people/face";
+import type { Face } from "../_people/face";
 import { loadManifest, type Manifest, type Pose } from "../_people/load";
 import { AppShell, Button, INTERVIEWERS, PEERS, PEOPLE, Peg, Segmented, type PegId } from "../_ui";
 import { newSpin, VIEWS } from "./spin";
@@ -11,10 +11,6 @@ import { newSpin, VIEWS } from "./spin";
 const Turntable = dynamic(() => import("./Sheets").then((m) => m.Turntable), { ssr: false });
 const Turnaround = dynamic(() => import("./Sheets").then((m) => m.Turnaround), { ssr: false });
 const Faces = dynamic(() => import("./Sheets").then((m) => m.Faces), { ssr: false });
-const Treatments = dynamic(() => import("./Sheets").then((m) => m.Treatments), { ssr: false });
-const TreatmentsSmall = dynamic(() => import("./Sheets").then((m) => m.TreatmentsSmall), { ssr: false });
-const Softer = dynamic(() => import("./Sheets").then((m) => m.Softer), { ssr: false });
-const SofterAtDesk = dynamic(() => import("./Sheets").then((m) => m.SofterAtDesk), { ssr: false });
 
 const POSES = [{ value: "standing", label: "Standing" }, { value: "seated", label: "Seated" }] as const;
 const FACES = [{ value: "calm", label: "At rest" }, { value: "speak", label: "Speaking" }, { value: "think", label: "Thinking" }] as const;
@@ -42,12 +38,6 @@ const NOT_YET = [
   "Only Priya is drawn live in the opening scene. Everyone else appears as pictures taken from their figurine.",
   "Priya's file when she sits. She holds it standing and it is gone once she is in the chair.",
 ];
-/** The women whose softer face is made so far, and what changed on each besides the head they share. */
-const SOFTER: { id: PegId; own: string }[] = [
-  { id: "priya", own: "The longer oval of the two, with longer almond eyes, a clear arch to the brow, a slim nose, a parting in the middle, a full low bun and jhumkas with a bell." },
-  { id: "meenakshi", own: "Rounder and shorter in the face, with fuller cheeks, a heavier lid, fuller and straighter brows, a broader nose, a fuller lower lip, a parting to one side, the first grey in her hair, and light gold glasses that sit below her brows." },
-];
-const PAIRS = ["Today", "Softer", "Today, turned", "Softer, turned"];
 /** Priya's three meshes before this pass, in KB, as they were sent to the browser. */
 const BEFORE = 1536;
 
@@ -156,57 +146,6 @@ export default function People() {
             </div>
             <p className="pp-hint c-small c-faint">{PEOPLE[who].name}. Drag to turn, or use the arrow keys.</p>
           </div>
-        </section>
-
-        <section className="pp-part" aria-labelledby="pp-softer">
-          <header>
-            <h2 id="pp-softer" className="c-heading">Softer faces</h2>
-            <p className="c-muted">
-              The women&rsquo;s faces read as hard: a man&rsquo;s skull with the jaw narrowed. These two are sculpted again on a skull of their own. The lower face is shorter,
-              the forehead stands upright under a higher hairline, the cheekbones are wider than the temples, and one curve runs from the cheek to a small round chin.
-              The eyes are open and at rest, the brows stand clear of them in a soft arch, the mouth is a smile that has not begun, and nothing painted has a hard edge.
-              The hair lies close with no rim, shows the ear, and is parted with a line of scalp. The neck is shorter and widens into the shoulders, the blouse stops where it begins,
-              and she holds her head up a little, to look at whoever sits across the desk. Skin and clothes are as they were.
-              Nothing else on the site uses these heads or bodies yet: in every pair today&rsquo;s face comes first.
-            </p>
-          </header>
-          {SOFTER.map(({ id, own }) => (
-            <figure key={id} className="pp-figure">
-              <div className="pp-faces" data-n="4"><Softer who={id} /></div>
-              <p className="pp-names" data-n="4" data-full="" aria-hidden>{PAIRS.map((name) => <span key={name}>{name}</span>)}</p>
-              <figcaption className="pp-own c-small c-muted"><strong>{PEOPLE[id].first}.</strong> {own}</figcaption>
-            </figure>
-          ))}
-          <figure className="pp-figure">
-            <div className="pp-desks"><SofterAtDesk people={SOFTER.map((s) => s.id)} /></div>
-            <figcaption className="c-small c-faint">Across a desk, where an interviewer is mostly seen: {SOFTER.map(({ id }) => `${PEOPLE[id].first} today, then softer`).join("; ")}.</figcaption>
-          </figure>
-        </section>
-
-        <section className="pp-part" aria-labelledby="pp-faces">
-          <header>
-            <h2 id="pp-faces" className="c-heading">Three faces to choose from</h2>
-            <p className="c-muted">
-              The head is an adult&rsquo;s now: smaller eyes at mid-height under a brow ridge, a nose with a bridge, two lips, cheekbones and a jaw, all in clay.
-              What is left to choose is how the eyes are painted. {TREATMENTS.find((t) => t.id === TREATMENT)?.letter} is in use everywhere until one is picked.
-            </p>
-          </header>
-          <figure className="pp-figure">
-            <div className="pp-faces"><Treatments who="priya" /></div>
-            <figcaption className="pp-treats">
-              {TREATMENTS.map((t) => (
-                <div key={t.id} data-on={t.id === TREATMENT ? "" : undefined}>
-                  <p className="pp-letter">{t.letter}<span>{t.name}{t.id === TREATMENT ? ", in use" : ""}</span></p>
-                  <p>{t.differs}</p>
-                </div>
-              ))}
-            </figcaption>
-          </figure>
-          <figure className="pp-figure pp-aside">
-            <div className="pp-faces"><Treatments who="priya" turned={-0.6} /></div>
-            <div className="pp-small"><TreatmentsSmall who="priya" /></div>
-            <figcaption className="c-small c-faint">Left: the same three, turned. Right: the same three at the size of the interviewer shelf, where the eye is a few pixels wide.</figcaption>
-          </figure>
         </section>
 
         <section className="pp-part" aria-labelledby="pp-outline">

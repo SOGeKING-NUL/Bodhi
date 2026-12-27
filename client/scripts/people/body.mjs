@@ -220,12 +220,14 @@ export function makeBody(id, pose, s) {
     return [d, plain];
   }
 
+  const neck = seated ? fromTorso([0, HEAD_AT, 0]) : [0, HEAD_AT, 0];
   return {
     name: `${id}-${pose}`,
-    neck: seated ? fromTorso([0, HEAD_AT, 0]) : [0, HEAD_AT, 0],
+    neck,
     min: seated ? [-0.38, -0.5, -0.32] : [-0.4, -0.02, -0.33],
     max: seated ? [0.38, 0.88, 0.68] : [0.4, 1.26, 0.36],
-    cell: s.near ? 0.0145 : 0.0165,
+    cell: 0.0165,
+    fine: [{ min: [-0.09, neck[1] - 0.12, neck[2] - 0.07], max: [0.09, neck[1] + 0.02, neck[2] + 0.125], cell: 0.007, ease: 2 }], // the collar and its edge on the throat, right under the face
     mats: ["cloth", "second", "skin", "prop"],
     parts(x0, y0, z, out) {
       const [x, y] = stand(x0, y0), [tx, ty, tz] = torso(x, y, z), k = bump(x, y, z);
@@ -236,6 +238,8 @@ export function makeBody(id, pose, s) {
       const [cloth, plain] = top(x, y, z, tx, ty, tz, body, legD);
       // under a jacket the legs are the kurta's own cloth, and the second paint is the jacket's
       out[0] = (wear.has("jacket") ? min(cloth, legD) : cloth) + k;
+      // under the collar the skin is set a little in, deeper the farther from its edge: two surfaces a hair apart are drawn as rags
+      out[2] += min(0.8 * max(sphere(tx, ty - T.neckAt, tz - 0.035, T.neck), 0), 0.006) * smooth(1.0, 1.04, ty);
       out[1] = wear.has("jacket") ? 1 : legD + k;
       let prop = shoes(x, y, z, seated, b);
       for (const i of s.bangles ?? []) prop = min(prop, arms.bangles(x, y, z, i));
@@ -273,7 +277,7 @@ export function makeBody(id, pose, s) {
       out[3] = prop;
       return out;
     },
-    join: (o) => smin(smin(smin(o[2], o[1], 0.008), o[0], 0.01), o[3], 0.006),
+    join: (o) => smin(smin(smin(o[2], o[1], 0.008), o[0], 0.02), o[3], 0.006), // a collar that meets the throat in a sharp crease is torn by the grid: it runs into it softly
     /** [1: no border; then, for skin, the painter's chain and finger lines] */
     extra(x0, y0, z) {
       const o = this.parts(x0, y0, z, [0, 0, 0, 0]);
