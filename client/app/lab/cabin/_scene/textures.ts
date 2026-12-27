@@ -1,5 +1,6 @@
 import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "three";
 import { PAINT, type setOf } from "../_ui/paint";
+import { picture } from "../_ui/people";
 import type { Theme } from "../../_theme/useTheme";
 import type { Sheet } from "./build";
 import { BLIND, KEY_CAPS, KEYS, WINDOW } from "./set";
@@ -337,9 +338,12 @@ export const codeTexture = (set: Room) => paint(320, 200, (c, w, h) => {
   c.fillRect(0, h - 4, w, 4);
 });
 
+/** Priya as she stands beside what she says in the mock: her body and her head, or nothing if they do not come. (The mock may not have asked for them yet.) */
+export const standing = () => Promise.all(["stand-body", "stand-head"].map(async (view) => { const i = new Image(); i.src = picture("priya", view); await i.decode(); return i; })).catch(() => []);
+
 /** The laptop screen: the DOM mock that takes over from it, copied word by word from where the browser has put it.
     So the two lie exactly on top of each other when one fades into the other, at any width. A tall mock (phones) is cut off at the bottom. */
-export const screenTexture = (mock: Element, small = false) => paint(small ? 800 : 1600, small ? 500 : 1000, (c, w, h) => { // a phone's screen needs a quarter of the pixels
+export const screenTexture = (mock: Element, figure: HTMLImageElement[], small = false) => paint(small ? 800 : 1600, small ? 500 : 1000, (c, w, h) => { // a phone's screen needs a quarter of the pixels
   const box = mock.getBoundingClientRect(), k = w / box.width;
   c.fillStyle = getComputedStyle(mock).backgroundColor;
   c.fillRect(0, 0, w, h);
@@ -351,16 +355,19 @@ export const screenTexture = (mock: Element, small = false) => paint(small ? 800
     const r = el.getBoundingClientRect(), s = getComputedStyle(el);
     if (!r.width || !r.height) continue;
     if (el.tagName === "svg") {
-      // the small peg: a body and a head
-      const x = r.left + r.width / 2, u = r.height / 100;
-      c.fillStyle = PAINT.rose;
-      c.beginPath();
-      c.roundRect(x - 21 * u, r.top + 42 * u, 42 * u, 56 * u, [16 * u, 16 * u, 5 * u, 5 * u]);
-      c.fill();
-      c.fillStyle = PAINT.wood;
-      c.beginPath();
-      c.arc(x, r.top + 26 * u, 18 * u, 0, Math.PI * 2);
-      c.fill();
+      const lit = el.querySelector(".c-fig"); // at dusk and at night the page dims her pictures
+      if (lit) c.filter = getComputedStyle(lit).filter;
+      const [body, head] = figure, tilt = el.querySelector(".c-peg-head"), u = r.width / 64;
+      if (body) c.drawImage(body, r.left, r.top, r.width, r.height);
+      if (head) { // it is tilted on the neck, which is at 32, 29.4 in the picture's box of 64 by 104 (Peg.tsx)
+        const { a: ta, b: tb, c: tc, d: td } = new DOMMatrix(tilt ? getComputedStyle(tilt).transform : "none");
+        c.save();
+        c.translate(r.left + 32 * u, r.top + 29.4 * u);
+        c.transform(ta, tb, tc, td, 0, 0);
+        c.drawImage(head, -32 * u, -29.4 * u, r.width, r.height);
+        c.restore();
+      }
+      c.filter = "none";
       continue;
     }
     if (parseFloat(s.borderBottomWidth)) line(s.borderBottomColor, r.left, r.bottom - 1, r.width, 1);

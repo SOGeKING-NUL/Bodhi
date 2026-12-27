@@ -1,30 +1,13 @@
 import { useState } from "react";
 import { PAINT, SET, type SetName } from "../_ui/paint";
+import { AHEAD, dot, EYE, LOOK, MODEL, see, START, sub, unit } from "./eye";
+import { Plate } from "./Plate";
 import { BLIND, CHAIR_PARTS, CLOCK_AT, GLOW_FROM, DESK_Y, DOOR, DOOR_PARTS, FRONT, HER_CHAIR_Z, KEY_FROM, LAMP_AT, LAMP_TURN, LAPTOP, LAPTOP_BASE, LIGHT, POLISH, POOL_AT, ROOM, ROOM_PARTS, STANDING, SUN, TUBE, VISITOR_PARTS, WALL_H, WINDOW, place, turner, type Part, type Tone, type V3 } from "./set";
-import { frameAt } from "./timeline";
 
 /* Shot A at p = 0, drawn as SVG from the same parts and through the same camera as the 3D set,
    so the canvas can fade in over it without anything moving. Shown until the first frame, and wherever WebGL is missing.
    It leaves out what is too small to see at this size (`fine` in set.ts), which is most of the weight. */
 
-const START = frameAt(0), { pos: EYE, look: LOOK } = START;
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const unit = (a: V3): V3 => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
-const AHEAD = unit(sub(LOOK, EYE)), RIGHT = unit(cross(AHEAD, [0, 1, 0])), UP = cross(RIGHT, AHEAD);
-
-/** How far away the model is: one metre of it is 1 / REACH wide, as a tangent. */
-export const REACH = Math.hypot(...sub(LOOK, EYE));
-/** A point in the room to a point in the picture, x right and y down, as tangents from the middle. */
-export function see(p: V3): [number, number] {
-  const d = sub(p, EYE), z = dot(d, AHEAD);
-  return [dot(d, RIGHT) / z, -dot(d, UP) / z];
-}
-/** The part of the picture that has to be in view: from the left wall's near end to the door, and from the back corner to the floor's front one.
-    The wall beyond the door may run off the page. The poster is this box; Stage.tsx opens on the same one. */
-const LEFT = see([-ROOM - 0.25, WALL_H, FRONT])[0], TOP = see([-ROOM - 0.25, WALL_H, -ROOM - 0.25])[1];
-export const MODEL = { x: LEFT, y: TOP, w: see([DOOR.x1 + 0.12, 0, -ROOM])[0] - LEFT, h: see([ROOM, -0.25, FRONT])[1] - TOP };
 const spot = (p: V3) => see(p).map((n) => Math.round(n * 10000) / 10).join();
 
 /* How much of its own colour a face shows as the scene opens: Lambert's rule with the lights of Cabin.tsx, for each time of day,
@@ -142,41 +125,45 @@ const OPENING: Part[] = [
   ...place([...LAPTOP_BASE, { min: [-LAPTOP.w / 2, LAPTOP.base, -LAPTOP.d / 2], max: [LAPTOP.w / 2, LAPTOP.base + LAPTOP.lid, LAPTOP.d / 2], color: "laptop" }], [LAPTOP.x, DESK_Y, LAPTOP.z0]),
   ...place(DOOR_PARTS, [DOOR.x0, 0, DOOR.z + DOOR.thick / 2]),
 ].filter(drawn);
-// what would be a few pixels across is left to the 3D set
-const SOLIDS = inOrder(OPENING).filter((s) => s.faces.length === 1 || s.box[2] - s.box[0] > 0.0035 || s.box[3] - s.box[1] > 0.0035);
-const SHELL = ROOM_PARTS.map(solid);
-// only what is big enough to throw a shadow you would miss
-const SHADOWS = SOLIDS.filter((s) => s.hi[1] > 0.3 && s.hi[0] - s.lo[0] > 0.1 && s.hi[2] - s.lo[2] > 0.1).map((s) => shadowOf(s.all));
-
 const { z0, z1, y0, y1 } = WINDOW, zm = (z0 + z1) / 2, open = y1 - BLIND;
 const clock: V3 = [CLOCK_AT[0], CLOCK_AT[1], CLOCK_AT[2] + 0.045];
-const DRAWING = [
-  // outside the window, then the shell, which hides all of it but what shows through the opening
-  poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y1 + 0.2), "flat", SET.skyHigh),
-  poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y0 + 0.55), "flat", SET.skyLow),
-  poly(pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2), "flat", SET.skyline),
-  poly(pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5), "flat", SET.skyline),
-  ...SHELL.map(faces),
-  ...([[[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [0, 1, 0]], [[-ROOM, 0, -ROOM], [DOOR.x0 - 0.09, 0, -ROOM], [0, 1, 0]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [0, 0, 1]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [1, 0, 0]],
-    [[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [1, 0, 0]], [[-ROOM, 0, -ROOM], [ROOM, 0, -ROOM], [0, 0, 1]]] as [V3, V3, V3][]).map(([a, b, out], i) => band(i, a, b, out)),
-  `<g class="cs-poster-shade" style="opacity:var(--dim)">${SHADOWS.map((points) => poly(points, "flat", "black")).join("")}</g>`,
-  ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 75%)`, "calc(var(--sun) * 1.35)")),
-  ...SOLIDS.map(faces),
-  poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
-  poly([[-ROOM + 0.07, TUBE.y - 0.03, TUBE.z0], [-ROOM + 0.07, TUBE.y - 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z0]], "flat", SET.tube, "var(--tube)"),
-  poly(ring(clock, 0.165, [1, 0, 0], [0, 1, 0]), "z", PAINT.frames),
-  poly(ring(clock, 0.145, [1, 0, 0], [0, 1, 0]), "z", SET.paper),
-  // the desk lamp: its foot, its arm, its shade
-  poly(ring([LAMP_AT[0], LAMP_AT[1] + 0.024, LAMP_AT[2]], 0.12, [1, 0, 0], [0, 0, 1]), "top", SET.metal),
-  `<polyline class="cs-poster-arm" points="${spot([LAMP_AT[0], LAMP_AT[1] + 0.03, LAMP_AT[2]])} ${spot(armTop)}" style="--c:${SET.metal}"/>`,
-  poly([wideRim[0], wideRim[10], narrowRim[10], narrowRim[0]], "top", SET.shade),
-  poly([wideRim[5], wideRim[15], narrowRim[15], narrowRim[5]], "top", SET.shade),
-  poly(narrowRim, "top", SET.shade),
-  poly(wideRim, "z", SET.shade),
-].join("");
+function draw() {
+  // what would be a few pixels across is left to the 3D set
+  const SOLIDS = inOrder(OPENING).filter((s) => s.faces.length === 1 || s.box[2] - s.box[0] > 0.0035 || s.box[3] - s.box[1] > 0.0035);
+  const SHELL = ROOM_PARTS.map(solid);
+  // only what is big enough to throw a shadow you would miss
+  const SHADOWS = SOLIDS.filter((s) => s.hi[1] > 0.3 && s.hi[0] - s.lo[0] > 0.1 && s.hi[2] - s.lo[2] > 0.1).map((s) => shadowOf(s.all));
+  return [
+    // outside the window, then the shell, which hides all of it but what shows through the opening
+    poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y1 + 0.2), "flat", SET.skyHigh),
+    poly(pane(z0 - 0.6, z1 + 0.5, y0 - 0.4, y0 + 0.55), "flat", SET.skyLow),
+    poly(pane(z0 - 0.6, zm, y0 - 0.4, y0 + 0.2), "flat", SET.skyline),
+    poly(pane(zm, z1 + 0.5, y0 - 0.4, y0 + 0.5), "flat", SET.skyline),
+    ...SHELL.map(faces),
+    ...([[[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [0, 1, 0]], [[-ROOM, 0, -ROOM], [DOOR.x0 - 0.09, 0, -ROOM], [0, 1, 0]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [0, 0, 1]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [1, 0, 0]],
+      [[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [1, 0, 0]], [[-ROOM, 0, -ROOM], [ROOM, 0, -ROOM], [0, 0, 1]]] as [V3, V3, V3][]).map(([a, b, out], i) => band(i, a, b, out)),
+    `<g class="cs-poster-shade" style="opacity:var(--dim)">${SHADOWS.map((points) => poly(points, "flat", "black")).join("")}</g>`,
+    ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 75%)`, "calc(var(--sun) * 1.35)")),
+    ...SOLIDS.map(faces),
+    poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
+    poly([[-ROOM + 0.07, TUBE.y - 0.03, TUBE.z0], [-ROOM + 0.07, TUBE.y - 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z1], [-ROOM + 0.07, TUBE.y + 0.03, TUBE.z0]], "flat", SET.tube, "var(--tube)"),
+    poly(ring(clock, 0.165, [1, 0, 0], [0, 1, 0]), "z", PAINT.frames),
+    poly(ring(clock, 0.145, [1, 0, 0], [0, 1, 0]), "z", SET.paper),
+    // the desk lamp: its foot, its arm, its shade
+    poly(ring([LAMP_AT[0], LAMP_AT[1] + 0.024, LAMP_AT[2]], 0.12, [1, 0, 0], [0, 0, 1]), "top", SET.metal),
+    `<polyline class="cs-poster-arm" points="${spot([LAMP_AT[0], LAMP_AT[1] + 0.03, LAMP_AT[2]])} ${spot(armTop)}" style="--c:${SET.metal}"/>`,
+    poly([wideRim[0], wideRim[10], narrowRim[10], narrowRim[0]], "top", SET.shade),
+    poly([wideRim[5], wideRim[15], narrowRim[15], narrowRim[5]], "top", SET.shade),
+    poly(narrowRim, "top", SET.shade),
+    poly(wideRim, "z", SET.shade),
+  ].join("");
+}
 
-/* One object for the life of the page: React sets the markup again whenever it is given a new one, and the scene's words change ten times a scroll. */
-const HTML = { __html: DRAWING };
+/* One object for the life of the page: React sets the markup again whenever it is given a new one, and the scene's words change ten times a scroll.
+   React only asks whether there is any where the server's page already has it, and turns it into text where it has to write it. So the drawing is worked out
+   then, not whenever this file is loaded: that took a slow phone 0.1 s before anything on the page could start. */
+let drawing: string | undefined;
+const HTML = { __html: { toString: () => (drawing ??= draw()) } as unknown as string };
 
 /** Once it has faded out, its drawing is taken off the page: four hundred shapes that would otherwise be restyled with everything else.
     The box itself stays, laid out, because the 3D camera measures it whenever the stage changes size. */
@@ -184,11 +171,12 @@ export function Poster({ gone }: { gone?: boolean }) {
   const [away, setAway] = useState(false);
   if (!gone && away) setAway(false); // the 3D picture was lost: the drawing is wanted again
   return (
-    <div className="cs-poster" data-gone={gone ? "" : undefined} onTransitionEnd={gone ? () => setAway(true) : undefined}>
+    <div className="cs-poster" data-gone={gone ? "" : undefined} onTransitionEnd={gone ? (e) => { if (e.target === e.currentTarget) setAway(true); } : undefined}>
       {!away && (
         <>
           <style>{SHADES}</style>
           <svg viewBox={[MODEL.x, MODEL.y, MODEL.w, MODEL.h].map((n) => n * 1000).join(" ")} aria-hidden dangerouslySetInnerHTML={HTML} />
+          <Plate />
         </>
       )}
     </div>

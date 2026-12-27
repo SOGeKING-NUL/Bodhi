@@ -36,7 +36,9 @@
   /* words: one column at the left, each block in the same place */
   .cs-pin [data-w] { --cs-k: 0; opacity: var(--cs-k); }
   .cs-pin [data-w="intro"] { --cs-k: 1; }
-  .cs-pin [data-w]:not([data-on]) { pointer-events: none; }
+  /* Off stage (no data-up) they must not be clicked. Cut away, not `pointer-events: none`: that is inherited, so everything in the block would have its style worked out again
+     in the frame in which it comes. The mark is a name of its own because `data-on` is in rules about what is inside other things, with the same cost. */
+  .cs-pin [data-w]:not([data-up]) { clip-path: inset(50%); }
   .cs-col { position: absolute; z-index: 2; left: var(--cs-left); top: 50%; width: var(--cs-words); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); }
   .cs-col .c-lead { margin-top: 20px; max-width: 26rem; }
   .cs-col .c-display + .c-lead { margin-top: 28px; }
@@ -48,12 +50,12 @@
   .cs-hint::before { content: ""; width: 1px; height: 28px; background: var(--edge-2); }
   /* the drop that runs down the line: moved, not repainted, and only while the hint is on stage, so it does not keep the page busy for the rest of the scroll */
   .cs-hint::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 10px; background: var(--lamp); translate: 0 -10px; }
-  .cs-hint[data-on]::after { animation: cs-drop 1.8s var(--ease) infinite; }
+  .cs-hint[data-up]::after { animation: cs-drop 1.8s var(--ease) infinite; }
 
   /* what she says: a card that stands beside her head (--cs-ax, --cs-ay come from the 3D camera) */
   .cs-said { position: absolute; z-index: 2; left: min(calc(var(--cs-ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--cs-ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--cs-k, 1)) * 16px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
   .cs-said .c-caption { max-width: none; }
-  .cs-pin .cs-said:not([data-on]) .c-caption-words > span { animation: none; } /* so they arrive one by one again when the card comes back */
+  @media (min-width: 900px) { .cs-pin .cs-said:not([data-up]) .c-caption-words > span { animation: none; } } /* so they arrive one by one again when the card comes back */
   .cs-said-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); }
   .cs-said-foot .c-btn-label { display: inline-flex; align-items: center; gap: 8px; }
 
@@ -78,6 +80,15 @@
   .cs-row .c-lead { margin-top: 16px; }
   .cs-row .cs-said, .cs-rows .cs-mock { position: static; translate: none; width: 100%; box-shadow: none; }
   .cs-row .cs-said { margin-top: 24px; border-radius: var(--r-panel); }
+
+  @media (min-width: 900px) {
+    /* the room starts right after the words, and comes a little nearer as the scene goes on: the text is kept off its wall */
+    .cs-pin .cs-col .c-lead { max-width: min(23rem, 100% - 40px); }
+    .cs-pin .cs-col .c-display { max-width: 26rem; }
+    /* Over the desk only a strip of the wall is clear of the shelf and the certificates: one line each. On a screen taller than it is wide the wall ends below the top of the page, half the height less 50.5% of the width (aim.ts), and the words go under its edge. */
+    .cs-pin .cs-col[data-w="aloud"] { top: max(clamp(72px, 10.5vh, 92px), 50vh - 50.5vw + 24px); width: max-content; }
+    .cs-pin .cs-col[data-w="aloud"] .c-lead { margin-top: 6px; max-width: none; }
+  }
 
   /* phones: the picture on top, the words in a sheet under it */
   @media (max-width: 899px) {

@@ -62,7 +62,7 @@ export function place(parts: Part[], [x, y, z]: V3, yaw = 0): Part[] {
   });
 }
 
-const wood: More = { kind: "wood" }, steel: More = { kind: "steel" }, cloth: More = { kind: "cloth" };
+const wood: More = { kind: "wood" }, cloth: More = { kind: "cloth" };
 const tiny: More = { fine: true }, flat: More = { ease: 0, fine: true };
 const tube: More = { shape: "tube" }, FACING: V3 = [Math.PI / 2, 0, 0]; // a tube or a disc turned to face the room from the back wall
 

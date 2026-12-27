@@ -1,44 +1,59 @@
-/* Fetches the film's two files and opens the pictures in them. It runs in a worker (filmWorker.ts), away from the page's own thread;
-   where a worker cannot do it, Film.tsx runs the same code on the page. */
+/* Gets the pictures of the film: reads its files and opens the pictures in them, as they are asked for. It runs in a worker (filmWorker.ts), away from the page's
+   own thread; where a worker cannot do it, on the page. */
 
 export type Ask =
-  /** Which files, how long each picture in them is, in order, and how many of the pictures are in the first file. No second file: a still. */
-  | { files: [string, string?]; type: string; sizes: number[]; first: number }
+  /** `sizes`: how long each picture is, in order. `from`: the first picture in each of the files. */
+  | { files: string[]; type: string; sizes: number[]; from: number[] }
   /** The pictures to open, soonest needed first. Takes the place of the last list. */
-  | { want: number[] };
+  | { want: number[] }
+  /** Another film is wanted: no more of this one. */
+  | { stop: true };
+/** `arrived`: how many pictures are here, counted from the first. */
 export type Answer = { picture: number; bitmap: ImageBitmap } | { arrived: number } | { failed: true };
 
-const AT_ONCE = 3;
-
 export function reel(send: (answer: Answer, move?: Transferable[]) => void) {
-  const parts: Blob[] = [], starts: number[] = [], opening = new Set<number>();
+  const parts: Uint8Array<ArrayBuffer>[] = [], starts: number[] = [], opening = new Set<number>(), over = new AbortController();
+  // a phone with four cores has to scroll the page with them as well
+  const atOnce = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) >> 1));
   let film: Extract<Ask, { files: unknown }> | undefined, queue: number[] = [];
 
   const open = () => {
-    while (film && opening.size < AT_ONCE && queue.length) {
-      const n = queue.shift()!, part = parts[n < film.first ? 0 : 1];
+    while (film && opening.size < atOnce && queue.length) {
+      const n = queue.shift()!, part = parts[film.from.findLastIndex((first) => first <= n)];
       if (!part || opening.has(n)) continue;
       opening.add(n);
-      createImageBitmap(part.slice(starts[n], starts[n] + film.sizes[n], film.type)).then((bitmap) => send({ picture: n, bitmap }, [bitmap]), () => send({ failed: true })).finally(() => { opening.delete(n); open(); });
+      createImageBitmap(new Blob([part.subarray(starts[n], starts[n] + film.sizes[n])], { type: film.type })).then((bitmap) => send({ picture: n, bitmap }, [bitmap]), () => send({ failed: true })).finally(() => { opening.delete(n); open(); });
     }
   };
-  const load = async ({ files, sizes, first }: NonNullable<typeof film>) => {
-    sizes.reduce((at, size, n) => { starts[n] = n === first ? 0 : at; return starts[n] + size; }, 0);
+  const load = async ({ files, sizes, from }: NonNullable<typeof film>) => {
+    sizes.reduce((at, size, n) => { starts[n] = from.includes(n) ? 0 : at; return starts[n] + size; }, 0);
     for (const [i, file] of files.entries()) {
-      if (!file) continue;
+      const end = from[i + 1] ?? sizes.length;
       try {
-        const answer = await fetch(file);
-        if (!answer.ok) throw new Error(String(answer.status));
-        parts[i] = await answer.blob();
+        // (a file never changes under its name: the first picture is in the browser's cache already, and need not be asked about again)
+        const answer = await fetch(file, { cache: "force-cache", priority: "low", signal: over.signal });
+        if (!answer.ok || !answer.body) throw new Error(String(answer.status));
+        const part = new Uint8Array(starts[end - 1] + sizes[end - 1]), body = answer.body.getReader();
+        parts.push(part);
+        // the pictures are in the order in which they are needed, so the film can play while its file is still coming
+        for (let at = 0, n = from[i], told = 0; n < end; ) {
+          const { done, value } = await body.read();
+          if (done) throw new Error("cut short");
+          part.set(value, at);
+          at += value.length;
+          const before = n;
+          while (n < end && starts[n] + sizes[n] <= at) n++;
+          if (n === end || (n > before && performance.now() - told > 100)) { told = performance.now(); send({ arrived: n }); }
+        }
       } catch {
-        if (!i) send({ failed: true }); // without the second file the film plays on, with one frame in four
+        if (i < 2) send({ failed: true }); // without the last file the film plays on, with one frame in four
         return;
       }
-      send({ arrived: i ? sizes.length : first });
     }
   };
   return (ask: Ask) => {
-    if ("want" in ask) { queue = ask.want; open(); }
+    if ("stop" in ask) { queue = []; over.abort(); }
+    else if ("want" in ask) { queue = ask.want; open(); }
     else void load((film = ask));
   };
 }

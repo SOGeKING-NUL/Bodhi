@@ -1,4 +1,4 @@
-import { MODEL, REACH, see } from "./Poster";
+import { MODEL, REACH, see } from "./eye";
 import { LAPTOP, SCREEN_AT, SCREEN_FACES, type V3 } from "./set";
 import { mix, type Frame } from "./timeline";
 

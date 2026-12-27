@@ -1,11 +1,12 @@
-"""Cuts up what shoot.mjs shot, compresses it, and writes public/film/: for each time of day two files and a manifest.
+"""Cuts up what shoot.mjs shot, compresses it, and writes public/film/: for each time of day the film in four files, and files.json.
 
     python scripts/film/pack.py <raw folder> <public/film> light dusk dark        (shoot.mjs calls it)
 
 Where the camera stands still, a frame is kept as patches: the boxes in which it differs from a plate, the picture of the room at rest. Where the
 camera travels a frame is one whole picture. Every frame is then put together again from the compressed pictures and compared with what was shot.
-The files are named after their contents, so a browser never puts old and new pictures together; the manifest is imported by the page's own code and
-changes with it. What it says: _scene/filmPlane.ts.
+The four files: the picture the scene opens on, an ordinary image, which the page shows before any script has run; one frame in four; the rest; and the list of every
+picture and frame (_scene/filmPlayer.ts says what is in it). They are named after their contents, so a browser never puts old and new pictures together. files.json is
+part of the page's own code: the name of each list and first picture, and where on the film's plane that picture is (a tangent of 1 is 1).
 """
 import hashlib, io, json, re, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -17,6 +18,7 @@ raw, out, times = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:]
 # Chromium opens AVIF as fast as WebP and it is a third to a half lighter; everything else gets WebP, which every iPhone the site runs on has long known.
 QUALITY = {"webp": {"plate": 80, "patch": 76, "whole": 66, "head": 80}, "avif": {"plate": 57, "patch": 54, "whole": 45, "head": 60}}
 HOW = {"webp": {"method": 4, "use_sharp_yuv": True, "exact": True}, "avif": {"speed": 7, "max_threads": 1}}
+ENDS = {"plate": "", "list": ".json"}  # what a server knows, it sends as it should: an image, and text it may compress
 CHANGED = 6    # how many of 255 levels a pixel must differ by to be part of a patch
 CELL = 8       # px: the grid on which neighbouring changes are gathered into one patch
 HERO = Path(__file__).parents[2] / "app/lab/cabin/_scene/Hero.tsx"
@@ -158,35 +160,48 @@ def compare(frame, take, pictures, planes, load):
 
 
 def write(time, pictures, planes, frames, heads):
-    """The first file: the plates, one frame in four, the stills. The second: the rest, each pass halving the gaps, and her head last."""
+    """The plate: the picture of the first frame. The first file: the plates, one frame in four, the stills. The second: the rest, each pass halving the gaps, and her head last."""
     stills = [min(range(len(frames)), key=lambda i: abs(frames[i]["p"] - p)) for p in STILLS]
-    passes = [[0, *(i for i in range(len(frames)) if i % 4 == 0 or i in stills or i == len(frames) - 1)], range(2, len(frames), 4), range(1, len(frames), 2)]
-    order, first = {}, 0
-    for n, some in enumerate(passes):
+    assert len(frames[0]["layers"]) == 1, "the scene opens on one picture"
+    passes = [[0], [i for i in range(len(frames)) if i % 4 == 0 or i in stills or i == len(frames) - 1], [*range(2, len(frames), 4), *range(1, len(frames), 2)]]
+    order, begins = {}, [0]
+    for some in passes:
         for f in some:
             for i, *_ in frames[f]["layers"]: order.setdefault(i, len(order))
-        if not n: first = len(order)
+        begins.append(len(order))
     for h in heads:
         for i in (*h["calm"], *h["speak"], h["blink"], h["restBlink"]):
             if i is not None: order.setdefault(i, len(order))
-    listed = [pictures[i] for i in order]
-    files, weight = {}, {}
-    for old in out.glob(f"{time}-*.bin"): old.unlink()
+    listed, turn = [pictures[i] for i in order], lambda i: None if i is None else order[i]
+    weight = {}
+    for old in out.glob(f"{time}-*"): old.unlink()
+
+    def put(part, kind, data):
+        name = f"{time}-{part}-{hashlib.sha256(data).hexdigest()[:10]}.{kind}{ENDS.get(part, '.bin')}"
+        (out / name).write_bytes(data)
+        weight[f"{kind} {part}"] = round(len(data) / 1024)
+        return name
+
     for kind in QUALITY:
-        files[kind] = []
-        for part, some in (("first", listed[:first]), ("rest", listed[first:])):
-            data = b"".join(p[kind] for p in some)
-            files[kind].append(f"{time}-{part}-{hashlib.sha256(data).hexdigest()[:10]}.{kind}.bin")
-            (out / files[kind][-1]).write_bytes(data)
-            weight[f"{kind} {part}"] = round(len(data) / 1024)
-    turn = lambda i: None if i is None else order[i]
-    return {
-        "files": files, "first": first,
-        "pictures": [[*p["box"], len(p["webp"]), len(p["avif"])] for p in listed],
-        "planes": [[p["scale"], *p["box"]] for p in planes],
-        "frames": [[f["p"], f["plane"], *(turn(i) if not share else [turn(i), *share] for i, *share in f["layers"])] for f in frames],
-        "heads": {h["shot"]: {"calm": [turn(i) for i in h["calm"]], "speak": [turn(i) for i in h["speak"]], "blink": turn(h["blink"]), "restBlink": turn(h["restBlink"])} for h in heads},
-    }, weight
+        plate, first, rest = (b"".join(p[kind] for p in listed[a:b]) for a, b in zip(begins[:3], [*begins[1:3], None]))
+        put("list", kind, json.dumps({
+            "files": [put("plate", kind, plate), put("first", kind, first), put("rest", kind, rest)], "from": begins[:3],
+            "pictures": [[*p["box"], len(p[kind])] for p in listed],
+            "planes": [[p["scale"], *p["box"]] for p in planes],
+            "frames": [[f["p"], f["plane"], *(turn(i) if not share else [turn(i), *share] for i, *share in f["layers"])] for f in frames],
+            "heads": {h["shot"]: {"calm": [turn(i) for i in h["calm"]], "speak": [turn(i) for i in h["speak"]], "blink": turn(h["blink"]), "restBlink": turn(h["restBlink"])} for h in heads},
+        }, separators=(",", ":")).encode())
+    return weight
+
+
+def name_all():
+    """files.json, read from the folder: the times of day are packed side by side, and whoever ends last finds them all there."""
+    names = {}
+    for path in sorted(out.glob("*-list-*.json")):
+        book, (time, _, rest) = json.loads(path.read_bytes()), path.name.split("-")
+        scale, box = book["planes"][book["frames"][0][1]][0], book["pictures"][0][:4]
+        names.setdefault(time, {"box": [round(n / scale, 6) for n in box]})[rest.split(".")[1]] = [path.name, book["files"][0]]
+    (out / "files.json").write_text(json.dumps(names, separators=(",", ":")))
 
 
 if __name__ == "__main__":
@@ -196,6 +211,6 @@ if __name__ == "__main__":
         worst = max(range(len(off)), key=lambda i: off[i][1])
         print(f"{time}: {len(frames)} frames from {len(pictures)} pictures; put together again they are off by {sum(o[0] for o in off) / len(off):.1f} of 255 on average, worst at {frames[worst]['p']} ({off[worst][1]:.2f}% of it off by over 40)")
         if off[worst][1] > 1: sys.exit("that frame is not what was shot: nothing written")
-        manifest, weight = write(time, pictures, planes, frames, heads)
-        (out / f"{time}.json").write_text(json.dumps(manifest, separators=(",", ":")))
+        weight = write(time, pictures, planes, frames, heads)
+        name_all()
         print("  KB:", ", ".join(f"{k} {v}" for k, v in weight.items()), flush=True)

@@ -9,6 +9,7 @@ import { TURN, useCalm, whenCalm } from "./calm";
 import { Early } from "./Early";
 import Film from "./Film";
 import { Mock } from "./Mock";
+import { PlateScript } from "./Plate";
 import { Poster } from "./Poster";
 import { seg, shown, WORDS, type WordId } from "./timeline";
 import "./scene.css";
@@ -38,7 +39,7 @@ function useMedia(query: string) {
 
 function Intro({ start }: { start: string }) {
   return (
-    <div className="cs-col" data-w="intro" data-on="">
+    <div className="cs-col" data-w="intro" data-up="">
       <h1 className="c-display">Take a seat.</h1>
       <p className="c-lead">Practise interviews and group discussions out loud. Your interviewer is an AI, and she is on her way in.</p>
       <div className="cs-cta">
@@ -111,7 +112,7 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
         const k = Math.round(shown(p, b.id) * 1000) / 1000, d = p < b.middle ? 1 : -1, on = k > 0;
         if (k !== b.k) b.el.style.setProperty("--cs-k", String((b.k = k)));
         if (d !== b.d) b.el.style.setProperty("--cs-d", String((b.d = d)));
-        if (on !== b.on) b.el.toggleAttribute("data-on", (b.on = on));
+        if (on !== b.on) b.el.toggleAttribute("data-up", (b.on = on));
       }
       // the picture gives way to the real editor
       const left = Math.round((1 - seg(p, 0.93, 0.985)) * 1000) / 1000;
@@ -122,10 +123,10 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
        come is drawn once now, too faint to change the colour of a single pixel. */
     const rehearse = async () => {
       const waiting = blocks.filter((b) => !b.on);
-      for (const { el } of waiting) { el.style.setProperty("--cs-k", "0.0015"); el.style.pointerEvents = "none"; el.toggleAttribute("data-on", true); }
+      for (const { el } of waiting) { el.style.setProperty("--cs-k", "0.0015"); el.style.pointerEvents = "none"; el.toggleAttribute("data-up", true); }
       if (view.current && progress.current < 0.93) view.current.style.opacity = "0.9985";
       await new Promise((next) => setTimeout(next, 300));
-      for (const b of waiting) { b.el.style.pointerEvents = ""; b.el.toggleAttribute("data-on", b.on); b.k = NaN; }
+      for (const b of waiting) { b.el.style.pointerEvents = ""; b.el.toggleAttribute("data-up", b.on); b.k = NaN; }
       seen = NaN;
       paint(progress.current);
     };
@@ -190,7 +191,7 @@ function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
         <Said id="hi" sample {...HI} />
         <Words id="aloud" {...ALOUD} />
         <Said id="editor" {...EDITOR} />
-        <p className="cs-hint c-plate-type" data-w="intro" data-on="" aria-hidden>Scroll to watch</p>
+        <p className="cs-hint c-plate-type" data-w="intro" data-up="" aria-hidden>Scroll to watch</p>
         <PicturesReady value={near || calm}><Mock ref={mock} data-w="mock" /></PicturesReady>
       </div>
     </section>
@@ -238,5 +239,5 @@ function Stills({ start, phone }: { start: string; phone: boolean }) {
 export default function Hero({ start = "/lab/cabin/home" }: { start?: string }) {
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 899px)");
-  return <><Early />{reduced ? <Stills start={start} phone={!!phone} /> : <Pinned phone={phone} start={start} />}</>;
+  return <><Early />{reduced ? <Stills start={start} phone={!!phone} /> : <Pinned phone={phone} start={start} />}{phone === null && <PlateScript />}</>;
 }

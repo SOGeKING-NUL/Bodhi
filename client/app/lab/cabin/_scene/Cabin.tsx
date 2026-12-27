@@ -10,7 +10,7 @@ import { build, footprints, pictures, shadeCorners, tint, type Built } from "./b
 import { settled, TURN, whenCalm } from "./calm";
 import { effects } from "./quality";
 import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TABLE_PARTS, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
-import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, peelTexture, plainTexture, poolTexture, screenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
+import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, peelTexture, plainTexture, poolTexture, screenTexture, SHEET, standing, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
 import { frameAt, mix, type Frame } from "./timeline";
 import { HER_CHAIR_AT, type Layer } from "./views";
 
@@ -212,9 +212,10 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
       made.push(sheet);
       setArt({ sheet, screen: null });
       invalidate();
-      const later = () => {
-        const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock"), screen = mock ? screenTexture(mock, width < 900) : picture === "yours" ? codeTexture(SET) : null;
-        if (gone) return screen?.dispose();
+      const later = async () => {
+        const mock = canvas.closest(".cs-scene")?.querySelector(".cs-mock"), figure = mock ? await standing() : [];
+        if (gone) return;
+        const screen = mock ? screenTexture(mock, figure, width < 900) : picture === "yours" ? codeTexture(SET) : null;
         if (screen) { made.push(screen); setArt({ sheet, screen }); invalidate(); }
         onArt?.();
       };

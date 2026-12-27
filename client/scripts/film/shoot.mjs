@@ -4,7 +4,7 @@
 // The client does not depend on Playwright, so say where one is (any folder whose node_modules has it; if that folder has a slot.mjs, it is used to
 // wait for a turn, as the lab's screenshot tools do). It needs Chrome, a server with the lab's pages (the dev server will do) and Python with Pillow and numpy.
 // The page /lab/cabin/film draws the live scene, on its best tier, at the moments that page's plan.ts asks for; the pictures go to a folder of their own
-// as PNG (--raw keeps them; --sharp is how many film pixels there are to a CSS pixel on a phone 390 wide), and pack.py cuts them up, compresses them and writes the manifest.
+// as PNG (--raw keeps them; --sharp is how many film pixels there are to a CSS pixel on a phone 390 wide), and pack.py cuts them up, compresses them and writes the film's files.
 // Do not save files of the scene meanwhile: the dev server would reload the page, and that time of day is shot again from the start.
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

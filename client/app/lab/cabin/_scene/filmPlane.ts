@@ -1,4 +1,5 @@
 import { aim, type Screen } from "./aim";
+import { dot, sub, unit } from "./eye";
 import { SCREEN_AT, type V3 } from "./set";
 import { frameAt } from "./timeline";
 
@@ -12,9 +13,6 @@ import { frameAt } from "./timeline";
 export const FILMED: Screen = { width: 390, height: 430, box: { x: -179, y: 64, w: 601, h: 358 }, land: { cx: 195, cy: 184, w: 358 }, phone: true };
 export const filmed = (p: number) => aim(frameAt(p), FILMED);
 
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const unit = (a: V3): V3 => { const l = Math.hypot(...a); return [a[0] / l, a[1] / l, a[2] / l]; };
 /** A point of the room as a camera sees it: x to the right and y down, as tangents, and how far away it is. */
 export function sight({ pos, look }: { pos: V3; look: V3 }, p: V3): V3 {
   const a = unit(sub(look, pos)), r = unit([-a[2], 0, a[0]]), u: V3 = [r[1] * a[2] - r[2] * a[1], r[2] * a[0] - r[0] * a[2], r[0] * a[1] - r[1] * a[0]], d = sub(p, pos), z = dot(d, a);

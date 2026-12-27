@@ -1,5 +1,31 @@
 /* the phones' film (Film.tsx) */
 .t-cabin .cs-frame { position: relative; }
 .t-cabin .cs-film { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-/* the film is shot with shadows, so the drawing it takes over from has them too */
-@media (max-width: 899px) { .t-cabin .cs-view .cs-poster-shade { display: inline; } }
+/* The film's first picture (Plate.tsx), over the drawing and in the same place: the drawing fits its box (--mx to --mh) into the poster's, in the middle; --x to --h is the picture's own box, in the same measure. */
+.t-cabin .cs-plate { display: none; }
+@supports (container-type: size) {
+  @media (max-width: 899px) {
+    .t-cabin .cs-poster { container-type: size; }
+    .t-cabin .cs-plate { position: absolute; --k: min(100cqw / var(--mw), 100cqh / var(--mh)); left: calc(50cqw + var(--k) * (var(--x) - var(--mx) - var(--mw) / 2)); top: calc(50cqh + var(--k) * (var(--y) - var(--my) - var(--mh) / 2)); width: calc(var(--k) * var(--w)); height: calc(var(--k) * var(--h)); opacity: 0; }
+    .t-cabin .cs-plate img { display: block; width: 100%; height: 100%; max-width: none; }
+    .t-cabin .cs-plate[data-in] { opacity: 1; }
+    :is([data-theme="light"] .t-cabin .cs-plate[data-time="light"], [data-theme="dusk"] .t-cabin .cs-plate[data-time="dusk"], [data-theme="dark"] .t-cabin .cs-plate[data-time="dark"]) { display: block; }
+    /* once it is there, the four hundred shapes under it are taken out of the page's way */
+    :is([data-theme="light"] .t-cabin .cs-poster:has([data-time="light"][data-in]), [data-theme="dusk"] .t-cabin .cs-poster:has([data-time="dusk"][data-in]), [data-theme="dark"] .t-cabin .cs-poster:has([data-time="dark"][data-in])) svg { display: none; }
+    @supports (transition-behavior: allow-discrete) { /* without it the shapes would be gone before the picture had faded in: it is put up at once, then */
+      .t-cabin .cs-plate { transition: opacity var(--t-slow) var(--ease); }
+      .t-cabin .cs-poster svg { transition: display var(--t-slow) allow-discrete; }
+    }
+  }
+}
+@media (max-width: 899px) {
+  /* the film is shot with shadows, so the drawing it takes over from has them too */
+  .t-cabin .cs-view .cs-poster-shade { display: inline; }
+  /* The laptop's screen lands on the panel as wide as it is, and 16:10. The panel is at least that tall, or as far as the picture reaches, or the screen would show below it as it fades. */
+  .t-cabin .cs-pin .cs-mock { min-height: min((100vw - 32px) * .625, 100svh - 402px); }
+  /* The words come and go while the film plays, and those were the frames a slow phone was late with. Each block has a layer of its own, so that it is faded and moved without being painted
+     again; and what she says arrives as one piece here, not word by word: ten animations started in one frame are a frame lost. */
+  .t-cabin .cs-pin [data-w] { will-change: opacity, translate; }
+  .t-cabin .cs-pin .c-caption-words > span { animation: none; }
+  .t-cabin .cs-pin .cs-said[data-up] .c-caption-words { animation: cabin-word 240ms ease-out 80ms both; }
+}
