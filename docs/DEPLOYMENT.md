@@ -22,8 +22,9 @@ Finished reports, profiles and resumes are in Postgres and are not affected.
 
 1. Create a Space with the Docker SDK (blank template), and an access token with write permission. The token is the password for `git push`.
 2. Add the settings listed in `backend/README.hf.md`.
-3. Push the code, as below.
-4. In the website's settings, set both `BACKEND_URL` and `NEXT_PUBLIC_API_URL` to `https://<user>-<space>.hf.space`, then build it again: they are read at build time.
+3. Clone the Space next to this repo and run `git lfs install && git lfs track "*.ttf"` in it, once. `src/fonts` holds the font that Hindi needs in PDF reports, and the Hub can refuse binary files pushed without this.
+4. Push the code, as below.
+5. In the website's settings, set both `BACKEND_URL` and `NEXT_PUBLIC_API_URL` to `https://<user>-<space>.hf.space`, then build it again: they are read at build time.
 
 On its first start the server creates any tables and columns it is missing in `DATABASE_URL`. It never drops or rewrites one.
 

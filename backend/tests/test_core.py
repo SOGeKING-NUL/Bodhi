@@ -254,6 +254,30 @@ def test_the_pdf_shows_the_same_score_as_the_page():
                        "strengths": [{"point": "Clear start", "detail": "You said it first."}]}).startswith(b"%PDF")
 
 
+def test_the_pdf_shows_hindi():
+    import io
+    from PyPDF2 import PdfReader
+    from src import pdf
+
+    def report(x: str) -> dict:
+        """Every place that prints their words or the model's holds `x`."""
+        point = [{"point": x, "detail": x}]
+        return {"topic": x, "name": x, "with": x, "headline": x, "summary": x, "strengths": point, "improvements": point, "next_steps": [x],
+                "questions": [{"topic": x, "label": "Technical", "score": 50, "feedback": x, "stronger_answer": x}]}
+
+    def text(made: bytes) -> str:
+        return "".join(page.extract_text() for page in PdfReader(io.BytesIO(made)).pages)
+
+    assert b"Mukta" not in pdf.render(report("Joins – “plain” O(n²)")), "English keeps the fonts it had"
+    assert text(pdf.render(report("कमल likes (कमल) SQL"))).count("कमल") == 2 * 13
+    assert pdf._t("हाँ 😭தமிழ்中 & ₹5") == "हाँ  &amp; ₹5", "what no font has is left out"
+    for word, shapes in {"क्षेत्र": 3, "प्रश्न": 3, "र्म": 2, "कि": 2}.items():    # fewer shapes than letters: they were joined
+        para = pdf._p(word, pdf.BODY)
+        para.wrap(400, 100)
+        drawn = para.blPara.lines[0].words[0].text
+        assert len(drawn) <= shapes and drawn != word, (word, len(drawn))
+
+
 def test_a_brushed_key_is_not_a_turn():
     import asyncio
     from types import SimpleNamespace
