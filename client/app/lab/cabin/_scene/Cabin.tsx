@@ -48,7 +48,7 @@ const envOf = (theme: Theme, glow: string) => mirrored(new Color(LIGHT[theme].ov
     and how deep the sheet's marks stand as a relief (`bump`). How much of the room it mirrors is POLISH, in set.ts. */
 const FINISH: Record<Kind, { rough: number; vary: number; metal: number; bump: number }> = {
   paint: { rough: 0.9, vary: 0.4, metal: 0, bump: 0.5 }, // distemper
-  wood: { rough: 0.46, vary: 1.4, metal: 0, bump: 0.9 }, // satin varnish, dull in the pores
+  wood: { rough: 0.5, vary: 1.1, metal: 0, bump: 0.45 }, // satin varnish, dull in the pores
   cloth: { rough: 1, vary: 0, metal: 0, bump: 1.2 },
   // ponytail: painted steel and brass share one material, so both are part metal; a metal of its own is one more draw call each for the room, the door, the chairs and the laptop
   steel: { rough: 0.36, vary: 1.2, metal: 0.3, bump: 0.5 },
@@ -114,8 +114,8 @@ export function Parts({ parts, shadows, set, shaded }: { parts: Part[]; shadows:
 }
 
 /* What never changes shape is made once for the page. */
-const SHADE = { room: footprints(FOOTPRINTS, 0.003), chair: footprints([CHAIR_PRINT], 0.003), her: footprints([[-0.2, -0.17, 0.2, 0.17]], 0.003, 0.14) };
-const PICTURES = pictures(STILL, SHEET);
+const SHADE = { room: footprints(FOOTPRINTS, 0.0095), chair: footprints([CHAIR_PRINT], 0.0095), her: footprints([[-0.2, -0.17, 0.2, 0.17]], 0.0095, 0.14) }; // over the rug, which is 7.5 mm thick
+const PICTURES = pictures(STILL, SHEET), LETTERS = pictures(LAPTOP_BASE, SHEET);
 
 /* Outside the window: a sheet set at the back of the wall's depth, wider than the opening, because you look through it at a slant.
    Roofs are [from, to, height] in metres from the sheet's left (the end nearer you) and its foot. */
@@ -148,7 +148,7 @@ const LAMPSHADE = (() => {
 /* Sunlight on the floor: the window's opening under the blind, slid along the sun's rays until it meets the floor. */
 const SUNLIGHT = (() => {
   const grow = SUN_EDGE / (1 - 2 * SUN_EDGE), ez = (WINDOW.z1 - WINDOW.z0) * grow, top = WINDOW.y1 - BLIND, ey = (top - WINDOW.y0) * grow;
-  const fall = (y: number, z: number) => [-ROOM - (SUN[0] / SUN[1]) * y, 0.005, z - (SUN[2] / SUN[1]) * y];
+  const fall = (y: number, z: number) => [-ROOM - (SUN[0] / SUN[1]) * y, 0.0105, z - (SUN[2] / SUN[1]) * y];
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array([fall(WINDOW.y0 - ey, WINDOW.z0 - ez), fall(WINDOW.y0 - ey, WINDOW.z1 + ez), fall(top + ey, WINDOW.z1 + ez), fall(top + ey, WINDOW.z0 - ez)].flat()), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2));
@@ -158,7 +158,7 @@ const SUNLIGHT = (() => {
 /* The light that falls in at the open door: bright at the threshold, gone by the desk. It borrows the soft edge of the floor shadows' sheet. */
 const WEDGE = (() => {
   const g = new BufferGeometry();
-  g.setAttribute("position", new BufferAttribute(new Float32Array([DOOR.x0 + 0.03, 0.004, -ROOM, DOOR.x1 - 0.03, 0.004, -ROOM, 3.1, 0.004, -1.1, 1.5, 0.004, -1.1]), 3));
+  g.setAttribute("position", new BufferAttribute(new Float32Array([DOOR.x0 + 0.03, 0.01, -ROOM, DOOR.x1 - 0.03, 0.01, -ROOM, 3.1, 0.01, -1.1, 1.5, 0.01, -1.1]), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array([0.5, 0.6, 0.5, 0.6, 0.5, 1, 0.5, 1]), 2));
   g.setIndex([0, 2, 1, 0, 3, 2]);
   return g;
@@ -362,10 +362,11 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
       {/* laptop: its own +z is the side you type from */}
       <group ref={laptop} position={[LAPTOP.x, DESK_Y, LAPTOP.z0]}>
         <Parts parts={LAPTOP_BASE} shadows={shadows} set={SET} />
+        <mesh geometry={LETTERS} renderOrder={4}><meshBasicMaterial map={art?.sheet ?? plain} transparent opacity={art ? 0.85 : 0} depthWrite={false} /></mesh>
         <group ref={lid} position={[0, LAPTOP.base, -LAPTOP.d / 2]}>
           <Parts parts={LAPTOP_LID} shadows={shadows} set={SET} />
           {art?.screen && (
-            <mesh position={[0, -0.0008, 0.035 + LAPTOP.screenH / 2]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh position={[0, -0.0014, 0.035 + LAPTOP.screenH / 2]} rotation={[Math.PI / 2, 0, 0]}>
               <planeGeometry args={[LAPTOP.screenW, LAPTOP.screenH]} />
               <meshBasicMaterial ref={screen} map={art.screen} transparent />
             </mesh>

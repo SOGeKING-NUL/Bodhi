@@ -1,14 +1,14 @@
 {
- "desk-light": 40804,
- "desk-dusk": 38648,
- "desk-dark": 37764,
- "laptop-theirs-light": 2384,
- "laptop-theirs-dusk": 2418,
- "laptop-theirs-dark": 2530,
- "laptop-yours-light": 4100,
- "laptop-yours-dusk": 4098,
- "laptop-yours-dark": 4228,
- "table-light": 41536,
- "table-dusk": 38358,
- "table-dark": 40390
+ "desk-light": 43488,
+ "desk-dusk": 42336,
+ "desk-dark": 39960,
+ "laptop-theirs-light": 3206,
+ "laptop-theirs-dusk": 3132,
+ "laptop-theirs-dark": 3710,
+ "laptop-yours-light": 9868,
+ "laptop-yours-dusk": 9688,
+ "laptop-yours-dark": 10020,
+ "table-light": 40384,
+ "table-dusk": 37752,
+ "table-dark": 38566
 }

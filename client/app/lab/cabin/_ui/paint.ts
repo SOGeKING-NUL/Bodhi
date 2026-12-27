@@ -22,6 +22,8 @@ const DAY = {
   lamp: "#F6B84D", lampHot: "#FFE3A3", shade: "#2E7A4E", shadeDark: "#1F5A38", metal: "#C2954A", metalDark: "#9A7333",
   // the room's furniture: the steel cupboard's enamel, stainless steel, the desk's wood seen through its sheet of glass, the plant, sunlight on the floor, the tube light
   almirah: "#A3AEA2", almirahShade: "#84907F", tin: "#D9DDD9", deskGlass: "#C0A880", plant: "#4C8055", plantLight: "#8DB56E", sun: "#FFF0BF", tube: "#F1F3EF",
+  // the desk: a lacquered body and its lighter fronts, a walnut top, the leather let into it; the rug and its stripes; the laptop's keys
+  lacquer: "#47423D", lacquerLip: "#5A544D", walnut: "#7A5236", leather: "#4D4F50", rug: "#C9B79E", rugLine: "#A4614C", key: "#2C2C2D",
 };
 /* Dusk: the sun has gone and the lamp is not yet needed. Softer walls, a mauve sky with the last peach at the roofline. */
 const DUSK: typeof DAY = {
@@ -33,6 +35,7 @@ const DUSK: typeof DAY = {
   laptop: "#CED5CF", laptopShade: "#B2BCB4", laptopBase: "#9CA79F", paper: "#F5F3EB", plate: "#F2F5F0", plateBase: "#A6B6A4",
   lamp: "#F4BC57", shade: "#2C7149", shadeDark: "#1E5535",
   almirah: "#939E93", almirahShade: "#778373", tin: "#CDD1CE", deskGlass: "#B39B76", plant: "#457650", plantLight: "#80A766",
+  lacquer: "#423D39", lacquerLip: "#544E48", walnut: "#714C32", leather: "#474949", rug: "#B7A68F", rugLine: "#955745",
 };
 const EVENING: typeof DAY = {
   wall: "#5A5F5C", wallLow: "#4B504D", rail: "#6B716D", frame: "#2A2E2B", floor: "#515552",
@@ -44,6 +47,7 @@ const EVENING: typeof DAY = {
   plate: "#424744", plateBase: "#1F2321", plateLine: "#B8C0BA",
   lamp: "#F1C272", lampHot: "#FFE6B0", shade: "#3E8A5E", shadeDark: "#2F6D49", metal: "#B8914F", metalDark: "#8A6C3A",
   almirah: "#757C77", almirahShade: "#5F6661", tin: "#C2C7C3", deskGlass: "#A08A66", plant: "#3F6B49", plantLight: "#6F9A5E", sun: "#FFE9C6", tube: "#F2F6F8",
+  lacquer: "#3D3834", lacquerLip: "#4E4843", walnut: "#7B553A", leather: "#424344", rug: "#7C7061", rugLine: "#8F5949", key: "#242425",
 };
 
 export type SetName = keyof typeof DAY;
@@ -68,12 +72,12 @@ function retint(hex: string, hue: number, strength: number) {
 }
 const turned = (set: typeof DAY, [hue, strength]: number[], sky = true) => ({ ...set, ...Object.fromEntries(TINTED.filter((k) => sky || !SKY.includes(k)).map((k) => [k, retint(set[k], hue, strength)])) }) as typeof DAY;
 /* Kajal is charcoal on stone. Turned with the walls, the cloth and the lamp would go grey too, and the room with them.
-   So there they keep a colour of their own: red-oxide cloth on the chairs and the notice board, and the charcoal shade of the wordmark's lamp. */
+   So there they keep a colour of their own: warm lime plaster over panelling in clay, red-oxide cloth on the chairs, and the charcoal shade of the wordmark's lamp. */
 const OWN: Record<string, { light: Partial<typeof DAY>; dusk: Partial<typeof DAY>; dark: Partial<typeof DAY> }> = {
   kajal: {
-    light: { chair: "#9C5B4C", chairShade: "#834A3E", shade: "#3D3935", shadeDark: "#2B2825" },
-    dusk: { chair: "#8F5447", chairShade: "#77443A", shade: "#393531", shadeDark: "#292623" },
-    dark: { chair: "#A56A5B", chairShade: "#8A5547", shade: "#4C4742", shadeDark: "#37332F" },
+    light: { wall: "#F3E6D8", wallLow: "#BE8F78", rail: "#8E6350", chair: "#9C5B4C", chairShade: "#834A3E", shade: "#3D3935", shadeDark: "#2B2825" },
+    dusk: { wall: "#DFD0C1", wallLow: "#AA7E6A", rail: "#7D5746", chair: "#8F5447", chairShade: "#77443A", shade: "#393531", shadeDark: "#292623" },
+    dark: { wall: "#6E665E", wallLow: "#7A5B4E", rail: "#553F36", chair: "#A56A5B", chairShade: "#8A5547", shade: "#4C4742", shadeDark: "#37332F" },
   },
 };
 const ROOMS: Record<string, { light: typeof DAY; dusk: typeof DAY; dark: typeof DAY }> = { green: { light: DAY, dusk: DUSK, dark: EVENING } };

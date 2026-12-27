@@ -3,7 +3,7 @@
   /* ---------- header ---------- */
   .cl-header { position: fixed; inset: 0 0 auto; z-index: 30; border-bottom: 1px solid transparent; transition: background-color var(--t) var(--ease), border-color var(--t) var(--ease); }
   .cl-header[data-solid] { background: var(--page); border-bottom-color: var(--edge); }
-  .cl-header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+  .cl-header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; max-width: none; margin-inline: 0; padding-inline: max(24px, min(50% - 576px, 72px + 8%)); } /* on the opening scene's left edge (--cs-left in scene.css) */
   .cl-header-nav { display: flex; align-items: center; gap: 8px; }
 
   /* ---------- the sections after the scene ---------- */

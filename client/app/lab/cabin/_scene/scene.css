@@ -8,14 +8,16 @@
 @property --cs-ay { syntax: "<number>"; inherits: false; initial-value: 300; }
 
 .t-cabin {
-  .cs-scene { position: relative; }
+  /* where the words start and how wide they may be. The page's own column would leave a wide screen's left side empty and push the room off its right */
+  .cs-scene { position: relative; --cs-left: max(24px, min(50% - 576px, 72px + 8%)); --cs-words: min(28rem, 40vw); }
   .cs-pin { height: 600vh; }
   .cs-stage { position: sticky; top: 0; height: 100dvh; overflow: hidden; }
   /* Pinned, the stage is as tall as the screen with a phone's address bar folded away, so it does not change size, and the canvas with it, when the bar folds in the middle of a scroll. */
   .cs-pin .cs-stage { height: 100lvh; }
   .cs-view { position: absolute; inset: 0; }
   /* The box the model stands in at the start: from the end of the words to the edge of the page. The 3D camera measures it. */
-  .cs-poster { --words: calc(max(24px, 50% - 576px) + min(31rem, 42vw)); position: absolute; inset: 76px 28px 24px var(--words); z-index: 1; pointer-events: none; transition: opacity var(--t-slow) var(--ease); }
+  /* The drawing's box is the room as far as its door; the wall and the floor beyond it reach 0.14 of the box further, so that much is kept free, and beyond that half the margin the words have. */
+  .cs-poster { --from: calc(var(--cs-left) + min(var(--cs-words), 26.5rem)); --wide: calc((100% - var(--from) - var(--cs-left) * .5) / 1.14); position: absolute; inset: 76px calc(100% - var(--from) - var(--wide)) 24px var(--from); z-index: 1; pointer-events: none; transition: opacity var(--t-slow) var(--ease); }
   .cs-poster svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .cs-poster[data-gone] { opacity: 0; }
   /* each polygon carries its colour in --c; its face says how much of it the light shows (Poster.tsx writes --f-top and the rest for each time of day) */
@@ -35,14 +37,14 @@
   .cs-pin [data-w] { --cs-k: 0; opacity: var(--cs-k); }
   .cs-pin [data-w="intro"] { --cs-k: 1; }
   .cs-pin [data-w]:not([data-on]) { pointer-events: none; }
-  .cs-col { position: absolute; z-index: 2; left: max(24px, 50% - 576px); top: 50%; width: min(31rem, 42vw); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); }
+  .cs-col { position: absolute; z-index: 2; left: var(--cs-left); top: 50%; width: var(--cs-words); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); }
   .cs-col .c-lead { margin-top: 20px; max-width: 26rem; }
   .cs-col .c-display + .c-lead { margin-top: 28px; }
   .cs-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 40px; }
 
   .cs-col[data-w="aloud"] { top: 92px; translate: 0 calc((1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); } /* on the bare wall over the desk, clear of the certificates on a short or narrow screen too */
 
-  .cs-hint { position: absolute; z-index: 2; left: max(24px, 50% - 576px); bottom: 32px; display: flex; align-items: center; gap: 12px; overflow: hidden; color: var(--text-3); }
+  .cs-hint { position: absolute; z-index: 2; left: var(--cs-left); bottom: 32px; display: flex; align-items: center; gap: 12px; overflow: hidden; color: var(--text-3); }
   .cs-hint::before { content: ""; width: 1px; height: 28px; background: var(--edge-2); }
   /* the drop that runs down the line: moved, not repainted, and only while the hint is on stage, so it does not keep the page busy for the rest of the scroll */
   .cs-hint::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 10px; background: var(--lamp); translate: 0 -10px; }

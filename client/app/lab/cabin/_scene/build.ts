@@ -107,6 +107,27 @@ function roundedBox(h: V3, r: number) {
   return { at, normal, index, face };
 }
 
+/** A flat box with its corners rounded as well (a table top, a laptop): one outline, drawn as a side, a roll of `r` at the top and the bottom, and two faces. */
+function slab(h: V3, corner: number, r: number): Solid {
+  const at: V3[] = [], normal: V3[] = [], index: number[] = [], N = 6, out: [number, number, number, number][] = [];
+  for (const [sx, sz, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= N; i++) {
+    const t = ((from + i / N) * Math.PI) / 2;
+    out.push([sx * (h[0] - corner), sz * (h[2] - corner), Math.cos(t), Math.sin(t)]);
+  }
+  const n = out.length;
+  // rings from the middle of the underside, round the edge, to the middle of the top: [height, how far in, the normal's share outwards, its share up]
+  const rings = [[-h[1], r, 0, -1], ...(r ? [[-h[1] + r * 0.3, r * 0.3, 0.7, -0.7]] : []), [-h[1] + r, 0, 1, 0], [h[1] - r, 0, 1, 0], ...(r ? [[h[1] - r * 0.3, r * 0.3, 0.7, 0.7]] : []), [h[1], r, 0, 1]];
+  for (const [y, inset, side, up] of rings) for (const [cx, cz, c, s] of out) { at.push([cx + c * (corner - inset), y, cz + s * (corner - inset)]); normal.push([c * side, up, s * side]); }
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) { const a = k * n + i, b = k * n + ((i + 1) % n); index.push(a, a + n, b, b, a + n, b + n); }
+  for (const [ring, y, up] of [[0, -h[1], -1], [rings.length - 1, h[1], 1]]) {
+    const mid = at.length;
+    at.push([0, y, 0]);
+    normal.push([0, up, 0]);
+    for (let i = 0; i < n; i++) { const a = ring * n + i, b = ring * n + ((i + 1) % n); if (up > 0) index.push(mid, b, a); else index.push(mid, a, b); }
+  }
+  return { at, normal, index };
+}
+
 /** A big plain box of the shell as a net of small squares, so that the shading of corners has somewhere to be written.
     Its underside and its back are left out: no camera of ours gets round there. */
 function nettedBox(h: V3, cell = 0.34): Solid {
@@ -164,9 +185,9 @@ function add(heap: Heap, p: Part) {
   } else {
     const h: V3 = [size[0] / 2, size[1] / 2, size[2] / 2], r = p.whole ? Math.min(p.ease ?? 0, ...h) : Math.min(p.ease === undefined ? EASE[kind] : p.ease * OWN, 0.45 * Math.min(...h));
     const long = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[2] >= h[1] ? 2 : 1; // the grain runs the long way
-    const { at, normal, index, face }: Solid & { face?: number[] } = p.cast === false && r === 0 && Math.max(...size) > 0.7 ? nettedBox(h) : r >= ROLL ? roundedBox(h, r) : easedBox(h, r);
+    const { at, normal, index, face }: Solid & { face?: number[] } = p.corner ? slab(h, p.corner, r) : p.cast === false && r === 0 && Math.max(...size) > 0.7 ? nettedBox(h) : r >= ROLL ? roundedBox(h, r) : easedBox(h, r);
     at.forEach((v, i) => {
-      const a = face ? face[i] : normal[i][0] ? 0 : normal[i][1] ? 1 : 2, [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
+      const a = face ? face[i] : p.corner ? (Math.abs(normal[i][1]) > 0.6 ? 1 : Math.abs(normal[i][0]) > 0.7 ? 0 : 2) : normal[i][0] ? 0 : normal[i][1] ? 1 : 2, [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
       // the floor and the paint are laid by where they are in the room, so the pattern runs on from one box to the next
       if (kind === "floor") put(v, normal[i], a === 1 ? (v[0] + mid[0]) / tu : (v[0] + v[2] + mid[0] + mid[2]) / tu, a === 1 ? (v[2] + mid[2]) / tv : v[1] / tv);
       else if (kind === "paint" && !p.turn) put(v, normal[i], (v[a === 0 ? 2 : 0] + mid[a === 0 ? 2 : 0]) / tu, (v[a === 1 ? 2 : 1] + mid[a === 1 ? 2 : 1]) / tv);
@@ -218,6 +239,7 @@ function openness(parts: Part[]) {
 export function build(parts: Part[], shaded = false): Built[] {
   const heaps = new Map<string, Heap>();
   for (const p of parts) {
+    if (p.bare) continue;
     const id = (p.kind ?? "paint") + (p.cast === false ? "-shell" : "");
     let heap = heaps.get(id);
     if (!heap) heaps.set(id, (heap = { at: [], normal: [], uv: [], index: [], spans: [] }));

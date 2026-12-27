@@ -2,7 +2,7 @@ import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from "thr
 import { PAINT, type setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
 import type { Sheet } from "./build";
-import { BLIND, WINDOW } from "./set";
+import { BLIND, KEY_CAPS, KEYS, WINDOW } from "./set";
 
 /* Everything written or patterned in the scene is drawn on a canvas here: no font files, no images. */
 
@@ -43,8 +43,23 @@ function surface(w: number, h: number, draw: Draw, flat?: number) {
 /** Plain paint, and anything else with no pattern. It has a sheet all the same, so that every surface is drawn by one shader. */
 export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); }, 1);
 
-/** Paint: the faint unevenness of a wall painted by hand, large and soft, with a little grain in it. Three sizes of noise, each joining up at its edges. */
-export const mottleTexture = () => noise(128, [[4, 0.4], [9, 0.25], [32, 0.15], [64, 0.2]], 0.1, 11); // the finest is what the roller left in the distemper
+/** Paint: limewash. Faint clouds, and over them the brush: long soft strokes laid across each other two ways, close together, so that the wall is even from afar and has a grain near to. */
+export const mottleTexture = () => {
+  const texture = noise(256, [[3, 0.3], [8, 0.3], [32, 0.2], [64, 0.2]], 0.07, 11), canvas = texture.image as HTMLCanvasElement, c = canvas.getContext("2d"), w = canvas.width, rnd = dice(23);
+  if (!c) return texture;
+  c.lineCap = "round";
+  for (let i = 0; i < 420; i++) {
+    const x = rnd() * w, y = rnd() * w, long = 14 + rnd() * 26, lean = (i % 2 ? 0.95 : -0.95) + (rnd() - 0.5) * 0.35, X = Math.cos(lean) * long, Y = Math.sin(lean) * long;
+    c.strokeStyle = grey(i % 3 ? 0 : 1, 0.012 + rnd() * 0.03);
+    c.lineWidth = 1.5 + rnd() * 3.5;
+    for (const dx of [-w, 0, w]) for (const dy of [-w, 0, w]) {
+      if (x + dx < -45 || x + dx > w + 45 || y + dy < -45 || y + dy > w + 45) continue; // so that the sheet joins up
+      c.beginPath(); c.moveTo(x + dx, y + dy); c.lineTo(x + dx + X, y + dy + Y); c.stroke();
+    }
+  }
+  gain(texture);
+  return texture;
+};
 /** Enamel on pressed steel: the fine orange-peel a spray gun leaves. */
 export const peelTexture = () => noise(64, [[16, 0.35], [32, 0.65]], 0.07, 5);
 /** Soft noise of several sizes, each `[cells across, weight]`, that joins up at its edges; `depth` is how far below white it goes. */
@@ -136,7 +151,7 @@ export const blobTexture = () => paint(64, 64, (c, w) => {
 
 /** How much wider than the window the sheet of sunlight is, so that its soft edge has room. */
 export const SUN_EDGE = 0.07;
-/** Sunlight through the window: bright between the bars, dark under the post, the bars and the blind, and soft, as a shadow is by the time it reaches the floor. */
+/** Sunlight through the window: bright through the panes, dark under the bars between them and the blind, and soft, as a shadow is by the time it reaches the floor. */
 export const sunTexture = () => paint(256, 128, (c, w, h) => {
   const wide = WINDOW.z1 - WINDOW.z0, tall = WINDOW.y1 - BLIND - WINDOW.y0;
   const x = (z: number) => w * (SUN_EDGE + ((1 - 2 * SUN_EDGE) * z) / wide), y = (up: number) => h * (1 - SUN_EDGE - ((1 - 2 * SUN_EDGE) * up) / tall);
@@ -145,9 +160,8 @@ export const sunTexture = () => paint(256, 128, (c, w, h) => {
   c.shadowColor = grey(1);
   c.shadowBlur = 5;
   c.shadowOffsetY = h * 2;
-  for (let i = 0; i < 14; i++) for (const [y0, y1] of [[0, 0.49], [0.54, tall]]) {
-    const z0 = i * 0.17 + 0.012, z1 = Math.min(wide, (i + 1) * 0.17 - 0.012);
-    if (Math.abs((z0 + z1) / 2 - wide / 2) < 0.09) continue; // the post
+  for (let i = 0; i < 4; i++) for (const [y0, y1] of [[0, 0.49], [0.54, tall]]) {
+    const z0 = (i * wide) / 4 + 0.025, z1 = ((i + 1) * wide) / 4 - 0.025;
     c.fillRect(x(z0), y(y1) - h * 2, x(z1) - x(z0), y(y0) - y(y1));
   }
 });
@@ -196,8 +210,8 @@ export const poolTexture = () => paint(256, 256, (c, w) => {
 
 /* The pictures: everything in the room that is printed or written, on one sheet, so they are one draw call.
    Only the ink is drawn. The paper is the part the picture lies on, in its own colour. */
-const W = 1024, H = 512;
-const where = { plate: [0, 0, 640, 144], cert: [640, 0, 384, 256], clock: [0, 144, 256, 256], calendar: [256, 144, 224, 352], month: [480, 144, 160, 120], list: [480, 268, 128, 184], notice: [640, 256, 128, 184], table: [768, 256, 192, 136], resume: [768, 394, 84, 118] } as const;
+const W = 1024, H = 1024;
+const where = { plate: [0, 0, 640, 144], cert: [640, 0, 384, 256], clock: [0, 144, 256, 256], calendar: [256, 144, 224, 352], month: [480, 144, 160, 120], resume: [480, 270, 84, 118], sunrise: [640, 262, 190, 280], jaali: [832, 262, 190, 280], hills: [0, 502, 190, 280], keys: [0, 786, 1024, 238] } as const;
 export const SHEET: Sheet = { size: [W, H], where };
 /** The hour on the wall clock at each time of day. */
 const HOUR = { light: 10 + 10 / 60, dusk: 18 + 20 / 60, dark: 21 + 5 / 60 };
@@ -274,22 +288,33 @@ export const artTexture = (name: string, f: Fonts, set: Room, theme: Theme) => p
     c.fillStyle = set.paperLine; c.fillRect(w - 156, 216, 110, 3);
   });
 
-  // what is pinned to the board: a notice with a round stamp, a timetable, a list
-  on("notice", (w, h) => {
-    c.fillStyle = PAINT.ink; c.fillRect(w * 0.2, 14, w * 0.6, 9);
-    lines(14, 40, w - 28, 9, 12);
-    c.strokeStyle = PAINT.teal; c.lineWidth = 3; c.beginPath(); c.arc(w - 34, h - 32, 17, 0, Math.PI * 2); c.stroke();
+  // the three prints: a sun over water, a lattice, hills one behind another
+  const print = (w: number, h: number, ground: string) => { c.fillStyle = ground; c.fillRect(16, 16, w - 32, h - 32); c.beginPath(); c.rect(16, 16, w - 32, h - 32); c.clip(); };
+  on("sunrise", (w, h) => {
+    print(w, h, PAINT.roseLight);
+    c.fillStyle = PAINT.ochre; c.beginPath(); c.arc(w / 2, h * 0.52, w * 0.27, 0, Math.PI * 2); c.fill();
+    c.fillStyle = set.walnut; c.fillRect(0, h * 0.56, w, h);
+    c.fillStyle = PAINT.ochre; for (let i = 0; i < 6; i++) { const r = w * (0.25 - i * 0.034); c.fillRect(w / 2 - r, h * (0.6 + i * 0.05), r * 2, 5); }
   });
-  on("table", (w, h) => {
-    c.fillStyle = PAINT.ink; c.fillRect(12, 10, w * 0.5, 8);
-    c.fillStyle = set.paperLine; c.fillRect(12, 28, w - 24, 16);
-    c.strokeStyle = set.paperLine; c.lineWidth = 1.5;
-    for (let i = 0; i <= 6; i++) { c.beginPath(); c.moveTo(12 + ((w - 24) * i) / 6, 28); c.lineTo(12 + ((w - 24) * i) / 6, h - 10); c.stroke(); }
-    for (let j = 0; j <= 6; j++) { c.beginPath(); c.moveTo(12, 28 + ((h - 38) * j) / 6); c.lineTo(w - 12, 28 + ((h - 38) * j) / 6); c.stroke(); }
+  on("jaali", (w, h) => {
+    print(w, h, set.walnut);
+    c.strokeStyle = PAINT.bone; c.lineWidth = 4;
+    const s = 26.3;
+    for (let j = 0; j < 11; j++) for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(16 + i * s, 18 + j * s, s * 0.71, 0, Math.PI * 2); c.stroke(); }
   });
-  on("list", (w) => {
-    c.fillStyle = PAINT.ink; c.fillRect(14, 14, w * 0.55, 9);
-    for (let i = 0; i < 8; i++) { c.fillStyle = PAINT.ink; c.fillRect(14, 42 + i * 16, 5, 5); lines(26, 42 + i * 16, w - 44 - (i % 3) * 14, 1, 16); }
+  on("hills", (w, h) => {
+    print(w, h, PAINT.bone);
+    c.fillStyle = PAINT.rose; c.beginPath(); c.arc(w * 0.66, h * 0.3, 21, 0, Math.PI * 2); c.fill();
+    [[0.5, PAINT.sky], [0.62, PAINT.teal], [0.75, set.plant]].forEach(([y, color], i) => { c.fillStyle = color as string; c.beginPath(); c.moveTo(0, h); c.lineTo(0, h * (y as number)); c.bezierCurveTo(w * 0.3, h * ((y as number) - 0.16 + i * 0.12), w * 0.6, h * ((y as number) + 0.12 - i * 0.1), w, h * ((y as number) - 0.05)); c.lineTo(w, h); c.fill(); });
+  });
+  // the letters on the laptop's keys
+  on("keys", (w, h) => {
+    const k = w / (KEYS.x * 2), kz = h / (KEYS.z1 - KEYS.z0);
+    c.fillStyle = PAINT.bone;
+    for (const { x, z, d, label } of KEY_CAPS) {
+      c.font = `600 ${label.length > 1 ? 15 : 25}px ${f.display}`;
+      if (label) c.fillText(label, (x + KEYS.x) * k, (z - KEYS.z0) * kz + (d ? 1 : 0));
+    }
   });
   on("resume", (w) => {
     c.fillStyle = PAINT.ink; c.fillRect(8, 10, w * 0.5, 6);

@@ -45,7 +45,9 @@ const shades = (l: (typeof LIGHT)[keyof typeof LIGHT]) => {
     const q = [0, 1, 2].map((c) => (0.04 + 0.55 * (1 - Math.max(k, 0)) ** 3) * (under[c] * 0.35 + (over[c] * 0.9 - under[c] * 0.35) * up * up * (3 - 2 * up)) + Math.max(0, dot(back, GLOW)) ** 15 * over[c] * l.glow);
     return `--f-${name}:${Math.min(100, (100 * (f[0] + f[1] + f[2])) / 3).toFixed(1)}%;` + f.map((v, c) => `--f-${name}-${"rgb"[c]}:${v.toFixed(3)};--q-${name}-${"rgb"[c]}:${q[c].toFixed(3)};`).join("");
   };
-  return `${face("top", [0, 1, 0])}${face("z", [0, 0, 1])}${face("x", [1, 0, 0])}${face("shadow", [0, 1, 0], 0)}--sun:${l.sun};--pool:${l.pool * l.lit};--tube:${l.tube};--nook:${NOOK}`;
+  // how much darker the floor is where the key light does not reach it, as the eye sees it: laid over floor and rug alike
+  const sky = at(l.sky), dim = 1 - (sky / (sky + at(l.key) * SUNWARD[1])) ** (1 / 2.2);
+  return `${face("top", [0, 1, 0])}${face("z", [0, 0, 1])}${face("x", [1, 0, 0])}${face("shadow", [0, 1, 0], 0)}--dim:${dim.toFixed(3)};--sun:${l.sun};--pool:${l.pool * l.lit};--tube:${l.tube};--nook:${NOOK}`;
 };
 const SHADES = `.cs-scene{${shades(LIGHT.light)}}[data-theme="dusk"] .cs-scene{${shades(LIGHT.dusk)}}[data-theme="dark"] .cs-scene{${shades(LIGHT.dark)}}`;
 const tone = (name: Tone) => (name in PAINT ? PAINT[name as keyof typeof PAINT] : SET[name as SetName]);
@@ -157,7 +159,7 @@ const DRAWING = [
   ...SHELL.map(faces),
   ...([[[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [0, 1, 0]], [[-ROOM, 0, -ROOM], [DOOR.x0 - 0.09, 0, -ROOM], [0, 1, 0]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [0, 0, 1]], [[-ROOM, 0, -ROOM], [-ROOM, WALL_H, -ROOM], [1, 0, 0]],
     [[-ROOM, 0, -ROOM], [-ROOM, 0, FRONT], [1, 0, 0]], [[-ROOM, 0, -ROOM], [ROOM, 0, -ROOM], [0, 0, 1]]] as [V3, V3, V3][]).map(([a, b, out], i) => band(i, a, b, out)),
-  `<g class="cs-poster-shade">${SHADOWS.map((points) => poly(points, "shadow", SET.floor)).join("")}</g>`,
+  `<g class="cs-poster-shade" style="opacity:var(--dim)">${SHADOWS.map((points) => poly(points, "flat", "black")).join("")}</g>`,
   ...[[z0, zm - 0.05], [zm + 0.05, z1]].map(([a, b]) => poly([fall(y0, a), fall(y0, b), fall(open, b), fall(open, a)], "flat", `color-mix(in srgb, ${SET.sun}, white 75%)`, "calc(var(--sun) * 1.35)")),
   ...SOLIDS.map(faces),
   poly(ring(POOL_AT, 0.36, [1, 0, 0], [0, 0, 1]), "flat", SET.lamp, "calc(var(--pool) * .55)"),
