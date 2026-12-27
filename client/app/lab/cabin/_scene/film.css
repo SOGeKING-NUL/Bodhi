@@ -1,0 +1,5 @@
+/* the phones' film (Film.tsx) */
+.t-cabin .cs-frame { position: relative; }
+.t-cabin .cs-film { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* the film is shot with shadows, so the drawing it takes over from has them too */
+@media (max-width: 899px) { .t-cabin .cs-view .cs-poster-shade { display: inline; } }

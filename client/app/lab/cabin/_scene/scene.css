@@ -1,5 +1,5 @@
 /* The opening scene: a pinned stage, the words over it, and the hand-off into the editor. Scoped under .t-cabin.
-   --cs-k (0 to 1) is how far a block of words is on stage and --cs-d (1 or -1) the side it comes from; Hero.tsx sets both from scroll.
+   --cs-k (0 to 1) is how far a block of words is on stage (eased in timeline.ts: it rises quickly and settles) and --cs-d (1 or -1) the side it comes from; Hero.tsx sets both from scroll.
    --cs-ax and --cs-ay are where her head is, from the 3D camera. All four stay on the element they are written on: were they inherited, as properties are
    unless they are registered, every word in a card would have its style worked out again on each frame. */
 @property --cs-k { syntax: "<number>"; inherits: false; initial-value: 1; }
@@ -35,12 +35,12 @@
   .cs-pin [data-w] { --cs-k: 0; opacity: var(--cs-k); }
   .cs-pin [data-w="intro"] { --cs-k: 1; }
   .cs-pin [data-w]:not([data-on]) { pointer-events: none; }
-  .cs-col { position: absolute; z-index: 2; left: max(24px, 50% - 576px); top: 50%; width: min(31rem, 42vw); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 18px); }
+  .cs-col { position: absolute; z-index: 2; left: max(24px, 50% - 576px); top: 50%; width: min(31rem, 42vw); translate: 0 calc(-50% + (1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); }
   .cs-col .c-lead { margin-top: 20px; max-width: 26rem; }
   .cs-col .c-display + .c-lead { margin-top: 28px; }
   .cs-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin-top: 40px; }
 
-  .cs-col[data-w="aloud"] { top: 116px; translate: 0 calc((1 - var(--cs-k, 1)) * var(--cs-d, 1) * 18px); } /* on the bare wall over the desk */
+  .cs-col[data-w="aloud"] { top: 92px; translate: 0 calc((1 - var(--cs-k, 1)) * var(--cs-d, 1) * 24px); } /* on the bare wall over the desk, clear of the certificates on a short or narrow screen too */
 
   .cs-hint { position: absolute; z-index: 2; left: max(24px, 50% - 576px); bottom: 32px; display: flex; align-items: center; gap: 12px; overflow: hidden; color: var(--text-3); }
   .cs-hint::before { content: ""; width: 1px; height: 28px; background: var(--edge-2); }
@@ -49,7 +49,7 @@
   .cs-hint[data-on]::after { animation: cs-drop 1.8s var(--ease) infinite; }
 
   /* what she says: a card that stands beside her head (--cs-ax, --cs-ay come from the 3D camera) */
-  .cs-said { position: absolute; z-index: 2; left: min(calc(var(--cs-ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--cs-ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--cs-k, 1)) * 10px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
+  .cs-said { position: absolute; z-index: 2; left: min(calc(var(--cs-ax, 900) * 1px + 30px), 100% - 21.5rem - 24px); top: calc(var(--cs-ay, 300) * 1px); width: 21.5rem; padding: 16px 20px; translate: 0 calc(-100% + (1 - var(--cs-k, 1)) * 16px); background: var(--panel); border: 1px solid var(--edge-2); border-radius: var(--r-control); box-shadow: var(--float); }
   .cs-said .c-caption { max-width: none; }
   .cs-pin .cs-said:not([data-on]) .c-caption-words > span { animation: none; } /* so they arrive one by one again when the card comes back */
   .cs-said-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--edge); }

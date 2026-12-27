@@ -1,6 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, MeshLambertMaterial, Vector3, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type MeshBasicMaterial } from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DataTexture, DataUtils, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearSRGBColorSpace, MeshLambertMaterial, MeshStandardMaterial, RGBAFormat, ShaderChunk, Vector3, type CanvasTexture, type DirectionalLight, type Group, type HemisphereLight, type MeshBasicMaterial } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PAINT, setOf } from "../_ui/paint";
 import type { Theme } from "../../_theme/useTheme";
@@ -10,7 +10,7 @@ import { build, footprints, pictures, shadeCorners, tint, type Built } from "./b
 import { settled, TURN, whenCalm } from "./calm";
 import { effects } from "./quality";
 import { BLIND, CHAIR_PARTS, CHAIR_PRINT, DESK_Y, DOOR, DOOR_PARTS, FOOTPRINTS, GLOW_FROM, KEY_FROM, LAMP_AT, POLISH, LAMP_TURN, LAPTOP, LAPTOP_BASE, LAPTOP_LID, LIGHT, POOL_AT, ROOM, STILL, SUN, TABLE_PARTS, TUBE, VISITOR_PARTS, WINDOW, type Kind, type Part } from "./set";
-import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, plainTexture, poolTexture, screenTexture, sheenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
+import { artTexture, blobTexture, codeTexture, floorTexture, grainTexture, mottleTexture, pageFonts, peelTexture, plainTexture, poolTexture, screenTexture, SHEET, SUN_EDGE, sunTexture, viewTexture, weaveTexture } from "./textures";
 import { frameAt, mix, type Frame } from "./timeline";
 import { HER_CHAIR_AT, type Layer } from "./views";
 
@@ -22,38 +22,68 @@ type Room = ReturnType<typeof setOf>;
    So the room is drawn by three: every lit surface has a sheet and colours in its corners (plain paint has a white sheet),
    and everything unlit, see-through or not, is drawn as see-through with a sheet (a white one where it has no pattern). */
 const FX = effects();
-const ROOM_LIGHT = { uSky: { value: new Color() }, uGround: { value: new Color() }, uGlow: { value: new Color() }, uGlowFrom: { value: new Vector3(...GLOW_FROM).normalize() } };
-/** Lambert's shader with a sheen added. There is no map of reflections to look up, so the surface mirrors what a room is: bright above, darker below,
-    and brightest towards the window. The sheet doubles as the roughness map: its dark marks (the grain, the scuffs) are the rough places and mirror less,
-    its light ones more, and on average a surface mirrors as much as POLISH says (the material's colour is the sheet's gain, so sheet times colour is 1 on average). */
-function sheen(this: MeshLambertMaterial, shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }) {
-  Object.assign(shader.uniforms, ROOM_LIGHT, { uPolish: { value: this.userData.polish } });
-  shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", "#include <common>\nuniform float uPolish; uniform vec3 uSky; uniform vec3 uGround; uniform vec3 uGlow; uniform vec3 uGlowFrom;")
-    .replace("#include <envmap_fragment>", `{
-      vec3 eye = normalize( vViewPosition );
-      vec3 back = ( vec4( reflect( -eye, normal ), 0.0 ) * viewMatrix ).xyz;
-      float polish = uPolish * clamp( 1.0 + 4.0 * ( sampledDiffuseColor.g * diffuse.g - 1.0 ), 0.0, 1.6 );
-      float graze = pow( 1.0 - max( dot( eye, normal ), 0.0 ), 3.0 );
-      vec3 seen = mix( uGround, uSky, smoothstep( -0.15, 0.5, back.y ) );
-      float lobe = pow( max( dot( back, uGlowFrom ), 0.0 ), 15.0 );
-      outgoingLight += polish * ( ( 0.04 + 0.55 * graze ) * seen + lobe * uGlow );
-    }`);
+/* What the polished surfaces mirror: the room itself, as a tiny picture of all the way round, made here from the room's own light: bright above,
+   darker below, and brightest towards the window (at night, the tube light). Three renders it down once, when the shaders are built, into the blurred
+   copies a rough surface looks up. One for each time of day and colour option, kept for the life of the page: each is 8 kB. */
+const ENVS = new Map<string, DataTexture>(), GLOW = new Vector3(...GLOW_FROM).normalize(), WINDOW_GAIN = 3.5; // a window is brighter than the room it lights; much more than this and the whole floor mirrors it white
+function mirrored(sky: Color, ground: Color, glow: Color) {
+  const key = sky.getHexString() + ground.getHexString() + glow.getHexString(), had = ENVS.get(key);
+  if (had) return had;
+  const W = 64, H = 32, px = new Uint16Array(W * H * 4);
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const lat = ((j + 0.5) / H - 0.5) * Math.PI, lon = ((i + 0.5) / W - 0.5) * 2 * Math.PI, y = Math.sin(lat), x = Math.cos(lat) * Math.cos(lon), z = Math.cos(lat) * Math.sin(lon);
+    const t = Math.min(1, Math.max(0, (y + 0.15) / 0.65)), up = t * t * (3 - 2 * t), lobe = WINDOW_GAIN * Math.max(0, x * GLOW.x + y * GLOW.y + z * GLOW.z) ** 30;
+    px.set([mix(ground.r, sky.r, up) + lobe * glow.r, mix(ground.g, sky.g, up) + lobe * glow.g, mix(ground.b, sky.b, up) + lobe * glow.b, 1].map(DataUtils.toHalfFloat), (j * W + i) * 4);
+  }
+  const env = new DataTexture(px, W, H, RGBAFormat, HalfFloatType, EquirectangularReflectionMapping);
+  env.colorSpace = LinearSRGBColorSpace;
+  env.magFilter = env.minFilter = LinearFilter;
+  env.needsUpdate = true;
+  ENVS.set(key, env);
+  return env;
 }
-/** A lit surface: `polish` is how much it mirrors. */
-function skin(map: CanvasTexture, polish: number) {
-  const m = new MeshLambertMaterial({ vertexColors: true, map, color: new Color().setScalar(map.userData.gain as number) });
-  m.userData.polish = polish;
-  if (FX.rough) m.onBeforeCompile = sheen;
+const envOf = (theme: Theme, glow: string) => mirrored(new Color(LIGHT[theme].over).multiplyScalar(0.9), new Color(LIGHT[theme].under).multiplyScalar(0.35), new Color(theme === "dark" ? glow : LIGHT[theme].over).multiplyScalar(LIGHT[theme].glow));
+
+/** How each kind of surface answers light: how rough it is on average, how far the marks on its sheet roughen it (`vary`), how much of a metal it is,
+    and how deep the sheet's marks stand as a relief (`bump`). How much of the room it mirrors is POLISH, in set.ts. */
+const FINISH: Record<Kind, { rough: number; vary: number; metal: number; bump: number }> = {
+  paint: { rough: 0.9, vary: 0.4, metal: 0, bump: 0.5 }, // distemper
+  wood: { rough: 0.46, vary: 1.4, metal: 0, bump: 0.9 }, // satin varnish, dull in the pores
+  cloth: { rough: 1, vary: 0, metal: 0, bump: 1.2 },
+  // ponytail: painted steel and brass share one material, so both are part metal; a metal of its own is one more draw call each for the room, the door, the chairs and the laptop
+  steel: { rough: 0.36, vary: 1.2, metal: 0.3, bump: 0.5 },
+  floor: { rough: 0.42, vary: 1.6, metal: 0, bump: 0.35 }, // polished chips, rougher joints
+  glass: { rough: 0.1, vary: 0, metal: 0, bump: 0 },
+};
+type Skin = MeshLambertMaterial | MeshStandardMaterial;
+/** The standard shader, with two changes. The sheet doubles as the roughness map: its dark marks (the grain, the pores, the joints) are the rough places,
+    its light ones the smooth (the material's colour is the sheet's gain, so sheet times colour is 1 on average and the average roughness is the one asked for).
+    And what is mirrored lights only the shine: the room's even light is already the sky light's, and counting it twice would wash the colours out. */
+function finish(this: MeshStandardMaterial, shader: { uniforms: Record<string, { value: unknown }>; fragmentShader: string }) {
+  shader.uniforms.uVary = { value: this.userData.vary };
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uVary;")
+    .replace("#include <roughnessmap_fragment>", "float roughnessFactor = roughness;\n#ifdef USE_MAP\n\troughnessFactor = clamp( roughness + uVary * ( 1.0 - sampledDiffuseColor.g * diffuse.g ), 0.06, 1.0 );\n#endif")
+    .replace("#include <lights_fragment_maps>", ShaderChunk.lights_fragment_maps.replace(/\w+ \+= getIBLIrradiance\( geometryNormal \);/g, "")); // whatever three calls the sum this year: left in, every top that faces the sky is washed out
+}
+/** A lit surface. With `rough` off it is plain Lambert, as dull as paper; with `noise` off its sheet is blank, so it has no relief either. */
+function skin(map: CanvasTexture, kind: Kind, polish = POLISH[kind]): Skin {
+  const color = new Color().setScalar(map.userData.gain as number);
+  if (!FX.rough) return new MeshLambertMaterial({ vertexColors: true, map, color });
+  const { rough, vary, metal, bump } = FINISH[kind];
+  const m = new MeshStandardMaterial({ vertexColors: true, map, color, roughness: rough, metalness: metal, envMap: envOf("light", "#fff"), envMapIntensity: Math.min(1, polish * 1.5) }); // a desk seen from a chair is seen at a glance, where everything mirrors: at full strength the wood goes pale
+  if (FX.noise && bump) { m.bumpMap = map; m.bumpScale = bump; }
+  m.userData.vary = vary;
+  m.onBeforeCompile = finish;
   return m;
 }
-let skins: (Record<Kind, MeshLambertMaterial> & { plain: CanvasTexture }) | undefined;
-const redraw = new Set<() => void>();
+let skins: (Record<Kind, Skin> & { plain: CanvasTexture }) | undefined;
+const redraw = new Set<() => void>(), cones = new Set<Skin>();
 function surfaces() {
   if (skins) return skins;
-  const plain = plainTexture(), sheet = (make: () => CanvasTexture) => (FX.noise ? make() : plain), grain = sheet(grainTexture);
+  const plain = plainTexture(), sheet = (make: () => CanvasTexture) => (FX.noise ? make() : plain);
   const floor = FX.noise ? floorTexture(() => { skins?.floor.color.setScalar(floor.userData.gain as number); redraw.forEach((wake) => wake()); }) : plain;
-  return (skins = { plain, paint: skin(sheet(mottleTexture), POLISH.paint), wood: skin(grain, POLISH.wood), cloth: skin(sheet(weaveTexture), 0), steel: skin(sheet(sheenTexture), POLISH.steel), floor: skin(floor, POLISH.floor), glass: skin(grain, POLISH.glass) });
+  return (skins = { plain, paint: skin(sheet(mottleTexture), "paint"), wood: skin(sheet(grainTexture), "wood"), cloth: skin(sheet(weaveTexture), "cloth"), steel: skin(sheet(peelTexture), "steel"), floor: skin(floor, "floor"), glass: skin(sheet(grainTexture), "glass") });
 }
 
 /* The room's own pieces, made once for the page by prepare() and found here by Parts. */
@@ -153,10 +183,8 @@ const STANDING: readonly Pose[] = ["standing"], BOTH: readonly Pose[] = ["standi
 /** What the polished surfaces mirror changes with the time of day. */
 function useRoomLight(theme: Theme, set: Room) {
   useLayoutEffect(() => {
-    const light = LIGHT[theme];
-    ROOM_LIGHT.uSky.value.set(light.over).multiplyScalar(0.9);
-    ROOM_LIGHT.uGround.value.set(light.under).multiplyScalar(0.35);
-    ROOM_LIGHT.uGlow.value.set(theme === "dark" ? set.tube : light.over).multiplyScalar(light.glow);
+    const env = envOf(theme, set.tube), all = surfaces();
+    for (const m of [all.paint, all.wood, all.cloth, all.steel, all.floor, all.glass, ...cones]) if (FX.rough && m.envMap !== env) m.envMap = env;
   }, [theme, set]);
 }
 
@@ -201,7 +229,8 @@ export function Cabin({ progress, still, shadow, soft: blur = 2, theme, picture,
   useEffect(() => { redraw.add(invalidate); return () => { redraw.delete(invalidate); }; }, [invalidate]);
   const [cool, warm, bulbOff, bulbOn] = useMemo(() => [LIGHT[theme].cool, LIGHT[theme].warm, SET.metalDark, SET.lampHot].map((c) => new Color(c)), [theme, SET]);
   const plain = surfaces().plain;
-  const cone = useMemo(() => skin(plain, 0.3), [plain]);
+  const cone = useMemo(() => skin(plain, "glass", 0.12), [plain]); // enamel: as smooth as glass, mirroring less
+  useLayoutEffect(() => { cones.add(cone); return () => { cones.delete(cone); }; }, [cone]); // before useRoomLight, which hands it what it mirrors
   useRoomLight(theme, SET);
   useEffect(() => () => cone.dispose(), [cone]);
   useLayoutEffect(() => { cone.color.set(SET.shade); }, [cone, SET]);

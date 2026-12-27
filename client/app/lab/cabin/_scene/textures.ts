@@ -44,16 +44,20 @@ function surface(w: number, h: number, draw: Draw, flat?: number) {
 export const plainTexture = () => surface(2, 2, (c) => { c.fillStyle = grey(1); c.fillRect(0, 0, 2, 2); }, 1);
 
 /** Paint: the faint unevenness of a wall painted by hand, large and soft, with a little grain in it. Three sizes of noise, each joining up at its edges. */
-export const mottleTexture = () => surface(128, 128, (c, w) => {
-  const rnd = dice(11), img = c.createImageData(w, w), ease = (t: number) => t * t * (3 - 2 * t);
-  const fields = [[4, 0.5], [9, 0.3], [32, 0.2]].map(([n, weight]) => ({ n, weight, at: Array.from({ length: n * n }, rnd) }));
+export const mottleTexture = () => noise(128, [[4, 0.4], [9, 0.25], [32, 0.15], [64, 0.2]], 0.1, 11); // the finest is what the roller left in the distemper
+/** Enamel on pressed steel: the fine orange-peel a spray gun leaves. */
+export const peelTexture = () => noise(64, [[16, 0.35], [32, 0.65]], 0.07, 5);
+/** Soft noise of several sizes, each `[cells across, weight]`, that joins up at its edges; `depth` is how far below white it goes. */
+const noise = (size: number, sizes: number[][], depth: number, seed: number) => surface(size, size, (c, w) => {
+  const rnd = dice(seed), img = c.createImageData(w, w), ease = (t: number) => t * t * (3 - 2 * t);
+  const fields = sizes.map(([n, weight]) => ({ n, weight, at: Array.from({ length: n * n }, rnd) }));
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
     let v = 0;
     for (const { n, weight, at } of fields) {
       const fx = (x / w) * n, fy = (y / w) * n, i = Math.floor(fx), j = Math.floor(fy), u = ease(fx - i), t = ease(fy - j), p = (a: number, b: number) => at[(b % n) * n + (a % n)];
       v += weight * ((p(i, j) * (1 - u) + p(i + 1, j) * u) * (1 - t) + (p(i, j + 1) * (1 - u) + p(i + 1, j + 1) * u) * t);
     }
-    img.data.set([255 * (0.9 + 0.1 * v), 255 * (0.9 + 0.1 * v), 255 * (0.9 + 0.1 * v), 255], (y * w + x) * 4);
+    img.data.set([255 * (1 - depth + depth * v), 255 * (1 - depth + depth * v), 255 * (1 - depth + depth * v), 255], (y * w + x) * 4);
   }
   c.putImageData(img, 0, 0);
 });
@@ -65,7 +69,7 @@ export const grainTexture = () => surface(512, 128, (c, w, h) => {
   c.fillRect(0, 0, w, h);
   for (let i = 0; i < 170; i++) {
     const y = rnd() * h, waves = Math.round(rnd() * 3), swing = rnd() * 2.5, phase = rnd() * 6.3;
-    c.strokeStyle = grey(0, 0.02 + rnd() * rnd() * 0.12);
+    c.strokeStyle = grey(0, 0.03 + rnd() * rnd() * 0.17);
     c.lineWidth = 0.6 + rnd() * rnd() * 3.4;
     for (const dy of [-h, 0, h]) {
       c.beginPath();
@@ -73,6 +77,8 @@ export const grainTexture = () => surface(512, 128, (c, w, h) => {
       c.stroke();
     }
   }
+  // the pores: short dark dashes along the grain, which the varnish does not fill
+  for (let i = 0; i < 700; i++) { c.fillStyle = grey(0, 0.08 + rnd() * 0.2); c.fillRect(rnd() * (w - 14), Math.floor(rnd() * h), 3 + rnd() * 11, 1); }
 });
 
 /** Cloth: a plain weave, four threads each way. */

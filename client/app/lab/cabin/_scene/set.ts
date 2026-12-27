@@ -22,6 +22,8 @@ export interface Part {
   taper?: number;
   /** How far the edges are eased, where the kind's own figure does not suit. */
   ease?: number;
+  /** `ease` is taken as written and may be as much as the part's thinnest half: a bar that is all roll, for capping a cut edge. */
+  whole?: true;
   /** Turned about its middle: lean (about x), yaw (about y), roll (about z). Roll first, yaw last. */
   turn?: V3;
   /** The picture on its broad face: the + side of its thinnest axis, before it is turned. */
@@ -108,20 +110,40 @@ const wall = (min: V3, max: V3, [px, pz]: [number, number]): Part[] => [
 ];
 
 /** The shell: floor, walls, skirting. Never moves, never casts a shadow. */
+/* The walls' cut tops are rounded by a capping piece: one bar along each wall, twice the roll high and rounded right through, so its upper half
+   is the roll and its lower half is inside the wall. The walls stop one roll short of WALL_H under it, so the stacked boxes show no groove.
+   The back wall's bar starts two rolls inside the left one's: its end is under that one's top, and its top covers that one's inner roll. */
+const CAP = 0.028, WT = WALL_H - CAP, capping: More = { cast: false, ease: CAP, whole: true };
+/** A wall's cut end, capped the same way: a bar for each of the wall's three bands. Each runs a roll into its neighbours, so its rounded ends are inside them
+    and the bands meet without a groove. The lowest runs a roll into the floor, the highest ends in the roll of the wall's top. */
+const wallEnd = (min: V3, max: V3): Part[] => ([[-CAP, DADO + CAP, "wallLow"], [DADO - CAP, DADO + 0.05 + CAP, "rail"], [DADO + 0.05 - CAP, WALL_H, "wall"]] as const)
+  .map(([y0, y1, tone]) => box([min[0], y0, min[2]], [max[0], y1, max[2]], tone, capping));
+const slab: More = { ...shell, kind: "floor" }, nosing: More = { ...capping, kind: "floor" };
 export const ROOM_PARTS: Part[] = [
-  box([L - T, -T, B - T], [ROOM, 0, FRONT], "floor", { ...shell, kind: "floor" }),
+  /* The floor slab, and its two cut edges that are seen (yours and the right): the slab stops a roll short, a fascia carries its cut face on below the roll,
+     a bar that is all roll runs along the top of each, and a post that is all roll stands at the corner between them. */
+  box([L - T, -T, B - T], [ROOM - CAP, 0, FRONT - CAP], "floor", slab),
+  box([L - T, -T, FRONT - 2 * CAP], [ROOM - CAP, -CAP, FRONT], "floor", slab),
+  box([ROOM - 2 * CAP, -T, B - T], [ROOM, -CAP, FRONT - CAP], "floor", slab),
+  box([L - T, -2 * CAP, FRONT - 2 * CAP], [ROOM, 0, FRONT], "floor", nosing),
+  box([ROOM - 2 * CAP, -2 * CAP, B - T], [ROOM, 0, FRONT], "floor", nosing),
+  box([ROOM - 2 * CAP, -T, FRONT - 2 * CAP], [ROOM, 0, FRONT], "floor", nosing),
   // the left wall, round the window
-  ...wall([L - T, 0, B - T], [L, WALL_H, WINDOW.z0], [0.012, 0]),
+  ...wall([L - T, 0, B - T], [L, WT, WINDOW.z0], [0.012, 0]),
   ...wall([L - T, 0, WINDOW.z0], [L, WINDOW.y0, WINDOW.z1], [0.012, 0]),
-  box([L - T, WINDOW.y1, WINDOW.z0], [L, WALL_H, WINDOW.z1], "wall", shell),
-  ...wall([L - T, 0, WINDOW.z1], [L, WALL_H, FRONT], [0.012, 0]),
+  box([L - T, WINDOW.y1, WINDOW.z0], [L, WT, WINDOW.z1], "wall", shell),
+  ...wall([L - T, 0, WINDOW.z1], [L, WT, FRONT - CAP], [0.012, 0]),
+  box([L - T, WALL_H - 2 * CAP, B - T], [L, WALL_H, FRONT], "wall", capping),
+  ...wallEnd([L - T, 0, FRONT - 2 * CAP], [L, 0, FRONT]),
   // the back wall, round the door
-  ...wall([L, 0, B - T], [DOOR.x0, WALL_H, B], [0, 0.012]),
-  ...wall([DOOR.x1, 0, B - T], [ROOM, WALL_H, B], [0, 0.012]),
-  box([DOOR.x0, DOOR.h, B - T], [DOOR.x1, WALL_H, B], "wall", shell),
-  box([L, 0, B], [L + 0.018, 0.11, FRONT], "rail", shell),
+  ...wall([L, 0, B - T], [DOOR.x0, WT, B], [0, 0.012]),
+  ...wall([DOOR.x1, 0, B - T], [ROOM - CAP, WT, B], [0, 0.012]),
+  box([DOOR.x0, DOOR.h, B - T], [DOOR.x1, WT, B], "wall", shell),
+  box([L - 2 * CAP, WALL_H - 2 * CAP, B - T], [ROOM, WALL_H, B], "wall", capping),
+  ...wallEnd([ROOM - 2 * CAP, 0, B - T], [ROOM, 0, B]),
+  box([L, 0, B], [L + 0.018, 0.11, FRONT - CAP], "rail", shell),
   box([L, 0, B], [DOOR.x0 - 0.09, 0.11, B + 0.018], "rail", shell),
-  box([DOOR.x1 + 0.09, 0, B], [ROOM, 0.11, B + 0.018], "rail", shell),
+  box([DOOR.x1 + 0.09, 0, B], [ROOM - CAP, 0.11, B + 0.018], "rail", shell),
 ];
 
 const WZ = (WINDOW.z0 + WINDOW.z1) / 2;
@@ -222,18 +244,22 @@ const FURNITURE: Part[] = [
 
 const PEDESTALS = [[-1.22, -0.5], [0.5, 1.22]] as const;
 const pull = (x: number, y: number, z: number): Part => at([x, y, z], [0.15, 0.018, 0.026], "metal", { kind: "steel", ease: 0.007, fine: true });
+/** The shadow gap round a drawer front that faces you: a dark sheet behind it, 5 mm wider all round and 2 mm proud of the carcass. */
+const gap = (min: V3, max: V3): Part => box([min[0] - 0.005, min[1] - 0.005, min[2]], [max[0] + 0.005, max[1] + 0.005, min[2] + 0.002], "deskLeg", { kind: "wood", ease: 0, fine: true });
 /** The desk: an old partners' desk, with drawers on your side as well as hers, and a glass top. */
 export const DESK_PARTS: Part[] = [
   ...PEDESTALS.flatMap(([x0, x1]): Part[] => [
     box([x0 + 0.03, 0, -0.47], [x1 - 0.03, 0.07, 0.47], "deskLeg", wood),
     box([x0, 0.07, -0.5], [x1, 0.9, 0.5], "desk", wood),
     ...[[0.66, 0.86], [0.39, 0.63], [0.11, 0.36]].flatMap(([y0, y1]): Part[] => [
+      gap([x0 + 0.04, y0, 0.5], [x1 - 0.04, y1, 0.514]),
       box([x0 + 0.04, y0, 0.5], [x1 - 0.04, y1, 0.514], "deskLip", wood),
       pull((x0 + x1) / 2, (y0 + y1) / 2 + 0.03, 0.527),
     ]),
   ]),
   // between the pedestals: a shallow drawer over your knees, and the framed panel that hides hers
   box([-0.5, 0.74, -0.46], [0.5, 0.9, 0.47], "desk", wood),
+  gap([-0.46, 0.77, 0.47], [0.46, 0.87, 0.484]),
   box([-0.46, 0.77, 0.47], [0.46, 0.87, 0.484], "deskLip", wood),
   pull(-0.22, 0.825, 0.497),
   pull(0.22, 0.825, 0.497),

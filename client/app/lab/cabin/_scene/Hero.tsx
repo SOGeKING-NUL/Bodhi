@@ -6,14 +6,16 @@ import { Component, useCallback, useEffect, useRef, useState, useSyncExternalSto
 import { useSample } from "@/components/VoiceSample";
 import { Button, ButtonLink, Caption, Magnetic, PicturesReady } from "../_ui";
 import { TURN, useCalm, whenCalm } from "./calm";
+import { Early } from "./Early";
+import Film from "./Film";
 import { Mock } from "./Mock";
 import { Poster } from "./Poster";
 import { seg, shown, WORDS, type WordId } from "./timeline";
 import "./scene.css";
 
-/* The 3D stage is the page's largest download. It is rendered on the server too, where it draws nothing: that is what puts its files in the page
-   the server sends, so the browser fetches them with the page's first scripts instead of waiting until React reaches the scene. */
-const Stage = dynamic(() => import("./Stage"));
+/* The 3D stage is the page's largest download, and only for laptops: phones play a film of it (Film.tsx) and must fetch none of it. So the server does
+   not render it. <Early> puts its files in the page the server sends, for wide screens only. */
+const Stage = dynamic(() => import("./Stage"), { ssr: false });
 
 /** WebGL can be missing or fail to start. Then the poster simply stays. */
 class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -22,11 +24,15 @@ class Quiet extends Component<{ children: ReactNode }, { failed: boolean }> {
   render() { return this.state.failed ? null : this.props.children; }
 }
 
+/** Null while it is not known: on the server, and in the render in which the browser takes the server's page over. Nothing heavy may start then. */
+/** How tightly the scene follows the scroll, per second: it trails a steady scroll by 2 / STIFF seconds (0.14 s) and is at rest about 0.4 s after the hand is. */
+const STIFF = 14;
+
 function useMedia(query: string) {
-  return useSyncExternalStore(
+  return useSyncExternalStore<boolean | null>(
     (changed) => { const m = matchMedia(query); m.addEventListener("change", changed); return () => m.removeEventListener("change", changed); },
     () => matchMedia(query).matches,
-    () => false,
+    () => null,
   );
 }
 
@@ -77,11 +83,12 @@ function Said({ id, text, aside, sample }: { id?: WordId; text: string; aside: R
 }
 
 /** The scroll-driven scene: a tall section, a sticky stage, and everything on it a function of how far you have scrolled. */
-function Pinned({ phone, start }: { phone: boolean; start: string }) {
+function Pinned({ phone, start }: { phone: boolean | null; start: string }) {
   const section = useRef<HTMLElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), mock = useRef<HTMLDivElement>(null);
   const progress = useRef(0), wake = useRef(() => {});
   const screenRect = useRef<{ cx: number; cy: number; w: number } | null>(null);
-  const [drawn, setDrawn] = useState(false);
+  const [drawn, setDrawn] = useState(false), [shape, setShape] = useState(phone);
+  if (shape !== phone) { setShape(phone); setDrawn(false); } // from the film to the 3D stage or back: the poster stands in until the other has drawn
   const handOver = useCallback(() => setDrawn(true), []);
   /* A phone short of memory can take the graphics context away. The poster comes back at once, and when the browser gives the context back the stage is started afresh. */
   const [life, setLife] = useState(0);
@@ -94,7 +101,7 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     /* Which words are on stage, and how far in, is written straight onto their boxes. React is left out of it: drawing the hero again, and the browser
        working out the style of all that changed, took longer than a frame on a weak laptop. Only what has changed is written: for most of the scroll most boxes are off stage. */
     const blocks = [...st.querySelectorAll<HTMLElement>("[data-w]")].map((el) => { const id = el.dataset.w as WordId; return { el, id, middle: (WORDS[id][0] + WORDS[id][1]) / 2, k: NaN, d: 0, on: id === "intro" }; });
-    let target = 0, frame = 0, last = 0, first = true, seen = NaN;
+    let target = 0, frame = 0, last = 0, first = true, seen = NaN, speed = 0;
 
     const paint = (p: number) => {
       // once the picture has given way to the editor there is nothing left to draw: only the step across that line wakes the scene
@@ -124,11 +131,16 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
     };
     const unrehearse = whenCalm(TURN.rehearse, rehearse);
     const tick = (time: number) => {
-      const dt = Math.min(0.05, (time - last) / 1000);
+      const dt = Math.min(0.1, (time - last) / 1000); // the spring below is exact for a step of any length, so a slow machine keeps up with the hand down to ten frames a second
       last = time;
-      // smoothed towards the scroll position, so a wheel notch does not jerk the camera
-      const p = progress.current + (target - progress.current) * (1 - Math.exp(-dt / 0.1));
-      const there = Math.abs(target - p) < 0.0004;
+      /* Sprung towards the scroll position, and damped so that it only just does not swing: a notch of the wheel changes where the scene is going,
+         never its speed at once, so the camera shows no steps, and a fling comes to rest without going past. Worked out exactly for the time
+         the frame took, so it is the same at any frame rate. Held to the ends of the scene. */
+      const gap = progress.current - target, pull = speed + STIFF * gap, fade = Math.exp(-STIFF * dt);
+      const p = Math.min(1, Math.max(0, target + (gap + pull * dt) * fade));
+      speed = p <= 0 || p >= 1 ? 0 : (speed - STIFF * pull * dt) * fade;
+      const there = Math.abs(target - p) < 0.0004 && Math.abs(speed) < 0.004;
+      if (there) speed = 0;
       paint(there ? target : p);
       frame = there ? 0 : requestAnimationFrame(tick);
     };
@@ -170,7 +182,8 @@ function Pinned({ phone, start }: { phone: boolean; start: string }) {
       <div ref={stage} className="cs-stage" onFocusCapture={reveal}>
         <div ref={view} className="cs-view">
           <Poster gone={drawn} />
-          <Quiet><Stage key={life} progress={progress} wake={wake} screenRect={screenRect} phone={phone} onDrawn={handOver} onLost={lost} onRestored={restored} /></Quiet>
+          {phone && <Quiet key="film"><Film progress={progress} wake={wake} screenRect={screenRect} onDrawn={handOver} onLost={lost} /></Quiet>}
+          {phone === false && <Quiet key="stage"><Stage key={life} progress={progress} wake={wake} screenRect={screenRect} onDrawn={handOver} onLost={lost} onRestored={restored} /></Quiet>}
         </div>
         <Intro start={start} />
         <Words id="someone" {...SOMEONE} />
@@ -197,7 +210,7 @@ function Still({ p, phone }: { p: number; phone: boolean }) {
     watch.observe(el);
     return () => watch.disconnect();
   }, []);
-  return <div ref={frame} className="cs-frame">{near && <Quiet><Stage progress={progress} still phone={phone} /></Quiet>}</div>;
+  return <div ref={frame} className="cs-frame">{near && <Quiet key={String(phone)}>{phone ? <Film progress={progress} still /> : <Stage progress={progress} still />}</Quiet>}</div>;
 }
 
 /** Reduced motion: nothing is pinned or scrubbed. The opening picture, then three stills beside their words, then the editor. */
@@ -225,5 +238,5 @@ function Stills({ start, phone }: { start: string; phone: boolean }) {
 export default function Hero({ start = "/lab/cabin/home" }: { start?: string }) {
   const reduced = useMedia("(prefers-reduced-motion: reduce)");
   const phone = useMedia("(max-width: 899px)");
-  return reduced ? <Stills start={start} phone={phone} /> : <Pinned phone={phone} start={start} />;
+  return <><Early />{reduced ? <Stills start={start} phone={!!phone} /> : <Pinned phone={phone} start={start} />}</>;
 }

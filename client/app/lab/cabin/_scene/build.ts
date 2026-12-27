@@ -5,9 +5,14 @@ import { turner, type Art, type Kind, type Part, type Tone, type V3 } from "./se
    so a room of a few hundred pieces is a handful of draw calls. Boxes get their edges eased, because nothing
    in a real room has a razor edge. */
 
-const EASE: Record<Kind, number> = { paint: 0.004, wood: 0.007, cloth: 0.02, steel: 0.004, floor: 0, glass: 0.002 };
+/* How far an edge is rounded, in metres: about what a carpenter's plane or a press leaves, a little more, so that it shows at the size the room is seen.
+   A part is never rounded by more than 0.45 of its thinnest half, so a sheet of paper keeps a flat end. A part's own `ease` was written
+   for the old, finer figures and is scaled up with them. */
+const EASE: Record<Kind, number> = { paint: 0.012, wood: 0.02, cloth: 0.024, steel: 0.012, floor: 0, glass: 0.004 }, OWN = 2.2;
+/** From this radius on an edge is rounded in two steps (roundedBox); under it, one flat strip is all that could be seen. */
+const ROLL = 0.006;
 /** How many metres one repeat of a kind's surface covers, along the grain and across it. */
-const TILE: Record<Kind, [number, number]> = { paint: [2.3, 2.3], wood: [1.3, 0.32], cloth: [0.07, 0.07], steel: [1, 1], floor: [1.2, 1.2], glass: [1.3, 0.32] };
+const TILE: Record<Kind, [number, number]> = { paint: [2.3, 2.3], wood: [1.3, 0.32], cloth: [0.07, 0.07], steel: [0.3, 0.3], floor: [1.2, 1.2], glass: [1.3, 0.32] };
 
 export interface Built { id: string; kind: Kind; cast: boolean; geometry: BufferGeometry; spans: { to: number; color: Tone }[]; shade?: Float32Array }
 interface Heap { at: number[]; normal: number[]; uv: number[]; index: number[]; spans: Built["spans"] }
@@ -51,6 +56,55 @@ function easedBox(h: V3, r: number) {
     }
   }
   return { at, normal, index };
+}
+
+/** A box with its edges rounded in two steps, for an edge wide enough to be seen: the faces drawn in, a row of corners halfway round each edge,
+    and normals that turn with the roll, so a highlight runs along it. `face` is the face whose sheet each corner is laid by: the corners halfway
+    round are there once for each face they join, so the pattern runs round the edge and is not smeared across it. 72 corners, 92 triangles. */
+function roundedBox(h: V3, r: number) {
+  const at: V3[] = [], normal: V3[] = [], face: number[] = [], index: number[] = [];
+  const signs = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => [x, y, z])));
+  const bit = (s: number[]) => (s[0] > 0 ? 4 : 0) + (s[1] > 0 ? 2 : 0) + (s[2] > 0 ? 1 : 0);
+  const F = (a: number, s: number[]) => a * 8 + bit(s), M = (a: number, j: number, s: number[]) => 24 + (a * 2 + j) * 8 + bit(s);
+  for (let a = 0; a < 3; a++) for (const s of signs) {
+    at[F(a, s)] = [0, 1, 2].map((k) => s[k] * (k === a ? h[k] : h[k] - r)) as unknown as V3;
+    normal[F(a, s)] = [0, 1, 2].map((k) => (k === a ? s[k] : 0)) as unknown as V3;
+    face[F(a, s)] = a;
+    for (let j = 0; j < 2; j++) {
+      const b = (a + 1 + j) % 3, d = [0, 1, 2].map((k) => (k === a || k === b ? s[k] * Math.SQRT1_2 : 0));
+      at[M(a, j, s)] = [0, 1, 2].map((k) => s[k] * (h[k] - r) + r * d[k]) as unknown as V3;
+      normal[M(a, j, s)] = d as unknown as V3;
+      face[M(a, j, s)] = a;
+    }
+  }
+  const tri = (i: number, j: number, k: number) => {
+    const [p, q, t] = [at[i], at[j], at[k]];
+    const n = [(q[1] - p[1]) * (t[2] - p[2]) - (q[2] - p[2]) * (t[1] - p[1]), (q[2] - p[2]) * (t[0] - p[0]) - (q[0] - p[0]) * (t[2] - p[2]), (q[0] - p[0]) * (t[1] - p[1]) - (q[1] - p[1]) * (t[0] - p[0])];
+    if (n[0] * (p[0] + q[0] + t[0]) + n[1] * (p[1] + q[1] + t[1]) + n[2] * (p[2] + q[2] + t[2]) >= 0) index.push(i, j, k); else index.push(i, k, j);
+  };
+  const flip = (s: number[], k: number) => s.map((v, i) => (i === k ? -v : v));
+  for (let a = 0; a < 3; a++) {
+    for (const side of [-1, 1]) {
+      const s = [1, 1, 1];
+      s[a] = side;
+      const b = (a + 1) % 3, c = (a + 2) % 3, [s1, s2, s3] = [flip(s, b), flip(flip(s, b), c), flip(s, c)];
+      tri(F(a, s), F(a, s1), F(a, s2));
+      tri(F(a, s), F(a, s2), F(a, s3));
+    }
+    for (const s of signs) {
+      tri(F(a, s), M(a, 0, s), M(a, 1, s));
+      // the half of each edge's roll that belongs to this face
+      for (let j = 0; j < 2; j++) {
+        const c = 3 - a - ((a + 1 + j) % 3);
+        if (s[c] < 0) continue;
+        const t = flip(s, c);
+        tri(F(a, s), M(a, j, s), M(a, j, t));
+        tri(F(a, s), M(a, j, t), F(a, t));
+      }
+    }
+  }
+  for (const s of signs) tri(M(0, 0, s), M(1, 0, s), M(2, 0, s));
+  return { at, normal, index, face };
 }
 
 /** A big plain box of the shell as a net of small squares, so that the shading of corners has somewhere to be written.
@@ -108,16 +162,14 @@ function add(heap: Heap, p: Part) {
     }
     for (let i = 0; i < (g.index?.count ?? 0); i++) heap.index.push(base + (g.index?.getX(i) ?? 0));
   } else {
-    const h: V3 = [size[0] / 2, size[1] / 2, size[2] / 2], r = Math.min(p.ease ?? EASE[kind], 0.45 * Math.min(...h));
+    const h: V3 = [size[0] / 2, size[1] / 2, size[2] / 2], r = p.whole ? Math.min(p.ease ?? 0, ...h) : Math.min(p.ease === undefined ? EASE[kind] : p.ease * OWN, 0.45 * Math.min(...h));
     const long = h[0] >= h[1] && h[0] >= h[2] ? 0 : h[2] >= h[1] ? 2 : 1; // the grain runs the long way
-    const { at, normal, index } = p.cast === false && r === 0 && Math.max(...size) > 0.7 ? nettedBox(h) : easedBox(h, r);
+    const { at, normal, index, face }: Solid & { face?: number[] } = p.cast === false && r === 0 && Math.max(...size) > 0.7 ? nettedBox(h) : r >= ROLL ? roundedBox(h, r) : easedBox(h, r);
     at.forEach((v, i) => {
-      const a = normal[i][0] ? 0 : normal[i][1] ? 1 : 2, [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
+      const a = face ? face[i] : normal[i][0] ? 0 : normal[i][1] ? 1 : 2, [b, c] = a === long ? [(a + 1) % 3, (a + 2) % 3] : [long, 3 - a - long];
       // the floor and the paint are laid by where they are in the room, so the pattern runs on from one box to the next
       if (kind === "floor") put(v, normal[i], a === 1 ? (v[0] + mid[0]) / tu : (v[0] + v[2] + mid[0] + mid[2]) / tu, a === 1 ? (v[2] + mid[2]) / tv : v[1] / tv);
       else if (kind === "paint" && !p.turn) put(v, normal[i], (v[a === 0 ? 2 : 0] + mid[a === 0 ? 2 : 0]) / tu, (v[a === 1 ? 2 : 1] + mid[a === 1 ? 2 : 1]) / tv);
-      // steel: one sweep of light across each face, whatever its size
-      else if (kind === "steel") put(v, normal[i], v[a === 0 ? 2 : 0] / (2 * h[a === 0 ? 2 : 0]) + 0.5 + off * 0.3, v[a === 1 ? 2 : 1] / tv);
       else put(v, normal[i], v[b] / tu + off, v[c] / tv + off * 7);
     });
     for (const i of index) heap.index.push(base + i);
