@@ -3,7 +3,7 @@
 import asyncio
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage, messages_to_dict
 
 from src import judge, speech
 from src.graph import build_interview_graph
@@ -178,7 +178,6 @@ def test_scores():
 
 
 def test_transcript_hides_our_notes():
-    from langchain_core.messages import messages_to_dict
     msgs = [HumanMessage("[The call has just connected. Begin.]"), AIMessage("Hi"), HumanMessage("done\n\n[Code on their screen]\nx = 1")]
     assert [t["who"] for t in transcript(messages_to_dict(msgs))] == ["interviewer", "you", "code"]
 
@@ -276,6 +275,31 @@ def test_the_pdf_shows_hindi():
         para.wrap(400, 100)
         drawn = para.blPara.lines[0].words[0].text
         assert len(drawn) <= shapes and drawn != word, (word, len(drawn))
+
+
+def test_a_stronger_answer_makes_nothing_up():
+    from unittest.mock import patch
+    from src.report import own_words
+    session = {"setup": {"resume": {"technical_skills": ["PostgreSQL"], "projects": [{"name": "MessMate", "detail": "Mess booking"}]}},
+               "state": {"messages": messages_to_dict([AIMessage("Why not MongoDB?"), HumanMessage("I built it in Flask.")])}}
+    facts = own_words(session)
+    assert "Flask" in facts and "PostgreSQL" in facts and "MongoDB" not in facts, "their words, not the interviewer's"
+    assert judge.invented("We used MySQL in MessMate, and it went from 800ms to 50ms.", facts) == ["MySQL", "800", "50"]
+    for fine in ("We used Postgres with Flask, and it is now [your number] times faster.", "I would cache it in Redis for 10 minutes.", "A JWT is signed, so a 401 means it expired."):
+        assert not judge.invented(fine, facts), fine
+
+    given = {"role": "r", "company": "c", "experience": "fresher", "round_label": "Technical", "question": "q", "answer": "a", "background": facts}
+    for again, kept in ("We used Postgres.", "We used Postgres."), (None, ""):      # asked once more; if that fails, none at all
+        async def ask(schema, system, user, **kw):
+            assert "Flask" in user and "[your number]" in system
+            if schema is judge.Score:
+                return judge.Score(scorable=True, topic="t", accuracy=3, depth=3, communication=3, confidence=3, feedback="f", stronger_answer="We used MySQL.", probe="")
+            if again is None:
+                raise RuntimeError("no model")
+            return schema(stronger_answer=again)
+        with patch.object(judge, "ask", ask):
+            score = asyncio.run(judge.score_answer(**given))
+        assert score["stronger_answer"] == kept and judge.composite(score) == 50
 
 
 def test_a_brushed_key_is_not_a_turn():

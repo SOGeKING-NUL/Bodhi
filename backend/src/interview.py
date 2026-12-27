@@ -18,6 +18,7 @@ from src import dialogue, judge, problems, speech
 from src.live import LiveSession, Utterance
 from src.personas import persona
 from src.prompts import next_round_name
+from src.report import own_words
 from src.services.llm import text_of
 from src.services.stt import SarvamSTT
 from src.services.tts import SarvamTTS
@@ -533,7 +534,7 @@ class InterviewSession(LiveSession):
             score = await judge.score_answer(
                 role=setup["role"], company=setup["company"], experience=setup["experience"],
                 round_label=ROUND_BUDGET[entry["round"]]["label"], question=entry["question"], answer=entry["answer"],
-                gave_up=entry.get("gave_up", False), hinted=entry.get("hinted", False),
+                background=own_words(self.session), gave_up=entry.get("gave_up", False), hinted=entry.get("hinted", False),
             )
         except Exception as exc:  # noqa: BLE001
             log.warning("[%s] answer not scored: %r", self.session["id"], exc)
