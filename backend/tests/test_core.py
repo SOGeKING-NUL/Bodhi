@@ -324,6 +324,85 @@ def test_a_brushed_key_is_not_a_turn():
     asyncio.run(go())
 
 
+def test_a_reply_cut_off_leaves_nothing_for_the_next():
+    """28 Dec: they spoke over the greeting, and the next reply died on the greeting's leftover audio."""
+    import base64
+    import json
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from src.live import LiveSession
+    from src.services import tts
+
+    class Socket:
+        """The voice service: three pieces of audio and one completion for every flush."""
+        def __init__(self):
+            self.state, self.out = SimpleNamespace(name="OPEN"), asyncio.Queue()
+
+        async def send(self, raw):
+            m = json.loads(raw)
+            if m["type"] == "text":
+                self.text = m["data"]["text"]
+            elif m["type"] == "flush":
+                audio = {"type": "audio", "data": {"audio": base64.b64encode(self.text.encode()).decode()}}
+                final = {"type": "event", "data": {"event_type": "final"}}
+                for reply in (audio, {"type": "something new"}, audio, audio, final):
+                    self.out.put_nowait(json.dumps(reply))
+
+        async def recv(self):
+            return await self.out.get()
+
+        async def close(self):
+            self.state.name = "CLOSED"
+
+    async def connect(*_a, **_k):
+        sockets.append(Socket())
+        return sockets[-1]
+
+    async def go(steps):
+        heard = []      # (caption on screen, words in the audio)
+
+        async def send_text(raw):
+            m = json.loads(raw)
+            if m["type"] == "say":
+                heard.append((m["text"], ""))
+            await asyncio.sleep(0)
+
+        async def send_bytes(pcm):
+            heard.append((heard[-1][0], pcm.decode()))
+            await asyncio.sleep(0)
+
+        room = LiveSession(SimpleNamespace(send_text=send_text, send_bytes=send_bytes), {"id": "x"}, None, "")
+        voice = tts.SarvamTTS("", "")
+
+        async def reply(*lines, wait=0.0):
+            queue = asyncio.Queue()
+            speaking = asyncio.create_task(room.speak(room.utterance(), voice, queue))
+            try:
+                await asyncio.sleep(wait)       # the model is thinking
+                for line in (*lines, None):
+                    queue.put_nowait(line)
+                await speaking
+            finally:
+                speaking.cancel()
+
+        first = asyncio.create_task(reply("Old one.", "Old two."))
+        for _ in range(steps):
+            await asyncio.sleep(0)
+        cut = first.cancel()
+        await asyncio.gather(first, return_exceptions=True)
+        assert first.cancelled() == cut, f"after {steps} steps the old reply ran on"
+        heard.clear()
+        await reply("New one.", "New two.", wait=0.01)
+        assert [h for h in heard if h[1]] == [("New one.", "New one.")] * 3 + [("New two.", "New two.")] * 3, (steps, heard)
+        await voice.close()
+        assert all(s.state.name == "CLOSED" for s in sockets), f"after {steps} steps a socket was left open"
+
+    with patch.object(tts.websockets, "connect", connect):
+        for steps in range(80):
+            sockets = []
+            asyncio.run(go(steps))
+
+
 if __name__ == "__main__":
     for name, test in list(globals().items()):
         if name.startswith("test_"):

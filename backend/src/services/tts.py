@@ -56,25 +56,26 @@ class SarvamTTS:
             await self._ws.send(json.dumps({"type": "config", "data": self._config}))
 
     async def close(self) -> None:
-        """Also how an interruption drops audio that is still being made."""
         ws, self._ws = self._ws, None
         if ws is not None:
             await ws.close()
 
     async def stream(self, sentences: AsyncIterator[str]) -> AsyncIterator[tuple[int, bytes]]:
         """Yield (sentence index, pcm). Later sentences are synthesised while earlier
-        ones stream, and the server answers in order with one completion per flush."""
+        ones stream, and the server answers in order with one completion per flush.
+        The socket is ours alone until all of it has been read: a reply that is cut off leaves
+        old audio queued on it, which the next reply would play as its own."""
         await self.connect()
-        ws = self._ws
+        ws, self._ws = self._ws, None
         sent = done = 0
         all_sent = False
 
         async def feed() -> None:
             nonlocal sent, all_sent
             async for text in sentences:
+                sent += 1
                 await ws.send(json.dumps({"type": "text", "data": {"text": text}}))
                 await ws.send(json.dumps({"type": "flush"}))
-                sent += 1
             all_sent = True
 
         feeder = asyncio.create_task(feed())
@@ -84,8 +85,9 @@ class SarvamTTS:
                 if feeder.done() and (exc := feeder.exception()):
                     raise exc
                 try:
-                    raw = await asyncio.wait_for(ws.recv(), timeout=0.5)
-                except asyncio.TimeoutError:
+                    async with asyncio.timeout(0.5):    # wait_for can swallow a cancel before Python 3.12
+                        raw = await ws.recv()
+                except TimeoutError:
                     stalled = stalled + 0.5 if done < sent else 0.0
                     if stalled >= 10:
                         raise ConnectionError("speech synthesis stalled")
@@ -93,15 +95,18 @@ class SarvamTTS:
                 stalled = 0.0
                 message = json.loads(raw)
                 if message["type"] == "audio":
-                    yield done, base64.b64decode(message["data"]["audio"])
+                    if sent:
+                        yield min(done, sent - 1), base64.b64decode(message["data"]["audio"])
                 elif message["type"] == "error":
                     raise ConnectionError(f"speech synthesis failed: {message.get('data')}")
-                else:
-                    done += 1
+                elif message["type"] == "event" and message["data"].get("event_type") == "final":
+                    done = min(done + 1, sent)
         finally:
             feeder.cancel()
-            if done < sent or not all_sent:  # stopped half way: the socket still has old audio queued
-                await self.close()
+            if all_sent and done >= sent and self._ws is None:
+                self._ws = ws
+            else:
+                await ws.close()
 
     async def say(self, text: str) -> bytes:
         async def one():

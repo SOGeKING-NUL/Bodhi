@@ -14,6 +14,7 @@ import asyncio
 import json
 import logging
 import time
+from contextlib import aclosing
 
 from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 from websockets.exceptions import WebSocketException
@@ -234,16 +235,17 @@ class LiveSession:
                         yield spoken
 
             try:
-                async for seq, pcm in tts.stream(feed()):
-                    if utt.started is None:
-                        if gate:
-                            await gate()
-                        utt.started = time.monotonic()
-                        await self._voice(True)
-                    await announce(first + seq)
-                    utt.bytes += len(pcm)
-                    async with self._send_lock:
-                        await self.ws.send_bytes(pcm)
+                async with aclosing(tts.stream(feed())) as voice:   # cut off half way, it stops at once
+                    async for seq, pcm in voice:
+                        if utt.started is None:
+                            if gate:
+                                await gate()
+                            utt.started = time.monotonic()
+                            await self._voice(True)
+                        await announce(first + seq)
+                        utt.bytes += len(pcm)
+                        async with self._send_lock:
+                            await self.ws.send_bytes(pcm)
                 break
             except (OSError, WebSocketException) as exc:
                 log.warning("[%s] speech synthesis attempt %d: %r", self.session["id"], attempt, exc)
