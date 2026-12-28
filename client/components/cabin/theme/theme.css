@@ -328,10 +328,13 @@ html:has(.t-cabin) body { background: none; }
   }
 
   .c-lamp { display: block; flex: none; max-width: 100%; height: auto; overflow: visible; }
-  .c-lamp-pool { opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(calc(.34 + var(--level) * .66)); transition: transform 110ms linear, opacity 110ms linear; }
-  .c-lamp[data-on] .c-lamp-pool { opacity: calc(.4 + var(--level) * .6); }
-  .c-lamp-bulb { fill: var(--edge-2); transition: fill var(--t); }
-  .c-lamp[data-on] .c-lamp-bulb { fill: var(--lamp); }
+  /* The lamp warms up as one (the groups); inside them the beam and the pool follow the voice, and are plain to see without it. */
+  .c-lamp-light { opacity: 0; transition: opacity var(--t) var(--ease); }
+  .c-lamp[data-on] .c-lamp-light { opacity: 1; transition-duration: var(--t-slow); }
+  .c-lamp-beam { opacity: calc(.6 + var(--level) * .4); transition: opacity 110ms linear; }
+  .c-lamp-pool { opacity: .75; transform-box: fill-box; transform-origin: center; transform: scale(calc(.72 + var(--level) * .28)); transition: transform 110ms linear, opacity 110ms linear; }
+  .c-lamp[data-on] .c-lamp-pool { opacity: calc(.75 + var(--level) * .25); }
+  .c-lamp-rim { fill: var(--edge-2); }
 
   .c-shelf { display: grid; gap: 16px; }
   .c-shelf-line { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 560px; margin-inline: auto; }
