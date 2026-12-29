@@ -77,7 +77,10 @@ The files in `deploy/` run the website, the backend and Redis on one Linux serve
 
 `https://<address>/api/health` should answer `"sessions_survive_restart":true`.
 
-- **New version:** `git pull && docker compose up -d --build`. It drops calls in progress; people who reconnect carry on where they were.
+- **New version, by itself:** set this up once on the server. It then looks for a new commit every minute, builds it while nobody is on a call, and goes back to the old version if the new one is not healthy. Whoever can push to the branch can run code on the server.
+  `sudo cp bodhi-update.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now bodhi-update.timer`
+  Its log: `journalctl -u bodhi-update -n 50`. Pause it: `sudo systemctl stop bodhi-update.timer`. It follows `rebuild`; for another branch add `Environment=BRANCH=main` to the service.
+- **New version, by hand:** `git pull && docker compose up -d --build`. It drops calls in progress; people who reconnect carry on where they were.
 - **New address:** change `SITE_HOST` in `.env` and run the same command. The site has its address built in, so it has to be built again.
 - **New secret:** `./secrets.sh`, then `docker compose up -d`.
 - **What went wrong:** `docker compose logs --tail 100 backend`

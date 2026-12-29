@@ -13,10 +13,11 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from src.api.auth import assert_auth_configured  # noqa: E402
 from src.api.ratelimit import setup_rate_limiting  # noqa: E402
-from src.api.sessions import router as sessions_router  # noqa: E402
+from src.api.sessions import REPORTS, router as sessions_router  # noqa: E402
 from src.api.users import router as users_router  # noqa: E402
 from src.cache import SessionStore  # noqa: E402
 from src.graph import build_interview_graph  # noqa: E402
+from src.live import ACTIVE  # noqa: E402
 from src.services.llm import create_llm  # noqa: E402
 from src.storage import BodhiStorage  # noqa: E402
 
@@ -58,4 +59,5 @@ app.include_router(users_router)
 @app.get("/health")
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "sessions_survive_restart": app.state.store.durable}
+    # busy: calls and reports a restart would interrupt. deploy/update.sh waits for 0.
+    return {"status": "ok", "sessions_survive_restart": app.state.store.durable, "busy": len(ACTIVE) + len(REPORTS)}

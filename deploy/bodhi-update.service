@@ -1,0 +1,9 @@
+[Unit]
+Description=Put the newest Bodhi live
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/home/ubuntu/bodhi/deploy/update.sh
