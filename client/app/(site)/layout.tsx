@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cabinFonts } from "@/components/cabin/theme/fonts";
+import { Visits } from "@/components/Visits";
 import { SET_CSS } from "@/components/cabin/ui/paint";
 import "@/components/cabin/theme/palette.css";
 import "@/components/cabin/theme/theme.css";
@@ -18,6 +19,7 @@ export default function SiteLayout({ children }: { children: ReactNode }) {
       <div className={`t-cabin ${cabinFonts}`}>
         <style dangerouslySetInnerHTML={{ __html: SET_CSS }} />
         {children}
+        <Visits />
       </div>
     </div>
   );

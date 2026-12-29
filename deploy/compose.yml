@@ -18,6 +18,7 @@ services:
       args:   # fixed at build time: rebuild after changing either
         NEXT_PUBLIC_API_URL: https://${SITE_HOST}
         NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+        NEXT_PUBLIC_POSTHOG_KEY: ${NEXT_PUBLIC_POSTHOG_KEY:-}
     restart: unless-stopped
     environment: [CLERK_SECRET_KEY]
 

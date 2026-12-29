@@ -13,6 +13,7 @@ import { useCall } from "@/components/session/useCall";
 import type { Ready } from "@/components/session/useDevices";
 import { getSession, type SessionInfo } from "@/lib/api";
 import { personaOf, SPOKEN } from "@/lib/data";
+import { count } from "@/lib/visits";
 
 /** The one control of a discussion, to try before it counts. */
 function TryKey() {
@@ -46,6 +47,7 @@ function Session({ info }: { info: SessionInfo }) {
   if (inside) return gd ? <Discussion info={info} call={call} camera={camera} /> : <Interview info={info} call={call} camera={camera} />;
   const enter = ({ mic, camera: stream }: Ready) => {
     call.join(mic); // inside the click, or the browser keeps the sound off
+    if (!info.started) count("session_joined", { kind: info.kind });
     morph(() => { setCamera(stream); setInside(true); scrollTo(0, 0); });
   };
   return (

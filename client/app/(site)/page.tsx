@@ -52,7 +52,7 @@ export default function Landing() {
       <footer className="cl-footer">
         <div className="c-stage">
           <Wordmark href="/" />
-          <nav aria-label="Footer"><Link href={START} className="c-link">Sign in</Link></nav>
+          <nav aria-label="Footer"><Link href={START} className="c-link">Sign in</Link><Link href="/privacy" className="c-link">Privacy</Link></nav>
           <p className="c-small c-faint">Interviewers and voices are AI.</p>
         </div>
       </footer>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { endSession, type SessionInfo } from "@/lib/api";
+import { count } from "@/lib/visits";
 import { watch } from "@/lib/watch";
 import type { Call } from "./useCall";
 
@@ -18,13 +19,19 @@ export function useLife(info: SessionInfo, call: Call, camera: MediaStream | nul
   const [problem, setProblem] = useState("");
   const report = `/report/${info.id}`;
   const ended = link === "ended";
+  const counted = useRef(false); // it can end by itself and by the button
+  const finished = useCallback(() => {
+    if (!counted.current) count("session_finished", { kind: info.kind });
+    counted.current = true;
+  }, [info.kind]);
 
   useEffect(() => {
     if (!ended) return;
+    finished();
     leave();
     const t = setTimeout(() => router.replace(report), LAST_LOOK_MS);
     return () => clearTimeout(t);
-  }, [ended, leave, router, report]);
+  }, [ended, finished, leave, router, report]);
 
   // Also without a camera: leaving the tab is noted either way.
   useEffect(() => watch(camera && video.current, signal), [camera, signal]);
@@ -40,13 +47,14 @@ export function useLife(info: SessionInfo, call: Call, camera: MediaStream | nul
     setProblem("");
     try {
       await endSession(info.id);
+      finished();
       leave();
       router.replace(report);
     } catch (e) {
       setProblem((e as Error).message);
       setEnding(false);
     }
-  }, [info.id, leave, router, report]);
+  }, [info.id, finished, leave, router, report]);
 
   return { video, ended, ending, problem, end: () => void end(), report };
 }
