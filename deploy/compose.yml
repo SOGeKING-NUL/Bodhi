@@ -1,0 +1,53 @@
+# The whole of Bodhi on one server. Settings and secrets come from deploy/.env (see .env.example).
+name: bodhi
+
+services:
+  caddy:   # the only service that can be reached from outside; it also gets the HTTPS certificate
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: [SITE_HOST]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [site, backend]
+
+  site:
+    build:
+      context: ../client
+      args:   # fixed at build time: rebuild after changing either
+        NEXT_PUBLIC_API_URL: https://${SITE_HOST}
+        NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}
+    restart: unless-stopped
+    environment: [CLERK_SECRET_KEY]
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DATABASE_URL:
+      OPENROUTER_API_KEY:
+      SARVAM_API_KEY:
+      CLERK_FRONTEND_API_URL:
+      BODHI_ALLOWED_ORIGINS: https://${SITE_HOST}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Live interviews are kept here, so write them to disk and never evict them.
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  caddy_data:
+  redis_data:

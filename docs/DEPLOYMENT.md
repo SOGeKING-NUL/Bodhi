@@ -65,3 +65,21 @@ curl https://<user>-<space>.hf.space/health
 | The log says `... is required` or `Authentication is not configured` | A setting is missing |
 | Signed-in requests answer 503 | The server cannot reach Clerk. Check `CLERK_FRONTEND_API_URL` |
 | The Space builds but never becomes ready | `app_port` in `README.md` and the port in `Dockerfile` differ |
+
+# Everything on one server
+
+The files in `deploy/` run the website, the backend and Redis on one Linux server with Docker, behind Caddy, which gets the HTTPS certificate itself. 2 CPUs and 4 GB of memory are enough, building included.
+
+1. Point a domain at the server and open TCP 80 and 443, both in the cloud provider's firewall and in the server's own.
+2. Clone this repo on the server, then in `deploy/`: `cp .env.example .env && chmod 600 .env`. Fill in the address and the two public Clerk settings.
+3. Run `./secrets.sh`. It asks for each secret without showing it.
+4. Run `docker compose up -d --build`.
+
+`https://<address>/api/health` should answer `"sessions_survive_restart":true`.
+
+- **New version:** `git pull && docker compose up -d --build`. It drops calls in progress; people who reconnect carry on where they were.
+- **New address:** change `SITE_HOST` in `.env` and run the same command. The site has its address built in, so it has to be built again.
+- **New secret:** `./secrets.sh`, then `docker compose up -d`.
+- **What went wrong:** `docker compose logs --tail 100 backend`
+
+A Clerk key that starts with `pk_test_` works on any address. A `pk_live_` key works only on the domain it was made for.

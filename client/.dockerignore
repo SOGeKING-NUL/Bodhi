@@ -1,0 +1,7 @@
+node_modules
+.next*
+.clerk
+.env*
+*.tsbuildinfo
+Dockerfile
+.dockerignore

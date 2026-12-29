@@ -1,0 +1,12 @@
+{
+	servers {
+		protocols h1 h2   # HTTP/3 needs UDP 443, which is not open
+	}
+}
+
+{$SITE_HOST} {
+	encode zstd gzip
+	# Straight to the backend, live calls included. Caddy sets no time limit on an open WebSocket.
+	reverse_proxy /api/* backend:8000
+	reverse_proxy site:3000
+}
