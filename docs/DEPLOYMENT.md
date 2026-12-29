@@ -11,7 +11,7 @@ The files in `deploy/` run the website, the backend and Redis on one Linux serve
 
 1. Point a domain at the server and open TCP 80 and 443, both in the cloud provider's firewall and in the server's own.
 2. Install Docker with the Compose plugin.
-3. Clone this repo into the home folder of a user who may run Docker. The unit file for automatic updates expects the user `ubuntu` and the folder `/home/ubuntu/bodhi`; change `User` and `ExecStart` in it if yours differ.
+3. In the home folder of a user who may run Docker: `git clone -b rebuild https://github.com/SOGeKING-NUL/Bodhi.git bodhi`. The branch matters: `main` does not have the `deploy` folder yet. The unit file for automatic updates expects the user `ubuntu` and the folder `/home/ubuntu/bodhi`; change `User` and `ExecStart` in it if yours differ.
 4. In `deploy/`: `cp .env.example .env && chmod 600 .env`. Fill in the settings that are not secret:
 
    | Name | What it is |
@@ -37,7 +37,7 @@ curl https://<address>/api/health
 
 ### Afterwards
 
-- **New version, by itself:** set this up once on the server. It then looks for a new commit every minute, builds it while nobody is on a call, and goes back to the old version if the new one is not healthy. Whoever can push to the branch can run code on the server.
+- **New version, by itself:** set this up once on the server. It then looks for a new commit every minute, builds it while nobody is on a call, and goes back to the old version if the new one is not healthy. The first run always builds. It resets tracked files to the commit, so don't edit them on the server; `.env` is not touched. Whoever can push to the branch can run code on the server.
   `sudo cp bodhi-update.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now bodhi-update.timer`
   Its log: `journalctl -u bodhi-update -n 50`. Pause it until the next restart of the server: `sudo systemctl stop bodhi-update.timer`. It follows `rebuild`; for another branch add `Environment=BRANCH=main` to the service.
 - **New version, by hand:** `git pull && docker compose up -d --build`. It drops calls in progress; people who reconnect carry on where they were.
@@ -57,7 +57,7 @@ A Space runs one container, built from a file named `Dockerfile`, and sends all 
 | File | Becomes, in the Space |
 |---|---|
 | `backend/Dockerfile.hf` | `Dockerfile` |
-| `backend/README.hf.md` | `README.md`. The block at its top sets the port, and the table lists every setting |
+| `backend/README.hf.md` | `README.md`. The block at its top sets the port, and the table lists every setting you need |
 | `backend/requirements.txt`, `backend/src/` | the same |
 
 ### Redis has to be outside the Space

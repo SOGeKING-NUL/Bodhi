@@ -41,7 +41,7 @@ npm run dev
 | `lib` | `api.ts` (HTTP), `live.ts` (the socket of a call), `audio.ts` (microphone and player), `watch.ts` (camera checks), `visits.ts` (counting visits) |
 | `app/studio`, `scripts` | How the site's own pictures are made |
 
-Every colour of a page is a variable in `components/cabin/theme/palette.css`; the drawn room and people have theirs in `components/cabin/ui/paint.ts`. Nothing else may add one.
+Every colour of a page is a variable in `components/cabin/theme/palette.css`; the drawn room and people have theirs in `components/cabin/ui/paint.ts`, `components/cabin/people/tones.ts` and `face.ts`, and `components/cabin/scene/set.ts`. `app/layout.tsx` repeats two for the browser's own bar, which cannot read a variable. Nothing else may add one.
 
 ## The studio
 

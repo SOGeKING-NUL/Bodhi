@@ -8,9 +8,9 @@ Practise job interviews and placement group discussions out loud, with AI interv
 
 ## What it does
 
-**Interview.** Pick a company, a role and one of four interviewers, each with their own voice and habits. They read your resume and the job description before the call. Then they ask, follow up, give a hint when you are stuck, and open a code editor for the coding part. Choose the quick one (about 6 minutes) or the full one (about 45).
+**Interview.** Pick a company, a role and one of four interviewers, each with their own voice and habits. They read your resume and the job description before the call. Then they ask, follow up, give a hint when you are stuck, and end when you have nothing more to ask. The quick one takes about 6 minutes. The full one takes up to about 42, or 30 for roles that are not tested on coding. In its coding part you write in an editor on the screen; on a phone there is no editor, so you talk through your approach.
 
-**Group discussion.** You, three AI candidates and a moderator, as in a campus placement round. Hold the space bar to speak, or the button on a phone. Holding it cuts in on whoever is talking. If you stay quiet, the moderator turns to you. It lasts 5, 8 or 12 minutes.
+**Group discussion.** You, three AI candidates and a moderator, as in a campus placement round. Hold the space bar to speak, or the button on a phone. Holding it cuts in on another candidate, but not on the moderator. If you stay quiet, the moderator turns to you. It lasts 5, 8 or 12 minutes.
 
 **Report.** An overall score, what worked, what to change first, feedback on each answer with a stronger version of it, speaking pace and filler words. It can be saved as a PDF, in Hindi script too.
 
@@ -32,12 +32,12 @@ Your voice goes to the backend in pieces of a tenth of a second. Sarvam turns it
 ## What is interesting inside
 
 - **It answers early and takes it back.** The backend starts on a reply as soon as you pause. If you carry on before its first word, that reply is dropped and your words are joined together. ([`interview.py`](backend/src/interview.py))
-- **It knows what you heard.** The browser reports each sentence as it starts to play. If you cut in, the conversation keeps only the sentences that were played, so the interviewer never refers to something you did not hear.
+- **It knows what you heard.** The browser reports each sentence as it starts to play. If you cut in, the conversation keeps only the sentences that had started to play. At most the end of one sentence is something you did not hear.
 - **"Haan" is not an interruption.** Small listening sounds in English, Hindi and Hinglish are told apart from someone who wants to speak. So is the interviewer's own voice coming back through the microphone. ([`speech.py`](backend/src/speech.py))
-- **Two models, two jobs.** Claude Haiku speaks, because a call cannot wait. Claude Sonnet plans the interview before it starts, marks every answer in the background and writes the report. The interviewer never sees the marking rules, so it does not sound like them.
+- **Two models, two jobs.** Claude Haiku speaks, because a call cannot wait. Claude Sonnet plans the interview before it starts, marks your answers in the background and writes the report. The intro, the wrap-up and spoken answers of under four words are not marked. The interviewer never sees the marking rules, so it does not sound like them.
 - **Code keeps the clock.** Rounds, time limits, repeated questions and long silences are handled by ordinary code. The model only finds the words. ([`dialogue.py`](backend/src/dialogue.py), [`graph.py`](backend/src/graph.py))
 - **A dropped call carries on.** The whole session is saved to Redis after every turn. Lose the connection, or restart the server, and it resumes where it stopped.
-- **The report does not make up your past.** A "stronger answer" may use only facts from your resume and your own words. Anything missing becomes a gap, such as [your number]. Code then looks for names and numbers you never gave. If it finds any, the answer is written again. ([`judge.py`](backend/src/judge.py))
+- **The report tries not to make up your past.** A "stronger answer" is told to use only facts from your resume and your own words, and to leave a gap, such as [your number], for the rest. In interviews, code then looks for names and numbers you never gave, and has the answer written again if it finds any. This catches a lot, not everything. ([`judge.py`](backend/src/judge.py))
 - **Phones get a film, not 3D.** The opening scene is a live 3D room on laptops. Phones play a pre-shot film of the same scene, tied to the scroll, and never download the 3D code. ([`filmPlayer.ts`](client/components/cabin/scene/filmPlayer.ts))
 - **The server updates itself.** It looks for a new commit every minute, builds it, waits until nobody is on a call, switches, and goes back if the new version is not healthy. ([`update.sh`](deploy/update.sh))
 
@@ -72,7 +72,7 @@ Your voice goes to the backend in pieces of a tenth of a second. Sarvam turns it
 
 ## Run it locally
 
-You need Python 3.11 or newer, Node 20 or newer, a Postgres database, and keys for [Sarvam](https://dashboard.sarvam.ai) and [OpenRouter](https://openrouter.ai).
+You need Python 3.11 or newer, Node 20 or newer, a Postgres database, and keys for [Sarvam](https://dashboard.sarvam.ai) and [OpenRouter](https://openrouter.ai). For sign-in you need a [Clerk](https://clerk.com) app, or you can switch it off, as below.
 
 ```bash
 cd backend
@@ -91,7 +91,7 @@ npm run dev                   # http://localhost:3000
 
 Set `BACKEND_URL` and `NEXT_PUBLIC_API_URL` to `http://localhost:8000` in `client/.env.local`, or the development site talks to a hosted backend instead. [client/README.md](client/README.md) lists the other settings.
 
-To skip sign-in while developing, leave the Clerk keys empty on both sides and start the backend with `BODHI_ALLOW_ANONYMOUS_AUTH=true`.
+To skip sign-in while developing, leave the client's Clerk keys empty. In `backend/.env`, empty `CLERK_FRONTEND_API_URL`, which the example file fills with a placeholder, and set `BODHI_ALLOW_ANONYMOUS_AUTH=true`. The backend does not start with neither of the two.
 
 ## Tests
 
@@ -100,7 +100,7 @@ make test                                       # the backend's checks
 cd backend && python -m evals.harness --quick   # simulated candidates, six-minute interview
 ```
 
-Neither needs keys, a database or the internet. There are ten simulated candidates, among them a nervous one, a silent one, one who bluffs and one who keeps asking whether the interviewer is an AI. Add `--live` to use the real models, which costs money.
+Neither needs keys, a database or the internet. There are ten simulated candidates, among them a nervous one, a silent one, one who bluffs and one who keeps asking whether the interviewer is an AI. Add `--live` to use the real models. That costs money, and needs `OPENROUTER_API_KEY` set in your shell: it is never read from `.env`.
 
 ## Deploy
 
@@ -109,11 +109,12 @@ One server with 2 CPUs and 4 GB of memory runs all of it, building included: the
 ## Privacy
 
 - **Voice** goes to Sarvam to be turned into text. Bodhi does not store the recording.
-- **What was said**, as text, and the report are stored. So are your profile and your resume, which you can remove.
-- **Camera video** stays on your device.
+- **The text of your session and your resume** go through OpenRouter to the Claude models that ask the questions and write the report.
+- **What is stored:** your profile, your resume, and for each session what was said, as text, with its report. You can remove your resume. There is no way yet to delete a session.
+- **Camera video** stays on your device. The face-checking code and its model are downloaded from jsDelivr and Google when you join a call with the camera on.
 - **Visits** are counted with PostHog, without cookies, and without names, resumes or answers.
 
-The site says the same at [bodhi.ut34v.dev/privacy](https://bodhi.ut34v.dev/privacy).
+The site has its own page on this: [bodhi.ut34v.dev/privacy](https://bodhi.ut34v.dev/privacy).
 
 ## More
 
