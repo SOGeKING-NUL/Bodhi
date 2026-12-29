@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useUser } from "@clerk/nextjs";
+import posthog from "posthog-js";
 import { CheckIcon, CompanyIcon, ResumeIcon } from "@/components/app/ui/icons";
 import { Button } from "@/components/app/ui/button";
 import { Chip } from "@/components/app/ui/chip";
@@ -97,6 +98,11 @@ export function InterviewSetupForm({
       setResumeId(uploaded.user_id);
       setResume(uploaded.profile);
       setReplacing(false);
+      posthog.capture("resume_uploaded", {
+        source: "interview_setup",
+        file_type: file.name.split(".").pop()?.toLowerCase(),
+        skills_count: uploaded.profile?.skills?.length ?? 0,
+      });
     } catch (err) {
       setError(errorMessage(err));
     } finally {

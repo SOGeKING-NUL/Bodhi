@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import {
   AlertIcon,
   ArrowLeftIcon,
@@ -120,6 +121,13 @@ export default function ReportPage() {
         try {
           const data = await getInterviewReport(sessionId);
           if (cancelled) return;
+          posthog.capture("report_viewed", {
+            session_id: sessionId,
+            overall_grade: data.overall_grade,
+            overall_score_pct: data.overall_score_pct,
+            total_questions: data.total_questions,
+            poll_attempts: attempt + 1,
+          });
           setReport(data);
           setLoading(false);
           return;
@@ -152,6 +160,7 @@ export default function ReportPage() {
     setDownloadError("");
     try {
       await downloadReportPDF(sessionId);
+      posthog.capture("report_pdf_downloaded", { session_id: sessionId });
     } catch (err) {
       setDownloadError(errorMessage(err));
     } finally {
