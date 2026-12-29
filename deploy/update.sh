@@ -20,7 +20,7 @@ start() { docker compose up -d --remove-orphans && docker compose restart caddy;
 
 main() {
   cd "$(dirname "$0")"
-  local branch=${BRANCH:-rebuild} new old
+  local branch=${BRANCH:-main} new old
   host=$(sed -n 's/^SITE_HOST=//p' .env | tail -1)
   new=$(git ls-remote origin "refs/heads/$branch" | cut -f1)
   old=$(cat .deployed 2>/dev/null || git rev-parse HEAD)
