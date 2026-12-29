@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRightIcon, ResumeIcon } from "@/components/app/ui/icons";
 import { Button } from "@/components/app/ui/button";
@@ -56,6 +57,11 @@ export default function ResumesPage() {
       setProfile(res.profile);
       setUserId(res.user_id);
       formEl.reset();
+      posthog.capture("resume_uploaded", {
+        source: "resumes_page",
+        file_type: file.name.split(".").pop()?.toLowerCase(),
+        skills_count: res.profile?.skills?.length ?? 0,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload resume.");
     } finally {

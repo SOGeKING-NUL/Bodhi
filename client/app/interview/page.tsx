@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import posthog from "posthog-js";
 import AppShell from "@/components/app/app-shell";
 import { Button } from "@/components/app/ui/button";
 import { Card } from "@/components/app/ui/card";
@@ -73,9 +74,23 @@ function Interview() {
       sessionId.current = session_id;
       await live.connect(session_id);
       setStage("live");
+      posthog.capture("interview_started", {
+        mode: data.mode,
+        interviewer_persona: data.interviewer_persona,
+        experience_level: data.experience_level,
+        has_job_description: Boolean(data.jd_text),
+        is_demo: Boolean(demoPhase),
+        demo_phase: demoPhase,
+        quick_demo: quickDemo && !demoPhase,
+      });
       // Loading the vision models takes a while; don't hold the greeting for it.
       void proctoring.connectWebSocket(session_id, camera);
     } catch (err) {
+      posthog.capture("interview_start_failed", {
+        mode: data.mode,
+        is_demo: Boolean(demoPhase),
+        error_message: errorMessage(err),
+      });
       live.stop();
       release();
       setSetupError(errorMessage(err));
@@ -85,6 +100,10 @@ function Interview() {
 
   const end = async () => {
     setEnding(true);
+    posthog.capture("interview_ended", {
+      session_id: sessionId.current,
+      is_demo: Boolean(demoPhase),
+    });
     try {
       await endInterview(sessionId.current);
     } catch (err) {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import posthog from "posthog-js";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
@@ -76,6 +77,7 @@ export default function ProfilePage() {
   }, [isLoaded, isSignedIn, loadProfile, router]);
 
   const updateField = async (
+    field: "name" | "experience_level",
     save: Promise<void>,
     onDone: () => void,
     setSaving: (v: boolean) => void,
@@ -84,6 +86,7 @@ export default function ProfilePage() {
     setError("");
     try {
       await save;
+      posthog.capture("profile_updated", { field });
       await loadProfile();
       onDone();
     } catch (err) {
@@ -106,7 +109,13 @@ export default function ProfilePage() {
     setUploadError("");
     try {
       const token = await getToken();
-      await uploadResume(file, token ?? undefined);
+      const uploaded = await uploadResume(file, token ?? undefined);
+      posthog.capture("resume_uploaded", {
+        source: "profile",
+        file_type: file.name.split(".").pop()?.toLowerCase(),
+        skills_count: uploaded.profile?.skills?.length ?? 0,
+        is_replacement: Boolean(profile?.has_resume),
+      });
       await loadProfile();
       setUploadOpen(false);
     } catch (err) {
@@ -123,6 +132,7 @@ export default function ProfilePage() {
     setError("");
     try {
       await downloadResume(profile?.resume_file_name ?? null);
+      posthog.capture("resume_downloaded");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -185,6 +195,7 @@ export default function ProfilePage() {
                   disabled={!newName.trim()}
                   onClick={() =>
                     updateField(
+                      "name",
                       updateUserName(newName.trim()),
                       () => setEditingName(false),
                       setSavingName,
@@ -242,6 +253,7 @@ export default function ProfilePage() {
                   disabled={!newExp}
                   onClick={() =>
                     updateField(
+                      "experience_level",
                       updateUserExperience(newExp),
                       () => setEditingExp(false),
                       setSavingExp,

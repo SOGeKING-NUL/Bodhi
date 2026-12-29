@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import posthog from "posthog-js";
 import {
   CompanyIcon,
   PlusIcon,
@@ -63,6 +64,13 @@ export default function CompaniesPage() {
     setMsg("");
     try {
       await createCompany(form);
+      posthog.capture("company_profile_created", {
+        role_is_general: form.role === "general",
+        experience_level: form.experience_level,
+        has_description: Boolean(form.description.trim()),
+        has_hiring_patterns: Boolean(form.hiring_patterns.trim()),
+        has_tech_stack: Boolean(form.tech_stack.trim()),
+      });
       setForm(EMPTY_FORM);
       setIsFormOpen(false);
       setMsg("Company profile created.");
@@ -83,6 +91,9 @@ export default function CompaniesPage() {
         company.role,
         company.experience_level,
       );
+      posthog.capture("company_profile_deleted", {
+        experience_level: company.experience_level,
+      });
       setSelected(null);
       load();
     } catch (err) {
