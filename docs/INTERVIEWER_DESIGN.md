@@ -1,6 +1,6 @@
 # Interviewer design: making the interview sound real
 
-> **Built on 2026-12-12.** The prompt in use is `backend/src/prompts.py`; section 3 is the draft it grew from. What turned out differently:
+> **This is the research and the draft design from December 2026, kept as a record. For how the interviewer works today, read [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).** It was built on 2026-12-12. The prompt in use is `backend/src/prompts.py`; section 3 is the draft it grew from. Section 1 describes the version before the rebuild. What turned out differently:
 >
 > - Code decides when a round is over. Asked to pace itself, the model ignored the limits or read them aloud. It may move on early, at most once per turn.
 > - Each reply gets a short private note attached to the candidate's latest words. It is never stored in the conversation.

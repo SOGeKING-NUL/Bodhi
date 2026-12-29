@@ -1,16 +1,18 @@
 # Bodhi rebuild plan
 
-> **Built on 2026-12-12.** The plan below is kept as the record of what was decided. What turned out differently:
+> **This is the plan from December 2026, kept as a record. For how Bodhi works today, read [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md).** The backend was built from it on 2026-12-12, and the site was redesigned later that month. What turned out differently:
 >
 > - Speech to text is `saaras:v4`, and speech is `bulbul:v3`.
 > - Interviews and discussions share one set of endpoints (`/api/sessions/...`) and one live page (`/session/[id]`). Group discussion lives in `gd.py` and `gd_report.py`, not a package.
 > - Coding problems come from a hand-written bank (`problems.py`). Problems written by the model sometimes had wrong examples.
-> - The animated WebGL orb became a plain CSS one that follows the interviewer's voice. It looks the same everywhere and drops the 3D library, which matters on modest laptops and phones.
-> - The landing page lets you hear the four interviewers instead of embedding the demo video, which shows the old product.
-> - Discussions last 5, 8 or 12 minutes.
+> - The orb is gone. The interviewers are now drawn people in a room. The landing page opens on a 3D scene of that room, for laptops only: phones play a film of it and download no 3D code.
+> - There are four interviewers (Priya, Rajesh, Arjun, Meenakshi), and you can hear each one before you choose. Bodhi and Riya, named below, no longer exist.
+> - The landing page has several sections. It does not embed the demo video, which shows the old product.
+> - Discussions last 5, 8 or 12 minutes, at `/discussion`.
+> - The website and the backend run together on one server, not on Vercel and Hugging Face. See [DEPLOYMENT.md](DEPLOYMENT.md).
 > - Prompt caching and summarising earlier rounds were not needed for calls of this length.
 
-Decided 2026-12-12. Supersedes PROJECT_WORKING.md, SYSTEM_DESIGN.md and TECHNICAL.md where they disagree.
+Decided 2026-12-12. "Today" below means the version before the rebuild.
 
 ## Decisions
 

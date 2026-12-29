@@ -1,51 +1,87 @@
 # Bodhi
 
-Practise job interviews and placement group discussions by speaking, in English, Hinglish or Hindi. Built for candidates in India.
+Practise job interviews and placement group discussions out loud, with AI interviewers who listen, ask follow-ups and can be interrupted. In English, Hinglish or Hindi. Built for students and professionals in India.
 
-[Watch the demo](https://www.youtube.com/watch?v=tvwdEFT3wSc) (recorded on an earlier version; the screens have changed since)
+**Try it: [bodhi.ut34v.dev](https://bodhi.ut34v.dev)** · [See a finished report](https://bodhi.ut34v.dev/example) (made-up candidate, no sign-in) · [How it is built](docs/SYSTEM_DESIGN.md)
+
+![Bodhi: an interview from the first question to the marked report](assets/bodhi-demo.gif)
 
 ## What it does
 
-- **Interview.** Pick a company, role and one of four interviewers. They use your resume and the job description, ask follow-ups, let you cut in, and open a code editor for the coding part. Quick (about 6 minutes) or full (about 45).
-- **Group discussion.** Three AI candidates, a moderator and you. Hold the space bar to speak, or the button on a phone. 5, 8 or 12 minutes.
-- **Report.** What worked, what to change first, a stronger version of each answer, speaking pace and filler words. Can be saved as a PDF.
-- **Camera checks, optional.** Looking away, leaving the frame and switching tabs are detected in the browser and listed in the report. The video never leaves the device.
+**Interview.** Pick a company, a role and one of four interviewers, each with their own voice and habits. They read your resume and the job description before the call. Then they ask, follow up, give a hint when you are stuck, and open a code editor for the coding part. Choose the quick one (about 6 minutes) or the full one (about 45).
+
+**Group discussion.** You, three AI candidates and a moderator, as in a campus placement round. Hold the space bar to speak, or the button on a phone. Holding it cuts in on whoever is talking. If you stay quiet, the moderator turns to you. It lasts 5, 8 or 12 minutes.
+
+**Report.** An overall score, what worked, what to change first, feedback on each answer with a stronger version of it, speaking pace and filler words. It can be saved as a PDF, in Hindi script too.
+
+**Camera checks, only if you turn them on.** The browser notices when you look away, leave the frame or are not alone, and the report gives the counts. Switching tabs is counted with or without the camera. The video never leaves your device.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  B[Browser<br/>Next.js] <-- one WebSocket per session<br/>audio both ways --> A[FastAPI]
-  A <--> S[Sarvam<br/>speech to text, text to speech]
-  A <--> O[Claude via OpenRouter]
-  A <--> R[(Redis<br/>live sessions)]
-  A <--> P[(Postgres<br/>profiles, reports)]
+  B["Browser<br/>Next.js"] <-->|"one WebSocket per session<br/>audio both ways"| A["Backend<br/>FastAPI, one process"]
+  A <-->|"live audio"| S["Sarvam<br/>speech to text<br/>text to speech"]
+  A <-->|"words"| O["Claude, through OpenRouter<br/>Haiku talks<br/>Sonnet plans and marks"]
+  A <-->|"saved after every turn"| R[("Redis<br/>live sessions")]
+  A <-->|"profiles and reports"| P[("Postgres")]
 ```
 
-A fast model (Claude Haiku) speaks during the call. A stronger one (Claude Sonnet) plans the interview beforehand, scores each answer in the background and writes the report. The server runs no machine-learning models itself.
+Your voice goes to the backend in pieces of a tenth of a second. Sarvam turns it into text. Claude writes the reply, and each sentence is sent to be spoken as soon as it is finished. The backend runs no machine-learning models itself.
 
-Live sessions are saved to Redis after every turn, so a dropped connection or a server restart picks up where it left off.
+## What is interesting inside
 
-| Where | What |
+- **It answers early and takes it back.** The backend starts on a reply as soon as you pause. If you carry on before its first word, that reply is dropped and your words are joined together. ([`interview.py`](backend/src/interview.py))
+- **It knows what you heard.** The browser reports each sentence as it starts to play. If you cut in, the conversation keeps only the sentences that were played, so the interviewer never refers to something you did not hear.
+- **"Haan" is not an interruption.** Small listening sounds in English, Hindi and Hinglish are told apart from someone who wants to speak. So is the interviewer's own voice coming back through the microphone. ([`speech.py`](backend/src/speech.py))
+- **Two models, two jobs.** Claude Haiku speaks, because a call cannot wait. Claude Sonnet plans the interview before it starts, marks every answer in the background and writes the report. The interviewer never sees the marking rules, so it does not sound like them.
+- **Code keeps the clock.** Rounds, time limits, repeated questions and long silences are handled by ordinary code. The model only finds the words. ([`dialogue.py`](backend/src/dialogue.py), [`graph.py`](backend/src/graph.py))
+- **A dropped call carries on.** The whole session is saved to Redis after every turn. Lose the connection, or restart the server, and it resumes where it stopped.
+- **The report does not make up your past.** A "stronger answer" may use only facts from your resume and your own words. Anything missing becomes a gap, such as [your number]. Code then looks for names and numbers you never gave. If it finds any, the answer is written again. ([`judge.py`](backend/src/judge.py))
+- **Phones get a film, not 3D.** The opening scene is a live 3D room on laptops. Phones play a pre-shot film of the same scene, tied to the scroll, and never download the 3D code. ([`filmPlayer.ts`](client/components/cabin/scene/filmPlayer.ts))
+- **The server updates itself.** It looks for a new commit every minute, builds it, waits until nobody is on a call, switches, and goes back if the new version is not healthy. ([`update.sh`](deploy/update.sh))
+
+[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md) explains each of these, with the limits.
+
+## Stack
+
+| Part | Built with |
 |---|---|
-| `backend/src/interview.py`, `graph.py`, `prompts.py` | The interview: turn-taking, rounds, what the interviewer is told |
-| `backend/src/gd.py` | The group discussion |
-| `backend/src/live.py` | What both share: socket, speech, saving |
-| `backend/src/personas.py`, `problems.py` | Interviewers and coding problems |
-| `client/lib/live.ts`, `audio.ts` | The browser's side of a call |
+| Website | Next.js 15, React 19, TypeScript, Tailwind 4, three.js, MediaPipe (camera checks, in the browser) |
+| Backend | Python, FastAPI, LangGraph, WebSockets |
+| Speech | Sarvam: Saaras for speech to text, Bulbul for voices |
+| Language models | Claude Haiku 5.5 and Claude Sonnet 5.5, through OpenRouter |
+| Data | Postgres, Redis |
+| Sign-in | Clerk |
+| Hosting | One Linux server with Docker Compose and Caddy |
+
+## Where things are
+
+| Path | What |
+|---|---|
+| [`backend/src/live.py`](backend/src/live.py) | What every live session shares: the socket, speaking, saving, the message list |
+| [`backend/src/interview.py`](backend/src/interview.py) | The interview: taking turns, interruptions, silence |
+| [`backend/src/graph.py`](backend/src/graph.py), [`state.py`](backend/src/state.py), [`prompts.py`](backend/src/prompts.py) | One interviewer turn, the rounds and their limits, what the model is told |
+| [`backend/src/gd.py`](backend/src/gd.py) | The group discussion |
+| [`backend/src/judge.py`](backend/src/judge.py), [`report.py`](backend/src/report.py), [`gd_report.py`](backend/src/gd_report.py) | Planning, marking, reports |
+| [`backend/src/api`](backend/src/api) | HTTP routes, sign-in, limits |
+| [`backend/evals`](backend/evals) | Simulated candidates, run through the real interview code |
+| [`client/lib`](client/lib) | The browser's side of a call: `live.ts`, `audio.ts`, `watch.ts` |
+| [`client/app`](client/app), [`client/components`](client/components) | The pages and their parts |
+| [`deploy`](deploy) | Everything needed to run it on one server |
 
 ## Run it locally
 
-You need Python 3.11+, Node 20+, Postgres, and keys for [Sarvam](https://dashboard.sarvam.ai) and [OpenRouter](https://openrouter.ai).
+You need Python 3.11 or newer, Node 20 or newer, a Postgres database, and keys for [Sarvam](https://dashboard.sarvam.ai) and [OpenRouter](https://openrouter.ai).
 
 ```bash
 cd backend
 cp .env.example .env          # fill it in
 pip install -r requirements.txt
-cd .. && make run             # API on http://localhost:8000
+cd .. && make run             # http://localhost:8000
 ```
 
-`cd backend && docker compose up` starts the API together with Redis instead.
+Redis is optional on your own machine. Without it, live sessions are kept in memory and lost on a restart. `cd backend && docker compose up` starts the backend together with Redis.
 
 ```bash
 cd client
@@ -53,12 +89,36 @@ npm install --legacy-peer-deps
 npm run dev                   # http://localhost:3000
 ```
 
-`client/README.md` lists the client's environment variables. `make test` runs the backend checks; they need no keys.
+Set `BACKEND_URL` and `NEXT_PUBLIC_API_URL` to `http://localhost:8000` in `client/.env.local`, or the development site talks to a hosted backend instead. [client/README.md](client/README.md) lists the other settings.
+
+To skip sign-in while developing, leave the Clerk keys empty on both sides and start the backend with `BODHI_ALLOW_ANONYMOUS_AUTH=true`.
+
+## Tests
+
+```bash
+make test                                       # the backend's checks
+cd backend && python -m evals.harness --quick   # simulated candidates, six-minute interview
+```
+
+Neither needs keys, a database or the internet. There are ten simulated candidates, among them a nervous one, a silent one, one who bluffs and one who keeps asking whether the interviewer is an AI. Add `--live` to use the real models, which costs money.
 
 ## Deploy
 
-The backend is a Docker image made for Hugging Face Spaces. Set the variables from `backend/.env.example` as secrets, including a `REDIS_URL` the Space can reach; without Redis, live sessions are lost whenever it restarts. Run a single worker: a live session lives in one process.
+One server with 2 CPUs and 4 GB of memory runs all of it, building included: the website, the backend, Redis, and Caddy for HTTPS. Postgres is hosted elsewhere. The steps, automatic updates included, are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
-The client and the backend depend on each other's latest API, so deploy them together.
+## Privacy
 
-Step-by-step instructions are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Voice** goes to Sarvam to be turned into text. Bodhi does not store the recording.
+- **What was said**, as text, and the report are stored. So are your profile and your resume, which you can remove.
+- **Camera video** stays on your device.
+- **Visits** are counted with PostHog, without cookies, and without names, resumes or answers.
+
+The site says the same at [bodhi.ut34v.dev/privacy](https://bodhi.ut34v.dev/privacy).
+
+## More
+
+- [System design](docs/SYSTEM_DESIGN.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Rebuild plan](docs/REBUILD_PLAN.md) and [interviewer research](docs/INTERVIEWER_DESIGN.md), from December 2026
+- [Demo video of an earlier version](https://www.youtube.com/watch?v=tvwdEFT3wSc). The screens and the voice engine have changed since.
+- [Contributors](https://github.com/SOGeKING-NUL/Bodhi/graphs/contributors)
