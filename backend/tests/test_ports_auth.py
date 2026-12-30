@@ -1,6 +1,7 @@
 """Clerk sign-in checks. Run: python -m tests.test_ports_auth"""
 
 import asyncio
+import json
 import time
 from unittest.mock import patch
 
@@ -44,7 +45,6 @@ def api() -> TestClient:
     @app.websocket("/ws")
     async def ws(websocket: WebSocket):
         user_id = await auth.authenticate_websocket(websocket)
-        await websocket.accept()
         await websocket.send_text(str(user_id))
         await websocket.close()
 
@@ -82,16 +82,29 @@ def test_http_answers():
         assert ask(token()) == 503
 
 
-def test_socket_refuses_the_handshake_only_when_clerk_is_down():
-    """The client retries a refused handshake; an accepted socket with no user ends the session."""
+def test_socket_signs_in_with_its_first_message():
+    def answer(first: str, address: str = "/ws") -> str:
+        with api().websocket_connect(address) as ws:
+            ws.send_text(first)
+            return ws.receive_text()
+
+    hello = lambda t: json.dumps({"type": "auth", "token": t})
     with clerk(lambda: JWKS):
-        for t, user in ((token(), "user_1"), ("nonsense", "None")):
-            with api().websocket_connect(f"/ws?token={t}") as ws:
-                assert ws.receive_text() == user
-    with clerk(unreachable):
+        assert answer(hello(token())) == "user_1"
+        for bad in (hello("nonsense"), hello(""), hello(None), hello(7), hello(token(exp=time.time() - 600)),
+                    json.dumps({"type": "mute", "token": token()}), "{}", "[]", "7", "not json"):
+            assert answer(bad) == "None", bad
+        assert answer("{}", f"/ws?token={token()}") == "None", "a token in the address ends up in logs, so it does not count"
+        with api().websocket_connect("/ws") as ws:
+            ws.send_bytes(b"sound")
+            assert ws.receive_text() == "None"
+        with patch.object(auth, "FIRST_MESSAGE_SEC", 0.05), api().websocket_connect("/ws") as ws:
+            assert ws.receive_text() == "None", "a silent socket is not kept"
+    with clerk(unreachable), api().websocket_connect("/ws") as ws:      # the page tries again after this code
+        ws.send_text(hello(token()))
         try:
-            with api().websocket_connect(f"/ws?token={token()}"):
-                raise AssertionError("the handshake went through")
+            ws.receive_text()
+            raise AssertionError("let in unchecked")
         except WebSocketDisconnect as exc:
             assert exc.code == 1013
 

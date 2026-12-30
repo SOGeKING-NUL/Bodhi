@@ -236,6 +236,7 @@ class World:
     def join(self, sid: str):
         from src.live import ACTIVE
         with self.client.websocket_connect(f"/api/sessions/{sid}/ws") as ws:
+            ws.send_json({"type": "auth", "token": ""})     # as the page does; ignored where sign-in is off
             yield Browser(ws)
             ws.close()
             # Leaving the block cancels the server's side, so let it save the session first.

@@ -57,8 +57,10 @@ export function useRoom(id: string, opts: { holdToTalk: boolean }) {
   const connect = useCallback(async () => {
     const token = await getToken(true).catch(() => null);
     if (closing.current) return;
-    const socket = new WebSocket(`${WS_BASE}/api/sessions/${id}/ws${token ? `?token=${encodeURIComponent(token)}` : ""}`);
+    const socket = new WebSocket(`${WS_BASE}/api/sessions/${id}/ws`);
     socket.binaryType = "arraybuffer";
+    // Always the first message. Not in the address, which servers write to their logs.
+    socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token: token ?? "" }));
     ws.current = socket;
 
     socket.onmessage = (e) => {

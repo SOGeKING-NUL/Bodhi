@@ -4,7 +4,7 @@ import asyncio
 import logging
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, field_validator
 
@@ -116,8 +116,10 @@ async def get_session(session_id: str, user_id: UserId, storage: Storage, store:
 @router.websocket("/sessions/{session_id}/ws")
 async def join(ws: WebSocket, session_id: str):
     app = ws.app.state
-    user_id = await authenticate_websocket(ws)
-    await ws.accept()  # accepted first so the browser can read the close code
+    try:
+        user_id = await authenticate_websocket(ws)
+    except WebSocketDisconnect:
+        return
     if not user_id:
         return await ws.close(4401)
     if (old := ACTIVE.get(session_id)) and old.session["user_id"] == user_id:

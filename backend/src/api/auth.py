@@ -33,6 +33,7 @@ def _get_jwks_client() -> jwt.PyJWKClient:
     return _jwks_client
 
 
+FIRST_MESSAGE_SEC = 10      # how long a new socket may take to say who it is
 _CLERK_CONFIGURED = bool(os.getenv("CLERK_FRONTEND_API_URL", "").strip())
 
 # The anonymous-auth bypass is OFF by default and must be explicitly enabled for
@@ -64,31 +65,14 @@ def assert_auth_configured() -> None:
         )
 
 
-async def verify_clerk_token(
-    request: Request = None,
-    websocket: WebSocket = None,
-) -> dict:
-    """Verify the Bearer JWT and return its claims.
+async def verify_clerk_token(request: Request) -> dict:
+    """The claims of the request's Bearer JWT. Empty if there is none or Clerk is not configured."""
+    auth_header = request.headers.get("Authorization") or ""
+    return await _claims(auth_header.removeprefix("Bearer ") if auth_header.startswith("Bearer ") else "")
 
-    Handles both HTTP Request and WebSocket connections.
-    Returns an empty dict if no credentials are provided or Clerk is not configured.
-    """
-    if not _CLERK_CONFIGURED:
-        return {}
 
-    conn = request or websocket
-    if not conn:
-        return {}
-
-    # Extract token from Authorization header or 'token' query param
-    token = None
-    auth_header = conn.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        token = auth_header.removeprefix("Bearer ")
-    elif isinstance(conn, WebSocket):
-        token = conn.query_params.get("token")
-
-    if not token:
+async def _claims(token: str) -> dict:
+    if not _CLERK_CONFIGURED or not token:
         return {}
 
     try:
@@ -133,19 +117,29 @@ def require_auth(
 
 
 async def authenticate_websocket(websocket: WebSocket) -> str | None:
-    """Authenticate a WebSocket handshake before accept().
+    """Accept the socket and authenticate it by its first message, {"type": "auth", "token": ...}.
+    The token is never in the address: servers write addresses to their logs.
 
     Returns the authenticated user_id, or None if authentication fails.
-    Raises WebSocketException when Clerk cannot be reached to decide.
+    Raises WebSocketException when Clerk cannot be reached to decide, and
+    WebSocketDisconnect when the browser leaves first.
     The caller is responsible for closing the socket when None is returned.
     Mirrors the anonymous-bypass policy of require_auth().
     """
+    await websocket.accept()
+    token = ""
+    if _CLERK_CONFIGURED:
+        try:
+            first = await asyncio.wait_for(websocket.receive_json(), FIRST_MESSAGE_SEC)
+            token = first["token"] if first["type"] == "auth" else ""
+        except (asyncio.TimeoutError, ValueError, KeyError, TypeError):  # silent, or not our page
+            return None
     try:
-        claims = await verify_clerk_token(websocket=websocket)
+        claims = await _claims(token if isinstance(token, str) else "")
     except HTTPException as exc:
         if exc.status_code == 503:
-            # Not the candidate's fault. Refusing the handshake makes the browser try
-            # again, where "unauthenticated" would end their session.
+            # Not the candidate's fault. The browser tries again after this code,
+            # where "unauthenticated" would end their session.
             raise WebSocketException(code=1013, reason="Sign-in is unavailable right now") from exc
         # Expired/invalid token — treat as unauthenticated.
         return None

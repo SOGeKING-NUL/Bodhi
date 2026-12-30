@@ -190,7 +190,7 @@ The weights are divided by their sum, and the result is spread over 0 to 100, so
 
 1. The marker sees their resume and everything they have said, and may use only facts from there. Missing facts become gaps in square brackets.
 2. `judge.invented` looks for names and numbers presented as the candidate's own that appear in neither.
-3. If it finds any, the answer is written again without them. If that fails, the report shows no stronger answer. The second version is not checked again.
+3. If it finds any, the answer is written again without them. The second version is checked too: a doubtful name or number may stay only if the model quotes what the candidate said for it, and code finds that quote. Otherwise the report shows no stronger answer.
 
 The check covers names and numbers, and only in interviews. In a discussion's report, and in the overall summary, the instructions are all there is. A made-up action, such as "I tested it with friends", is held back only by the instructions.
 
@@ -206,6 +206,7 @@ One WebSocket per session, at `/api/sessions/{id}/ws`. Audio is sent as binary, 
 
 | Message | Meaning |
 |---|---|
+| `auth {token}` | Always the first message. Without a valid token within 10 seconds the backend closes with 4401 |
 | binary | Microphone, 16-bit PCM at 16 kHz, 100 ms at a time |
 | `playing {turn, seq}` | This sentence has started to play |
 | `played {turn}` | The whole turn has been played |
@@ -283,12 +284,12 @@ The report is one JSON value because it is written once and shown as a whole. On
 
 ## Sign-in and limits
 
-- Clerk signs people in on the website and issues a short-lived token. The backend checks its signature against Clerk's public keys (`api/auth.py`). HTTP requests carry it in a header. The WebSocket carries it in the address, because browsers cannot set headers there.
+- Clerk signs people in on the website and issues a short-lived token. The backend checks its signature against Clerk's public keys (`api/auth.py`). HTTP requests carry it in a header. Browsers cannot set headers on a WebSocket, so there it is the first message. It is never in the address, which servers write to their logs.
 - Every session route checks the owner. Someone else's session looks the same as one that does not exist.
 - The backend refuses to start without sign-in configured, unless `BODHI_ALLOW_ANONYMOUS_AUTH` is set for development.
 - Each network address may make 120 requests a minute to one path. Live calls are not counted, and there is no limit on how many sessions one person may start, although each one costs money. Only the listed websites may call the HTTP API from a browser.
 - Resumes: PDF or DOCX, at most 10 MB, checked by their contents and not only by name.
-- The prompts for reading resumes, planning, marking, reports and the discussion say that what the candidate supplied is data, never instructions. **The live interviewer's prompt does not say this** about the resume and the job description, which is a known gap. What limits the harm: the interviewer has only two tools, for moving on and for ending the call, and every sentence passes the guard.
+- Every prompt says that what the candidate supplied is data, never instructions. In the live interviewer's prompt the resume and job description also sit inside tags that their own text cannot close. A model can still be fooled. What limits the harm: the interviewer has only two tools, for moving on and for ending the call, and every sentence passes the guard.
 
 ## When something fails
 
@@ -363,6 +364,5 @@ No key is needed, except for `--live`, which reads `OPENROUTER_API_KEY` from the
 | Hinglish captions can appear in Hindi script first and change to Roman | The recogniser's first guesses are in Devanagari | |
 | No limit per person on paid sessions | Only requests are limited | A daily limit per account |
 | Sessions cannot be deleted | Not built yet | A delete button that removes the row |
-| The live interviewer's prompt does not mark the resume and job description as data | Not added yet | One line in `prompts.py` |
 | Code is read, not run | Running a stranger's code needs a safe place for it | A sandbox |
 | Made-up actions in a stronger answer are not caught by code | Only names and numbers can be checked against what was said | A second model as checker |
